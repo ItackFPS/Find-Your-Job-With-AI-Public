@@ -13,8 +13,8 @@ collector by collector, and what currently backs each one:
 The eight criteria are the ones D7 names. A collector can be added to
 ``src.collectors.freeze.VALIDATED_COLLECTORS`` only when every criterion has evidence, no open item
 remains, and its supervised checks are recorded; the user then still has to turn it back on. On
-2026-11-24 France Travail, Indeed and HelloWork met it (supervised runs recorded in
-docs/collector-validation.md); every other collector stays frozen.
+2026-11-24 France Travail, Indeed and HelloWork met it, and France Travail web on 2026-11-30
+(supervised runs recorded in docs/collector-validation.md); every other collector stays frozen.
 
 ``python -m src.collectors.validation`` prints the table.
 """
@@ -115,9 +115,10 @@ COLLECTORS: dict[str, CollectorValidation] = {
                       FTW + "a_typed_label_reaches_the_codes_of_the_family_it_resolves_to",
                       FTW + "target_terms_from_occupations_are_read_by_name",
                       FTW + "a_profile_matching_no_occupation_page_is_skipped_not_failed"),
-            supervised=(_YIELD_LIVE,),
-            open=("Preset occupation codes are broad: on the 363 replayed offers, 62 pass the filter and 1 is "
-                  "useful (B8-A replay); the B5-E occupation boost was not shipped for that reason.",)),
+            # The broad-preset-code finding of the B8-A replay (1 useful of 363) was measured live on
+            # 2026-11-30 (#323): IT 10 and non-IT 44 new useful offers from 5 requests each
+            # (docs/collector-validation.md, validation record 2026-11-30).
+            supervised=(_YIELD_LIVE,)),
         "reliability": Criterion(evidence=(FTW + "live_listing_pages_still_parse",
                                            SC + "recorded_fixture_still_parses_to_at_least_one_job",
                                            SC + "canary_reports_a_served_page_that_yielded_nothing")),

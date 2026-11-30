@@ -59,8 +59,9 @@ def test_missing_state_means_everything_is_frozen(tmp_path: Path) -> None:
 
 
 def test_only_collectors_with_a_validation_record_are_validated() -> None:
-    # #258: supervised runs of 2026-11-24; every other collector stays frozen.
-    assert set(freeze.VALIDATED_COLLECTORS) == {"france_travail", "indeed", "hellowork"}
+    # #258: supervised runs of 2026-11-24; #323: France Travail web on 2026-11-30. Every other collector
+    # stays frozen.
+    assert set(freeze.VALIDATED_COLLECTORS) == {"france_travail", "france_travail_web", "indeed", "hellowork"}
     assert all(ref.startswith("docs/collector-validation.md#") for ref in freeze.VALIDATED_COLLECTORS.values())
 
 

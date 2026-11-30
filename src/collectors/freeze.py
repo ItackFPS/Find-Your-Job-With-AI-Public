@@ -34,9 +34,11 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-# Source type -> where its passed validation is recorded (supervised runs of 2026-11-24, #258).
+# Source type -> where its passed validation is recorded (supervised runs of 2026-11-24, #258;
+# France Travail web on 2026-11-30, #323).
 VALIDATED_COLLECTORS: dict[str, str] = {
     "france_travail": "docs/collector-validation.md#validation-record-2026-11-24",
+    "france_travail_web": "docs/collector-validation.md#validation-record-2026-11-30",
     "indeed": "docs/collector-validation.md#validation-record-2026-11-24",
     "hellowork": "docs/collector-validation.md#validation-record-2026-11-24",
 }
