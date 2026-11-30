@@ -14,8 +14,11 @@ compress_text: true
 
 # Retention (0 = keep forever). Text is purged after N days while the decision row and the
 # snapshot metadata stay, so the audit trail survives without the personal text.
+# Decision rows go after record_retention_days: 90 keeps the journal to about 4.5 GB at ~50 MB per
+# full daily run (365 would reach about 18 GB). The first purge at a new value copies jobs.db to
+# data/backups/ once before deleting anything.
 text_retention_days: 60
-record_retention_days: 365
+record_retention_days: 90
 
 # Rejection audit sample: a rule-backed rejection is otherwise never shown, so a wrong rule could hide
 # good jobs silently. At most this many rejected jobs (one per filter/gate rule in turn, posting text

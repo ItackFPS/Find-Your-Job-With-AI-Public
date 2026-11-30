@@ -74,10 +74,14 @@ that). The journal is the largest part of `jobs.db`: on the audit copy, 54,083 d
 take about 160 MB of row data (about 3 KB each) and 20,714 snapshots about 42 MB. A full daily run of the
 audited size (run `5f38fef7`: 17,871 decisions) adds about 50 MB. Retention is applied after each run and
 tested (`tests/test_decision_journal_storage.py`): snapshot text goes after `text_retention_days` (60) and
-decision rows after `record_retention_days` (365). At that size, a year of daily runs would therefore hold
-roughly 18 GB of journal rows before it levels off: this is a projection, not a measurement. Lowering
-`record_retention_days`, or not journaling an unchanged rejection again, are the levers; each changes what
-can be audited later and is a decision of its own.
+decision rows after `record_retention_days`. The default is 90 days (owner decision, #260; it was 365).
+At that size the journal levels off at about 90 × 50 MB ≈ **4.5 GB** after three months of daily full runs,
+and stays there for the rest of the year, instead of roughly 18 GB with 365 days. This is a projection from
+the audited run size, not a measurement. The first purge at a retention value (for example the first run
+after upgrading from 365 to 90) copies `jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db`
+once before deleting anything; if that copy cannot be made, the old rows are kept and the copy is tried
+again at the next run. Not journaling an unchanged rejection again is the other lever; it changes what can
+be audited later and is a decision of its own.
 
 ## Disagreement and abstention
 

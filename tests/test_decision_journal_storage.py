@@ -120,6 +120,51 @@ def test_purge_records_removes_old_decisions_and_orphan_snapshots(store):
     assert store.get_snapshot(h1) is None and store.get_snapshot(h2) is not None
 
 
+def _decided(days_ago: int) -> str:
+    return (datetime.now(UTC) - timedelta(days=days_ago)).isoformat(timespec="seconds")
+
+
+def test_default_record_retention_is_90_days_and_purges_at_that_bound(store):
+    """#260: the shipped default bounds the journal; a 91-day-old record goes, an 89-day-old one stays."""
+    from pathlib import Path
+
+    days = DecisionConfig().record_retention_days
+    shipped = load_decision_config(Path(__file__).resolve().parents[1] / "config")
+    assert days == 90 and shipped.record_retention_days == 90
+    store.write_run([_record("old", decided_at=_decided(91)), _record("kept", run_id="r2", decided_at=_decided(89))], {})
+    assert store.backup_before_record_purge(days) is True
+    assert store.purge_records(days) == (1, 0)
+    assert store.get_latest_decision("old") is None and store.get_latest_decision("kept") is not None
+
+
+def test_the_first_purge_at_a_bound_backs_the_database_up_once(store, tmp_path):
+    """#260: no journal row is deleted without a copy of jobs.db first; later purges need none."""
+    backups = tmp_path / "backups"
+    assert store.backup_before_record_purge(90) is True and not backups.exists()   # nothing old: no copy
+    store.write_run([_record("old", decided_at=_decided(200))], {})
+    assert store.backup_before_record_purge(90) is True
+    copies = list(backups.glob("jobs-journal-retention-90d-*.db"))
+    assert len(copies) == 1
+    kept = sqlite3.connect(copies[0]).execute("SELECT job_id FROM job_decisions").fetchall()
+    assert kept == [("old",)]                                                     # the copy holds the row
+    store.purge_records(90)
+    store.write_run([_record("old2", run_id="r3", decided_at=_decided(95))], {})
+    assert store.backup_before_record_purge(90) is True
+    assert len(list(backups.glob("jobs-journal-retention-90d-*.db"))) == 1      # once per bound
+    assert store.backup_before_record_purge(30) is True
+    assert len(list(backups.glob("jobs-journal-retention-30d-*.db"))) == 1      # a lower bound: its own copy
+
+
+def test_no_purge_when_the_backup_cannot_be_made(store, tmp_path, monkeypatch):
+    import src.storage.migrations as migrations
+
+    store.write_run([_record("old", decided_at=_decided(200))], {})
+    monkeypatch.setattr(migrations, "backup_database", lambda *a, **k: None)     # e.g. disk full
+    assert store.backup_before_record_purge(90) is False
+    monkeypatch.undo()
+    assert store.backup_before_record_purge(90) is True                         # retried next run
+
+
 def test_strategy_registry(store):
     m = {"strategy_version": "sv-1", "fingerprint": "f", "files": {"profile": "h"}, "extra": {}}
     store.register_strategy(m)

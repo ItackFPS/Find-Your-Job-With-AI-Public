@@ -348,7 +348,12 @@ class DecisionRecorder:
             store.register_strategy(self.strategy)
             self._written, self._snapshots = store.write_run(records, snapshots, compress=self.config.compress_text)
             store.purge_text(self.config.text_retention_days)
-            store.purge_records(self.config.record_retention_days)
+            # Never delete journal rows without a copy of the database first (#260): the first purge
+            # at a retention bound backs jobs.db up once; without that copy the purge waits.
+            if store.backup_before_record_purge(self.config.record_retention_days):
+                store.purge_records(self.config.record_retention_days)
+            else:
+                logger.warning("Decision journal: old records kept this run (no database backup could be made).")
         finally:
             store.close()
 

@@ -449,6 +449,36 @@ class DecisionStorage:
             conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return purged, scrubbed
 
+    def backup_before_record_purge(self, older_than_days: int, now: datetime | None = None) -> bool:
+        """Copy ``jobs.db`` once before the first purge at this retention bound (#260).
+
+        The first time ``purge_records(older_than_days)`` would delete rows, the database is copied
+        to ``backups/`` (``src.storage.migrations.backup_database``, its own series so routine
+        backups never rotate it away) and the bound is recorded in ``db_migrations``. Later purges
+        at the same bound only remove the newly expired rows and need no copy; a lower bound later
+        gets its own copy. Returns True when the purge may go ahead (nothing to delete, already
+        copied, or copied now); False when the copy could not be made (it is retried next run).
+        """
+        if older_than_days <= 0:
+            return True
+        from src.storage.migrations import backup_database
+
+        marker = f"decision-journal-retention-backup-{older_than_days}d"
+        conn = self._get_conn()
+        conn.execute("CREATE TABLE IF NOT EXISTS db_migrations "
+                     "(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))")
+        if conn.execute("SELECT 1 FROM db_migrations WHERE name = ?", (marker,)).fetchone():
+            return True
+        cutoff = (datetime.now(UTC) - timedelta(days=older_than_days)).isoformat(timespec="seconds")
+        if not conn.execute("SELECT 1 FROM job_decisions WHERE decided_at < ? LIMIT 1", (cutoff,)).fetchone():
+            return True                                            # nothing to delete yet: no copy
+        if backup_database(conn, self._db_path, f"purging decisions older than {older_than_days} days",
+                           now, label=f"journal-retention-{older_than_days}d") is None:
+            return False
+        with conn:
+            conn.execute("INSERT OR IGNORE INTO db_migrations (name) VALUES (?)", (marker,))
+        return True
+
     def purge_records(self, older_than_days: int) -> tuple[int, int]:
         """Delete decisions older than N days and snapshots no decision references any more."""
         if older_than_days <= 0:
