@@ -237,7 +237,8 @@ export interface RunStats {
   // sources that ran but are incomplete, with the reason. Absent on older runs.
   carried?: number
   carried_by_source?: Record<string, number>
-  incomplete_sources?: Record<string, 'failed' | 'partial' | 'network_outage' | 'suspect_empty'>
+  // #321: a set-up source skipped after a failed login is named with its failure class (ft_*).
+  incomplete_sources?: Record<string, 'failed' | 'partial' | 'network_outage' | 'suspect_empty' | `ft_${string}`>
 }
 
 export interface PipelineRun {

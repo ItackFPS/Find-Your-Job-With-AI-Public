@@ -26,6 +26,11 @@ describe('ListStatusNotice', () => {
     expect(screen.getByTestId('list-status-carried')).toHaveTextContent('43 offers in the list come from earlier searches')
   })
 
+  it('names a source skipped after a failed login (#321)', () => {
+    show({ ...base, incomplete_sources: { 'france-travail': 'ft_outage' } })
+    expect(screen.getByTestId('list-status-incomplete')).toHaveTextContent('france-travail could not log in')
+  })
+
   it('says the previous list was kept, and why', () => {
     show({ ...base, previous_list_kept: true, latest_run_status: 'failed' })
     expect(screen.getByTestId('list-status-kept')).toHaveTextContent('The last search failed')

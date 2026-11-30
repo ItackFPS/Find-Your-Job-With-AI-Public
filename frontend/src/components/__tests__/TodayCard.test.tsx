@@ -105,6 +105,16 @@ describe('TodayCard', () => {
     expect(await screen.findByTestId('suspect-sources')).toHaveTextContent('One source returned no offer although it found some before (bundesagentur); its offers stay in the list.')
   })
 
+  it('names a source skipped after a failed login, with its failure class (#321)', async () => {
+    const stats = { ...dashboard.latest_run!.stats, outcome: 'partial' as const,
+      incomplete_sources: { 'france-travail': 'ft_auth_invalid_client' as const } }
+    show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
+    const row = await screen.findByTestId('login-failed-source')
+    expect(row).toHaveTextContent('france-travail was skipped: its login failed.')
+    expect(row).toHaveTextContent(/refused the API credentials \(invalid_client\)/)
+    expect(screen.getByRole('link', { name: /its login failed/ })).toHaveAttribute('href', '/settings')
+  })
+
   it('says so before any search', async () => {
     show({ ...dashboard, latest_run: null })
     expect(await screen.findByText(/No search yet/)).toBeInTheDocument()
