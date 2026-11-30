@@ -174,7 +174,9 @@ class HelloWorkScanner:
 
     def _config_fingerprint(self) -> str:
         """Settings that define what a "completed slug" contains."""
-        return config_fingerprint({"max_jobs_per_slug": self.config.get("max_jobs_per_slug")})
+        # max_detail_pages (#322) sets the per-listing depth when the profile has no domain.
+        return config_fingerprint({"max_jobs_per_slug": self.config.get("max_jobs_per_slug"),
+                                   "max_detail_pages": self.config.get("max_detail_pages")})
 
     def _set_checkpoint_state_quietly(self, scan_id: str, state: str) -> None:
         """Label an existing checkpoint; never creates one, never raises."""

@@ -177,5 +177,9 @@ sources:
       # region page (20 other offers, robots-allowed, #307). Set from your home and maximum
       # distance when the profile has a home; list them here to override.
       max_jobs_per_slug: 3          # per listing page (the metier page and each region page)
+      # Without domains (a line of work with few metier slugs, #322): a run may request up to
+      # max_detail_pages offer pages (default 150, about 3 minutes), shared across its listing
+      # pages, so each page reads up to all of its ~20 offers (never fewer than max_jobs_per_slug).
+      # max_detail_pages: 150
       rate_limit_delay: 1.0
       timeout: 20
