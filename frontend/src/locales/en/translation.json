@@ -1364,6 +1364,14 @@
       "resetDone": "It will be tried in the next search.",
       "resetFailed": "Could not reset it. Try again.",
       "choiceFailed": "Could not save your choice. Try again.",
+      "freeze": {
+        "pausedValidated": "Paused: this source passed its checks. Turn it back on to collect from it again.",
+        "pausedNotValidated": "Paused: this source has not passed its checks yet, so it cannot be turned back on.",
+        "reactivate": "Turn back on",
+        "reactivatedOn": "Turned back on on {when}",
+        "reactivateDone": "It will be collected in the next search.",
+        "reactivateFailed": "Could not turn it back on. Try again."
+      },
       "names": {
         "france-travail": "France Travail (official API)",
         "france-travail-web": "France Travail (website)",
