@@ -29,8 +29,12 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
    databases; never read the personal profile.
 5. Never push to `main`, never force-push, never merge, never comment on or close issues — the
    orchestrator does GitHub actions.
-6. Python: `D:/fyjc/Scripts/python.exe` if it exists, else `python`. Write files with LF
-   (`git ls-files --eol <file>` must show `i/lf` after staging).
+6. Python: `D:/fyjc/Scripts/python.exe` if it exists, else `python`. That venv has an editable
+   install of another checkout, so always run `python -m pytest` with the worktree as the
+   current directory, and confirm once that `python -c "import src;print(src.__file__)"` prints
+   a path inside the worktree. Write files with LF (`git ls-files --eol <file>` must show
+   `i/lf` after staging). Locally, `core.autocrlf=true` makes the v1-fixture hash tests in
+   `tests/test_upgrade_config_migration.py` fail in every worktree; that is not a regression.
 
 ## Mode `plan`
 
