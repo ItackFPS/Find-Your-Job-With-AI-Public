@@ -1364,6 +1364,16 @@
       "resetDone": "Elle sera essayée lors de la prochaine recherche.",
       "resetFailed": "Réinitialisation impossible. Réessayez.",
       "choiceFailed": "Impossible d'enregistrer votre choix. Réessayez.",
+      "freeze": {
+        "pausedValidated": "En pause : cette source a passé ses vérifications. Réactivez-la pour collecter à nouveau.",
+        "pausedNotValidated": "En pause : cette source n'a pas encore passé ses vérifications, elle ne peut pas être réactivée.",
+        "reactivate": "Réactiver",
+        "reactivatedOn": "Réactivée le {when}",
+        "reactivateDone": "Elle sera collectée lors de la prochaine recherche.",
+        "reactivateDoneChoiceOff": "Réactivée. Activez « {choose} » ci-dessous pour la collecter.",
+        "reactivateDoneNotCollected": "Réactivée.",
+        "reactivateFailed": "Réactivation impossible. Réessayez."
+      },
       "names": {
         "france-travail": "France Travail (API officielle)",
         "france-travail-web": "France Travail (site web)",

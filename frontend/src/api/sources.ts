@@ -104,6 +104,8 @@ export interface SourceBreaker {
 
 export interface SourceOverview {
   name: string
+  /** Collector type: what the collection freeze (`/collection/status`) is keyed by. */
+  type: string | null
   access_class: 'official' | 'public_page' | 'unofficial' | null
   available: boolean
   collected: boolean
@@ -200,3 +202,6 @@ export interface CollectionStatus {
 }
 export const getCollectionStatus = () =>
   api.get<CollectionStatus>('/collection/status').then(r => r.data)
+/** The user's explicit reactivation of one validated collector (409 when it is not validated). */
+export const reactivateCollector = (type: string) =>
+  api.post<{ type: string; reactivated_at: string }>(`/collection/${type}/reactivate`).then(r => r.data)

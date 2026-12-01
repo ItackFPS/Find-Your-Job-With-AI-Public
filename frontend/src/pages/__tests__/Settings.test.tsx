@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '../../components'
-import type { SchedulerStatus, SourceOverview } from '../../api/client'
+import type { CollectionCollector, SchedulerStatus, SourceOverview } from '../../api/client'
 import Settings from '../Settings'
 
 type Call = { method: string; url: string; body?: unknown }
@@ -55,17 +55,17 @@ const scheduler: SchedulerStatus = {
 
 const sources: SourceOverview[] = [
   {
-    name: 'france-travail-web', access_class: 'public_page', available: true, collected: true, choice: null,
+    name: 'france-travail-web', type: 'france_travail_web', access_class: 'public_page', available: true, collected: true, choice: null,
     last_run: { started_at: '2026-10-30T07:00:00+00:00', status: 'completed', reason: null, collected: 40, accepted: 12, errors: 0 },
     breaker: null,
   },
   {
-    name: 'bundesagentur', access_class: 'official', available: true, collected: true, choice: null,
+    name: 'bundesagentur', type: 'bundesagentur', access_class: 'official', available: true, collected: true, choice: null,
     last_run: { started_at: '2026-10-30T07:00:00+00:00', status: 'failed', reason: 'The site did not answer', collected: 0, accepted: 0, errors: 1 },
     breaker: { source: 'bundesagentur', consecutive_failures: 3, paused: true, paused_until: '2026-10-30T12:00:00+00:00', last_failure_reason: 'timeout' },
   },
   {
-    name: 'indeed', access_class: 'unofficial', available: true, collected: false,
+    name: 'indeed', type: 'indeed', access_class: 'unofficial', available: true, collected: false,
     choice: { enabled: false, chosen_at: null }, last_run: null, breaker: null,
   },
 ]
@@ -176,6 +176,62 @@ describe('Settings › Sources and background', () => {
     expect(within(official).getByText(/paused after 3 failures in a row/i)).toBeInTheDocument()
     await userEvent.click(within(official).getByRole('button', { name: /try again now/i }))
     expect(calls).toContainEqual({ method: 'POST', url: '/sources/bundesagentur/breaker/reset', body: undefined })
+  })
+
+  describe('collection freeze (#320)', () => {
+    const collection = (indeed: Partial<CollectionCollector>) => ({
+      frozen: true, since: '2026-11-14T09:00:00+00:00', reason: 'x',
+      collectors: [
+        { type: 'france_travail_web', validated: false, reactivated_at: null, allowed: false },
+        { type: 'indeed', validated: true, reactivated_at: null, allowed: false, ...indeed },
+      ],
+    })
+
+    it('offers to turn a validated, paused collector back on and calls the endpoint', async () => {
+      routes['GET /collection/status'] = collection({})
+      routes['POST /collection/indeed/reactivate'] = { type: 'indeed', reactivated_at: '2026-11-30T09:00:00+00:00' }
+      renderPage()
+      const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
+      expect(await within(indeed).findByText(/passed its checks/i)).toBeInTheDocument()
+      routes['GET /collection/status'] = collection({ allowed: true, reactivated_at: '2026-11-30T09:00:00+00:00' })
+      await userEvent.click(within(indeed).getByRole('button', { name: /turn back on/i }))
+      expect(calls).toContainEqual({ method: 'POST', url: '/collection/indeed/reactivate', body: undefined })
+      expect(await within(indeed).findByText(/turned back on on/i)).toBeInTheDocument()
+      expect(within(indeed).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+      // Indeed's own switch is still off, so the toast must not promise collection.
+      expect(await screen.findByText(/turn on “collect from indeed” below to collect from it/i)).toBeInTheDocument()
+      expect(screen.queryByText(/collected in the next search/i)).not.toBeInTheDocument()
+    })
+
+    it('says a reactivated source that is switched on will be collected in the next search', async () => {
+      routes['GET /sources/overview'] = {
+        sources: sources.map(s => s.name === 'indeed'
+          ? { ...s, collected: true, choice: { enabled: true, chosen_at: '2026-10-30T09:00:00+00:00' } }
+          : s),
+      }
+      routes['GET /collection/status'] = collection({})
+      routes['POST /collection/indeed/reactivate'] = { type: 'indeed', reactivated_at: '2026-11-30T09:00:00+00:00' }
+      renderPage()
+      const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
+      await userEvent.click(await within(indeed).findByRole('button', { name: /turn back on/i }))
+      expect(await screen.findByText(/collected in the next search/i)).toBeInTheDocument()
+    })
+
+    it('explains why a collector that is not validated cannot be turned back on', async () => {
+      routes['GET /collection/status'] = collection({})
+      renderPage()
+      const ftw = await screen.findByRole('listitem', { name: 'France Travail (website)' })
+      expect(await within(ftw).findByText(/not passed its checks yet/i)).toBeInTheDocument()
+      expect(within(ftw).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+    })
+
+    it('shows when an allowed collector was turned back on, with no action', async () => {
+      routes['GET /collection/status'] = collection({ allowed: true, reactivated_at: '2026-11-20T09:00:00+00:00' })
+      renderPage()
+      const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
+      expect(await within(indeed).findByText(/turned back on on/i)).toBeInTheDocument()
+      expect(within(indeed).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+    })
   })
 
   it('removes old expired offers only after a confirmation', async () => {
