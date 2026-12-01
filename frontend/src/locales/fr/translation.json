@@ -145,6 +145,7 @@
       "noMatch": "Aucune correspondance forte lors de la dernière recherche.",
       "keptPrevious": "Aucune source n’a abouti lors de la dernière recherche : les listes montrent toujours la recherche précédente.",
       "suspect": "{count, plural, one {Une source n’a renvoyé aucune offre alors qu’elle en trouvait avant ({sources}) : ses offres restent dans la liste.} other {# sources n’ont renvoyé aucune offre alors qu’elles en trouvaient avant ({sources}) : leurs offres restent dans la liste.}}",
+      "loginFailed": "{name} a été ignoré : sa connexion a échoué.",
       "nothingNew": "Rien de nouveau depuis la recherche précédente.",
       "firstEmpty": "La première recherche n’a trouvé aucune offre pour votre profil. Vérifiez votre métier et vos lieux dans Profil ; la prochaine recherche réessaiera."
     },
@@ -1506,7 +1507,8 @@
       "failed": "{name} a échoué",
       "partial": "{name} n’a répondu qu’en partie",
       "network_outage": "{name} était injoignable",
-      "suspect_empty": "{name} n’a renvoyé aucune offre"
+      "suspect_empty": "{name} n’a renvoyé aucune offre",
+      "login_failed": "{name} n’a pas pu se connecter"
     },
     "carried": "{count, plural, one {# offre de la liste vient} other {# offres de la liste viennent}} des recherches précédentes : leur source ne les a pas renvoyées cette fois.",
     "sourceOff": "{count, plural, one {# offre est masquée} other {# offres sont masquées}} parce que leur source est désactivée ({sources}).",
