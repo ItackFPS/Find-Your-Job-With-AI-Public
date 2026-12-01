@@ -1,6 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { getSourcesOverview, resetSourceBreaker, setSourceChoice, type SourceOverview } from '../../api/client'
+import {
+  getCollectionStatus, getSourcesOverview, reactivateCollector, resetSourceBreaker, setSourceChoice,
+  type CollectionCollector, type SourceOverview,
+} from '../../api/client'
+import { COLLECTION_STATUS_QUERY_KEY } from '../../hooks/useCollectionFrozen'
 import { formatDateTime } from '../../utils/formatDate'
 import { Button } from '../Button'
 import { Card } from '../Card'
@@ -12,10 +16,39 @@ import { Switch } from '../Switch'
 import { useToast } from '../toastContext'
 import { SCHEDULER_QUERY_KEY, SOURCES_QUERY_KEY } from './queryKeys'
 
-function SourceRow({ source, onChoice, onReset, busy }: {
+/** The collection freeze state of one source (owner decision D7, #320): a validated, paused
+ *  collector offers "turn back on"; one not validated says why it cannot be. */
+function FreezeState({ collector, onReactivate, busy }: {
+  collector: CollectionCollector
+  onReactivate: () => void
+  busy: boolean
+}) {
+  const { t } = useTranslation()
+  if (collector.allowed) {
+    return collector.reactivated_at ? (
+      <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-muted)' }}>
+        {t('settings.sources.freeze.reactivatedOn', { when: formatDateTime(collector.reactivated_at) })}
+      </div>
+    ) : null
+  }
+  return (
+    <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)', flexWrap: 'wrap', fontSize: 'var(--font-size-sm)', color: 'var(--color-warning)' }}>
+      {collector.validated ? (
+        <>
+          {t('settings.sources.freeze.pausedValidated')}
+          <Button variant="secondary" disabled={busy} onClick={onReactivate}>{t('settings.sources.freeze.reactivate')}</Button>
+        </>
+      ) : t('settings.sources.freeze.pausedNotValidated')}
+    </div>
+  )
+}
+
+function SourceRow({ source, collector, onChoice, onReset, onReactivate, busy }: {
   source: SourceOverview
+  collector: CollectionCollector | undefined
   onChoice: (enabled: boolean) => void
   onReset: () => void
+  onReactivate: () => void
   busy: boolean
 }) {
   const { t } = useTranslation()
@@ -30,6 +63,7 @@ function SourceRow({ source, onChoice, onReset, busy }: {
           {t(source.collected ? 'settings.sources.collected' : 'settings.sources.notCollected')}
         </span>
       </div>
+      {collector && <FreezeState collector={collector} onReactivate={onReactivate} busy={busy} />}
       {source.choice && (
         <div>
           <Switch
@@ -82,9 +116,13 @@ export function SourcesCard() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: SOURCES_QUERY_KEY, queryFn: getSourcesOverview })
+  // Same key as useCollectionFrozen, so the freeze notice elsewhere updates after a reactivation.
+  const collection = useQuery({ queryKey: COLLECTION_STATUS_QUERY_KEY, queryFn: getCollectionStatus, retry: false })
+  const collectorByType = new Map((collection.data?.collectors ?? []).map(c => [c.type, c]))
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: SOURCES_QUERY_KEY })
     void queryClient.invalidateQueries({ queryKey: SCHEDULER_QUERY_KEY })
+    void queryClient.invalidateQueries({ queryKey: COLLECTION_STATUS_QUERY_KEY })
   }
   const choose = useMutation({
     mutationFn: ({ name, enabled }: { name: string; enabled: boolean }) => setSourceChoice(name, enabled),
@@ -95,6 +133,22 @@ export function SourcesCard() {
     mutationFn: (name: string) => resetSourceBreaker(name),
     onSuccess: () => { toast.show({ message: t('settings.sources.resetDone'), tone: 'success' }); refresh() },
     onError: () => toast.show({ message: t('settings.sources.resetFailed'), tone: 'danger' }),
+  })
+  const reactivate = useMutation({
+    mutationFn: ({ type }: { type: string; source: SourceOverview }) => reactivateCollector(type),
+    onSuccess: (_data, { source }) => {
+      // An unofficial source is collected only while its own switch is on too (#320 review):
+      // promise collection only when it is, otherwise point at that switch.
+      const name = t(`settings.sources.names.${source.name}`, { defaultValue: source.name })
+      const message = source.collected
+        ? t('settings.sources.freeze.reactivateDone')
+        : source.choice && source.available
+          ? t('settings.sources.freeze.reactivateDoneChoiceOff', { choose: t('settings.sources.choose', { name }) })
+          : t('settings.sources.freeze.reactivateDoneNotCollected')
+      toast.show({ message, tone: 'success' })
+      refresh()
+    },
+    onError: () => toast.show({ message: t('settings.sources.freeze.reactivateFailed'), tone: 'danger' }),
   })
 
   const groups: [string, SourceOverview[]][] = data
@@ -119,9 +173,11 @@ export function SourcesCard() {
               <SourceRow
                 key={s.name}
                 source={s}
-                busy={choose.isPending || reset.isPending}
+                collector={s.type ? collectorByType.get(s.type) : undefined}
+                busy={choose.isPending || reset.isPending || reactivate.isPending}
                 onChoice={enabled => choose.mutate({ name: s.name, enabled })}
                 onReset={() => reset.mutate(s.name)}
+                onReactivate={() => { if (s.type) reactivate.mutate({ type: s.type, source: s }) }}
               />
             ))}
           </ul>

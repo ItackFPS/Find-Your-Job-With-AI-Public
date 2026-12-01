@@ -110,6 +110,15 @@ def test_overview_lists_each_source_with_its_kind_and_state(client: TestClient) 
     assert rows["hellowork"]["available"] is True
 
 
+def test_overview_rows_carry_the_collector_type(client: TestClient) -> None:
+    """Settings › Sources joins each row to the collection freeze status by type (#320)."""
+    rows = _rows(client)
+    assert {name: row["type"] for name, row in rows.items()} == {
+        "france-travail-web": "france_travail_web", "workingnomads": "workingnomads",
+        "indeed": "indeed", "hellowork": "hellowork",
+    }
+
+
 def test_a_choice_is_recorded_with_its_date(client: TestClient, tmp_path: Path) -> None:
     r = client.put("/api/sources/indeed/choice", json={"enabled": True})
     assert r.status_code == 200
