@@ -153,11 +153,12 @@ Non-approval → back to step 7 (the next round's verdict is again a PR comment)
 Immediately before merging (C4), in one step:
 
 ```
-gh pr view <pr> --repo $REPO --json baseRepository,baseRefName,headRefOid,isCrossRepository,state
+gh pr view <pr> --repo $REPO --json url,baseRefName,headRefOid,isCrossRepository,state,mergeStateStatus
 ```
 
-Require `baseRepository.nameWithOwner == ItackFPS/Find-Your-Job-With-AI-Public`,
-`baseRefName == main`, `state == OPEN`, `headRefOid == REVIEWED_SHA`. If the head moved, repeat
+(`gh` has no `baseRepository` field.) Require `url` to start with
+`https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/`, `baseRefName == main`,
+`isCrossRepository == false`, `state == OPEN`, `headRefOid == REVIEWED_SHA`. If the head moved, repeat
 step 9 on the new SHA. Then:
 
 ```

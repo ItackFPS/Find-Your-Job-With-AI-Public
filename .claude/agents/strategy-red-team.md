@@ -54,8 +54,10 @@ first is not. If you did open it early, say so in the report.
 
 1. Read the issue and all comments: `gh issue view <n> --comments --repo …`.
 2. Restate the problem in one or two sentences in your own words.
-3. Locate the code path yourself (Grep/Glob from symptoms in the issue, not from file names in
-   the plan). List the files and functions you believe are responsible, with `file:line`.
+3. Locate the code path yourself (search from symptoms in the issue, not from file names in
+   the plan). In implementation mode the worktree is the PR head, so search `origin/main`
+   (`git grep … origin/main`, `git show origin/main:<path>`) until these steps are written.
+   List the files and functions you believe are responsible, with `file:line`.
 4. Check whether `origin/main` already fixes or supersedes it
    (`git log origin/main --oneline -S<symbol>` / `--grep`), and whether another open issue or PR
    duplicates it.

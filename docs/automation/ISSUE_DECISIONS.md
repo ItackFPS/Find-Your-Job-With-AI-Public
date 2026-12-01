@@ -117,3 +117,24 @@ a recommendation into an approval.
 **Owner answer:** _(owner fills in)_
 **Source of owner answer:**
 **Last updated:** 2026-12-01
+
+## Issue #260 — Question 2: should fresh installs also make the one-time backup copy?
+
+**Context:** PR #332 copies `jobs.db` once before the first purge at the 90-day bound ("back up,
+then purge", your 2026-11-30 decision). As written, every install makes that copy at day 91,
+including fresh installs that never ran under the old 365-day default. The copy is a full-size
+file (~4.5 GB at steady state) that is never rotated away. The Red Team raised this on
+2026-12-01 (PR #332 review round 1).
+**Question:** Make the copy only for databases that hold rows written under the old, longer
+retention, or for every install?
+**Recommended answer:** Only when needed: the first time the 90-day bound applies, if the
+database has nothing older than 90 days, record the marker without copying.
+**Reasoning:** The backup's purpose was to protect rows kept under the 365-day promise. A fresh
+install has none, so a permanent multi-GB copy there costs disk for nothing. Existing installs
+with old rows still get their copy.
+**Alternatives:** Copy for every install (current PR behaviour): simplest, but doubles the disk
+footprint for everyone. No copy at all: contradicts your earlier decision.
+**Status:** Awaiting confirmation
+**Owner answer:** _(owner fills in)_
+**Source of owner answer:**
+**Last updated:** 2026-12-01

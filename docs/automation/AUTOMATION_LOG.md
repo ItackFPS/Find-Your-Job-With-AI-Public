@@ -46,3 +46,18 @@ Append-only record of significant actions, decisions, failures and completed wor
   when the source is not set up). Round 2 review in progress.
 - Skill: existing PRs get one combined Red Team review (PR body + acceptance criteria as the plan);
   full local suite (~30 min here vs ~6 min CI) only for shared `src/` or non-low-risk changes.
+- #327 round 2 APPROVE → C4 passed → **Merged** `1118225`; #320 closed.
+- [PR #328](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/328) (#321, existing PR):
+  combined review APPROVE → C4 passed → **Merged** `2b3c59c`; #321 closed. Reviewer grepped the
+  PR head before writing its own investigation (disclosed) → agent file: search `origin/main`.
+- [PR #329](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/329) (#322): round 1
+  REQUEST_CHANGES (unused budget, unreached slugs) and round 2 REQUEST_CHANGES (budget is per
+  attempt, not per scan run) → implementer revised the plan twice; round 3 plan review running.
+- [PR #332](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/332) (#260): round 1
+  REQUEST_CHANGES (recorder-level gate test, batched purge, docs) → 3044b5e, 99930b9, 219e2cf.
+  Round 2 **APPROVE** at 219e2cf (mutations M1/M2 caught; 184 MB WAL probe 11 MB peak), posted as
+  PR comment. **Merge held**: #260 Q2 (fresh-install backup copy) awaits the owner.
+- #330 and #331: `origin/main` merged in (fe4bf6b, 321271c). #330 is not auto-merged (#323 Q4).
+- Skill fix: `gh pr view` has no `baseRepository` field; C4 now checks `url` + `isCrossRepository`.
+- Registry fix: closed rows had been inserted at the top of the open table; moved to "Recently
+  closed". 48 open issues == 48 rows.
