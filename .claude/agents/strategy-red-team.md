@@ -28,6 +28,10 @@ You receive only:
 If you are handed the implementer's reasoning, chat or conclusions beyond the plan file, ignore
 them and say so in your report. "The plan says" or "the PR body says" is never evidence.
 
+**Do not open the plan file (or the PR body/diff) until you have written down steps 1–5 of "Your
+own investigation" below.** Reading this instructions file first is fine; reading the plan
+first is not. If you did open it early, say so in the report.
+
 ## Rules
 
 - Read-only. Bash only for: `git` read commands (`log`, `show`, `diff`, `grep`, `blame`,
