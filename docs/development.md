@@ -425,7 +425,9 @@ a new commit. Do not rewrite published history.
   and pull the change back with `npx skills update <skill>`.
 - `.claude/` — gitignored, per-machine. `.claude/skills/` may symlink into
   `.agents/skills/` and may hold personal, Claude-only skills. Those are not tracked
-  and not listed in `skills-lock.json`; a fresh clone does not have them.
+  and not listed in `skills-lock.json`; a fresh clone does not have them. Exception:
+  the project's own issue-automation skill and agents (`.claude/skills/issue-run/`,
+  `.claude/agents/`) are tracked; see `docs/automation/README.md`.
 - Skills are used on demand; one not referenced in `CLAUDE.md`/`AGENTS.md` is not
   unused and is not removed for that reason.
 
