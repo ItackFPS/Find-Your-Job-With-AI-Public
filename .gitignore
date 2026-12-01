@@ -95,4 +95,9 @@ frontend/dist/
 # =============================================================================
 # IDE / tool config (project-local, not meant for sharing)
 # =============================================================================
-.claude/
+# Except the issue-automation agents and skill (docs/automation/README.md).
+.claude/*
+!.claude/agents/
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/issue-run/
