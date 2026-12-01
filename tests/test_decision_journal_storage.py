@@ -197,6 +197,42 @@ def test_finalize_purges_old_records_only_after_a_backup(tmp_path, monkeypatch, 
     assert len(list((tmp_path / "backups").glob("jobs-journal-retention-90d-*.db"))) == int(backup_ok)
 
 
+def test_purge_records_deletes_in_batches_and_truncates_the_wal(store, tmp_path):
+    """#260: a mass purge commits in bounded batches (the WAL never holds the whole delete) and the
+    WAL is truncated afterwards, as purge_text does."""
+    h_old, h_kept = "a" * 64, "b" * 64
+    snaps = {h: {"payload": {"description": h}, "job_id": h, "meta": JobMeta(title="Dev")} for h in (h_old, h_kept)}
+    old = [_record(f"old{i}", decided_at=_decided(91 + i), snap=h_old) for i in range(7)]
+    store.write_run([*old, _record("kept", run_id="r2", decided_at=_decided(89), snap=h_kept)], snaps)
+    conn = store._get_conn()
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+    try:
+        assert store.purge_records(90, batch_size=3) == (7, 1)
+    finally:
+        conn.set_trace_callback(None)
+    deletes = [s for s in statements if s.lstrip().upper().startswith("DELETE FROM JOB_DECISIONS")]
+    assert len(deletes) == 3                                   # 3 + 3 + 1: a short batch ends the loop
+    assert sum(1 for s in statements if s.strip().upper() == "COMMIT") >= 3   # each batch its own commit
+    assert any("wal_checkpoint(TRUNCATE)" in s for s in statements)
+    assert (tmp_path / "jobs.db-wal").stat().st_size == 0
+    assert store.get_latest_decision("kept") is not None
+    assert all(store.get_latest_decision(f"old{i}") is None for i in range(7))
+    assert store.get_snapshot(h_old) is None and store.get_snapshot(h_kept) is not None
+
+
+def test_purge_records_with_nothing_to_delete_skips_the_checkpoint(store):
+    store.write_run([_record("kept", decided_at=_decided(89))], {})
+    conn = store._get_conn()
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+    try:
+        assert store.purge_records(90) == (0, 0)
+    finally:
+        conn.set_trace_callback(None)
+    assert not any("wal_checkpoint" in s for s in statements)
+
+
 def test_strategy_registry(store):
     m = {"strategy_version": "sv-1", "fingerprint": "f", "files": {"profile": "h"}, "extra": {}}
     store.register_strategy(m)

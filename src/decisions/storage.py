@@ -28,6 +28,12 @@ _SNAPSHOT_FIELDS = (
     "skills", "description",
 )
 
+# Rows deleted per transaction by purge_records (#260). A decision row is about 3 KB, so one batch
+# is about 6 MB of row data plus its index pages: the WAL stays in the tens of MB during a mass
+# purge instead of growing to the size of everything deleted, while a full daily run (~18,000
+# decisions) still expires in about nine short transactions.
+PURGE_BATCH_ROWS = 2000
+
 
 def snapshot_payload(job: Any) -> dict[str, Any]:
     """The job fields needed to rebuild a ``Job`` for audit/evaluation (no URLs, no raw payload)."""
@@ -479,17 +485,37 @@ class DecisionStorage:
             conn.execute("INSERT OR IGNORE INTO db_migrations (name) VALUES (?)", (marker,))
         return True
 
-    def purge_records(self, older_than_days: int) -> tuple[int, int]:
-        """Delete decisions older than N days and snapshots no decision references any more."""
+    def purge_records(self, older_than_days: int, batch_size: int = PURGE_BATCH_ROWS) -> tuple[int, int]:
+        """Delete decisions older than N days and snapshots no decision references any more.
+
+        Rows go in batches of ``batch_size``, each its own transaction, so the WAL only ever holds
+        one batch (it is checkpointed and reused between commits) instead of the whole first mass
+        purge after a retention change (#260). A purge that deleted rows ends with a WAL truncate,
+        as ``purge_text`` does. The database file keeps its size: freed pages are reused, there
+        is no VACUUM."""
         if older_than_days <= 0:
             return 0, 0
         cutoff = (datetime.now(UTC) - timedelta(days=older_than_days)).isoformat(timespec="seconds")
         conn = self._get_conn()
         conn.execute("PRAGMA secure_delete=ON")
-        with conn:
-            d = conn.execute("DELETE FROM job_decisions WHERE decided_at < ?", (cutoff,)).rowcount
-            s = conn.execute(
-                "DELETE FROM job_snapshots WHERE NOT EXISTS "
-                "(SELECT 1 FROM job_decisions d WHERE d.snapshot_hash = job_snapshots.snapshot_hash)"
-            ).rowcount
+        d = self._delete_in_batches(
+            "DELETE FROM job_decisions WHERE rowid IN "
+            "(SELECT rowid FROM job_decisions WHERE decided_at < ? LIMIT ?)", (cutoff,), batch_size)
+        s = self._delete_in_batches(
+            "DELETE FROM job_snapshots WHERE rowid IN (SELECT rowid FROM job_snapshots WHERE NOT EXISTS "
+            "(SELECT 1 FROM job_decisions d WHERE d.snapshot_hash = job_snapshots.snapshot_hash) LIMIT ?)",
+            (), batch_size)
+        if d or s:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return d, s
+
+    def _delete_in_batches(self, sql: str, params: tuple[Any, ...], batch_size: int) -> int:
+        """Run ``sql`` (whose last parameter is the batch LIMIT) until a batch deletes fewer rows."""
+        conn = self._get_conn()
+        total = 0
+        while True:
+            with conn:
+                n = conn.execute(sql, (*params, batch_size)).rowcount
+            total += n
+            if n < batch_size:
+                return total
