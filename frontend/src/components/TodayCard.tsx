@@ -10,7 +10,7 @@ const line = { margin: 0 }
 
 /** What a person opening the app wants: when it searched, what it found, whether anything broke. */
 export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const run = dashboard.latest_run
   const matches = useQuery({
     queryKey: ['today-matches', run?.id ?? null],
@@ -30,6 +30,9 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
     .filter(([, s]) => s.status === 'failed' || s.status === 'partial').map(([name]) => name).sort()
   const suspect = Object.entries(run?.stats.incomplete_sources ?? {})
     .filter(([, reason]) => reason === 'suspect_empty').map(([name]) => name).sort()
+  // #321: a set-up source skipped after its login failed, with the failure class in the user's language.
+  const loginFailed = Object.entries(run?.stats.incomplete_sources ?? {})
+    .filter(([, reason]) => reason.startsWith('ft_')).sort(([a], [b]) => a.localeCompare(b))
 
   return (
     <Card title={t('dashboard.today.title')} style={{ marginBottom: 'var(--space-4)' }}>
@@ -55,6 +58,14 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
             {t('dashboard.today.suspect', { count: suspect.length, sources: suspect.join(', ') })}
           </p>
         )}
+        {loginFailed.map(([name, reason]) => (
+          <p key={name} style={{ ...line, color: 'var(--color-warning)' }} data-testid="login-failed-source">
+            <Link to="/settings" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.loginFailed', { name })}</Link>{' '}
+            <span style={{ color: 'var(--color-muted)' }}>
+              {i18n.exists(`sourceStatus.reason.${reason}`) ? t(`sourceStatus.reason.${reason}`) : reason}
+            </span>
+          </p>
+        ))}
         {outcome === 'no_successful_source' && <p style={line} data-testid="run-outcome">{t('dashboard.today.keptPrevious')}</p>}
         {outcome === 'no_new_offers' && <p style={{ ...line, color: 'var(--color-muted)' }} data-testid="run-outcome">{t('dashboard.today.nothingNew')}</p>}
         {outcome === 'first_run_empty' && <p style={line} data-testid="run-outcome">{t('dashboard.today.firstEmpty')}</p>}

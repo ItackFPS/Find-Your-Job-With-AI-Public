@@ -12,7 +12,11 @@
 A source is **incomplete** when it failed, came back partial, reported a network outage, or is
 **suspect**: it completed with no offer although it returned offers before (``suspect_empty``, set by
 the orchestrator). A source that did not run (``skipped`` by the preflight or for having nothing to
-search, ``paused`` by its breaker) does not count either way.
+search, ``paused`` by its breaker) does not count either way, with one exception (#321): a source
+the preflight skipped because its login failed (credentials refused, subscription lost, outage,
+network) was set up and should have run, so it is incomplete, named with its failure class
+(``ft_auth_invalid_client``, ``ft_outage``, ...). A source that was never set up (a fresh install
+with no France Travail credentials) still does not count.
 
 Since issue #253 every run also carries the stored active offers of every enabled source that it did
 not collect (``src/pipeline/carryover.py``), so "this run" no longer means "only what was collected":
@@ -37,12 +41,23 @@ KEEPS_PREVIOUS_LIST = frozenset({NO_SUCCESSFUL_SOURCE, FAILED})
 _RAN = ("completed", "partial", "failed")
 
 
+def _login_failure(row: dict[str, Any]) -> str | None:
+    """The failure class of a source the preflight skipped after a failed login, else ``None``."""
+    from src.collectors.france_travail import FT_AUTH_FAILURE_CLASSES
+
+    key = row.get("reason_key")
+    if row.get("status") == "skipped" and key in FT_AUTH_FAILURE_CLASSES:
+        return str(key)
+    return None
+
+
 def incomplete_reason(row: dict[str, Any]) -> str | None:
-    """Why a source that ran is incomplete (``failed``, ``partial``, ``network_outage``,
-    ``suspect_empty``), or ``None`` when it ran fine or did not run."""
+    """Why a source is incomplete (``failed``, ``partial``, ``network_outage``, ``suspect_empty``,
+    or a login failure class for a set-up source the preflight skipped), or ``None`` when it ran
+    fine or did not run for any other reason."""
     status = row.get("status")
     if status not in _RAN:
-        return None
+        return _login_failure(row)
     if row.get("network_outage"):
         return "network_outage"
     if status in ("failed", "partial"):
@@ -53,7 +68,7 @@ def incomplete_reason(row: dict[str, Any]) -> str | None:
 
 
 def incomplete_sources(by_source: dict[str, Any] | None) -> dict[str, str]:
-    """The sources that ran and are incomplete, by name, with the reason (issue #253: named)."""
+    """The incomplete sources, by name, with the reason (issue #253: named)."""
     out: dict[str, str] = {}
     for name, row in sorted((by_source or {}).items()):
         if isinstance(row, dict):
@@ -71,7 +86,8 @@ def run_outcome(status: str, by_source: dict[str, Any] | None, *, accepted: int,
         return FAILED
     rows = [r for r in (by_source or {}).values() if isinstance(r, dict)]
     ran = [r for r in rows if r.get("status") in _RAN]
-    incomplete = [r for r in ran if incomplete_reason(r)]
+    # Not only the sources that ran: a set-up source skipped after a failed login is incomplete too.
+    incomplete = [r for r in rows if incomplete_reason(r)]
     # A partial source still brought offers: it counts as succeeded, and makes the run partial.
     succeeded = [r for r in ran if r.get("status") in ("completed", "partial")
                  and not r.get("network_outage") and not r.get("suspect_empty")]
