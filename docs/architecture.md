@@ -75,13 +75,22 @@ take about 160 MB of row data (about 3 KB each) and 20,714 snapshots about 42 MB
 audited size (run `5f38fef7`: 17,871 decisions) adds about 50 MB. Retention is applied after each run and
 tested (`tests/test_decision_journal_storage.py`): snapshot text goes after `text_retention_days` (60) and
 decision rows after `record_retention_days`. The default is 90 days (owner decision, #260; it was 365).
-At that size the journal levels off at about 90 × 50 MB ≈ **4.5 GB** after three months of daily full runs,
-and stays there for the rest of the year, instead of roughly 18 GB with 365 days. This is a projection from
-the audited run size, not a measurement. The first purge at a retention value (for example the first run
-after upgrading from 365 to 90) copies `jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db`
-once before deleting anything; if that copy cannot be made, the old rows are kept and the copy is tried
-again at the next run. Not journaling an unchanged rejection again is the other lever; it changes what can
-be audited later and is a decision of its own.
+At that size the journal's rows level off at about 90 × 50 MB ≈ **4.5 GB** after three months of daily full
+runs, instead of roughly 18 GB with 365 days. This is a projection from the audited run size, not a
+measurement. Retention bounds the rows, not the file: purged pages are reused by later runs, but there is
+no VACUUM, so `jobs.db` never shrinks below the largest size it has reached (an install that grew past
+4.5 GB under 365 days keeps that size on disk).
+
+The first purge at a retention value (for example the first run after upgrading from 365 to 90) copies
+`jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db` once before deleting anything; if that copy
+cannot be made, the old rows are kept and the copy is tried again at the next run. The copy is as large as
+`jobs.db` was then and is permanent: it is a series of its own, so routine backups never rotate it away.
+Settings › Data counts it in the backups' total; delete it by hand from `data/backups/` once it is no longer
+needed (Settings › Delete all application data also removes it, with everything else). The purge deletes
+in batches of 2,000 rows, one transaction each, and truncates the WAL afterwards, so it needs temporary
+disk space of about one batch (tens of MB) on top of the database, not the size of everything it removes.
+Not journaling an unchanged rejection again is the other lever; it changes what can be audited later and is
+a decision of its own.
 
 ## Disagreement and abstention
 
