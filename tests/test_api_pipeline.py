@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -211,12 +212,15 @@ class TestStartRunAIFlag:
         """The AI flag must be visible in the run's stats as soon as the run
         starts — not only once the pipeline itself gets around to setting
         it — so the dashboard can show it from the first poll."""
+        release = threading.Event()
+
         def fake_run_pipeline(*args, **kwargs):
             from datetime import datetime, timezone
             from src.pipeline.orchestrator import PipelineResult, PipelineStats
-            # Simulate the run taking a moment, so the test can observe the
-            # pre-population before the real pipeline stats overwrite it.
-            time.sleep(0.05)
+            # Hold the run open until the test has read the row, so
+            # complete_run cannot overwrite the pre-populated stats first.
+            # The timeout is only a safety net against a hung test.
+            release.wait(timeout=30.0)
             return PipelineResult(
                 run_id=str(uuid.uuid4()),
                 started_at=datetime.now(timezone.utc),
@@ -228,14 +232,17 @@ class TestStartRunAIFlag:
             )
 
         with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            r = client.post("/api/pipeline/run", json={"use_ai": True})
-            run_id = r.json()["run_id"]
+            try:
+                r = client.post("/api/pipeline/run", json={"use_ai": True})
+                run_id = r.json()["run_id"]
 
-            from src.storage.runs import RunStorage
-            rs = RunStorage(db_path=tmp_db)
-            rs.init_db()
-            row = rs.get_run(run_id)
-            rs.close()
+                from src.storage.runs import RunStorage
+                rs = RunStorage(db_path=tmp_db)
+                rs.init_db()
+                row = rs.get_run(run_id)
+                rs.close()
+            finally:
+                release.set()
             self._wait_for_run(client)
 
         assert row is not None
