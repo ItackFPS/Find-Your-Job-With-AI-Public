@@ -1370,6 +1370,8 @@
         "reactivate": "Réactiver",
         "reactivatedOn": "Réactivée le {when}",
         "reactivateDone": "Elle sera collectée lors de la prochaine recherche.",
+        "reactivateDoneChoiceOff": "Réactivée. Activez « {choose} » ci-dessous pour la collecter.",
+        "reactivateDoneNotCollected": "Réactivée.",
         "reactivateFailed": "Réactivation impossible. Réessayez."
       },
       "names": {

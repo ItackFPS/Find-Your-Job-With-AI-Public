@@ -1370,6 +1370,8 @@
         "reactivate": "Turn back on",
         "reactivatedOn": "Turned back on on {when}",
         "reactivateDone": "It will be collected in the next search.",
+        "reactivateDoneChoiceOff": "Turned back on. Turn on “{choose}” below to collect from it.",
+        "reactivateDoneNotCollected": "Turned back on.",
         "reactivateFailed": "Could not turn it back on. Try again."
       },
       "names": {

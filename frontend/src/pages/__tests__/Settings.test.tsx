@@ -198,6 +198,23 @@ describe('Settings › Sources and background', () => {
       expect(calls).toContainEqual({ method: 'POST', url: '/collection/indeed/reactivate', body: undefined })
       expect(await within(indeed).findByText(/turned back on on/i)).toBeInTheDocument()
       expect(within(indeed).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+      // Indeed's own switch is still off, so the toast must not promise collection.
+      expect(await screen.findByText(/turn on “collect from indeed” below to collect from it/i)).toBeInTheDocument()
+      expect(screen.queryByText(/collected in the next search/i)).not.toBeInTheDocument()
+    })
+
+    it('says a reactivated source that is switched on will be collected in the next search', async () => {
+      routes['GET /sources/overview'] = {
+        sources: sources.map(s => s.name === 'indeed'
+          ? { ...s, collected: true, choice: { enabled: true, chosen_at: '2026-10-30T09:00:00+00:00' } }
+          : s),
+      }
+      routes['GET /collection/status'] = collection({})
+      routes['POST /collection/indeed/reactivate'] = { type: 'indeed', reactivated_at: '2026-11-30T09:00:00+00:00' }
+      renderPage()
+      const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
+      await userEvent.click(await within(indeed).findByRole('button', { name: /turn back on/i }))
+      expect(await screen.findByText(/collected in the next search/i)).toBeInTheDocument()
     })
 
     it('explains why a collector that is not validated cannot be turned back on', async () => {

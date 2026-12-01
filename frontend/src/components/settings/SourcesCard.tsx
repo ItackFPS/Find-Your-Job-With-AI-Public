@@ -135,8 +135,19 @@ export function SourcesCard() {
     onError: () => toast.show({ message: t('settings.sources.resetFailed'), tone: 'danger' }),
   })
   const reactivate = useMutation({
-    mutationFn: (type: string) => reactivateCollector(type),
-    onSuccess: () => { toast.show({ message: t('settings.sources.freeze.reactivateDone'), tone: 'success' }); refresh() },
+    mutationFn: ({ type }: { type: string; source: SourceOverview }) => reactivateCollector(type),
+    onSuccess: (_data, { source }) => {
+      // An unofficial source is collected only while its own switch is on too (#320 review):
+      // promise collection only when it is, otherwise point at that switch.
+      const name = t(`settings.sources.names.${source.name}`, { defaultValue: source.name })
+      const message = source.collected
+        ? t('settings.sources.freeze.reactivateDone')
+        : source.choice && source.available
+          ? t('settings.sources.freeze.reactivateDoneChoiceOff', { choose: t('settings.sources.choose', { name }) })
+          : t('settings.sources.freeze.reactivateDoneNotCollected')
+      toast.show({ message, tone: 'success' })
+      refresh()
+    },
     onError: () => toast.show({ message: t('settings.sources.freeze.reactivateFailed'), tone: 'danger' }),
   })
 
@@ -166,7 +177,7 @@ export function SourcesCard() {
                 busy={choose.isPending || reset.isPending || reactivate.isPending}
                 onChoice={enabled => choose.mutate({ name: s.name, enabled })}
                 onReset={() => reset.mutate(s.name)}
-                onReactivate={() => { if (s.type) reactivate.mutate(s.type) }}
+                onReactivate={() => { if (s.type) reactivate.mutate({ type: s.type, source: s }) }}
               />
             ))}
           </ul>
