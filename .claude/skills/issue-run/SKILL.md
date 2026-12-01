@@ -111,6 +111,10 @@ There is no rejection quota; an honest first-round approval is fine.
 
 ## 7. Implement and verify
 
+The full local suite takes ~30 min on this Windows machine (CI: ~6 min). Ask the implementer for
+it only when the change touches shared `src/` code or risk is not low; otherwise targeted tests
+locally plus the required CI `test` job are the evidence.
+
 Dispatch `issue-implementer`, mode `implement`. If it returns `PLAN_INVALID`, go back to step 6
 with the updated plan. Otherwise check its evidence yourself: rerun the targeted tests it
 names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on changed files.
@@ -177,10 +181,13 @@ Never `--admin`, never `--auto` (repo has auto-merge off), never bypass the rule
 ## 12. Existing PRs (C2)
 
 For a PR that predates this system: re-read its issue on current `origin/main` (still valid?
-fixed elsewhere? owner answers still current? superseded by another PR?), write or reuse a
-plan file that describes what the PR does (implementer `plan` mode against the PR branch's
-worktree), run step 6 against that plan, then step 9 and step 10. Existing does not mean ready.
-If `origin/main` moved, `git merge origin/main` into the branch (no rebase/force), rerun tests.
+fixed elsewhere? owner answers still current? superseded by another PR?). If `origin/main`
+moved, `git merge origin/main` into the branch (no rebase/force), push, and let CI rerun.
+Then dispatch `strategy-red-team` once in a **combined** review: the plan-mode checklist on the
+issue and approach, plus implementation items 15–17, with the PR body + the issue's acceptance
+criteria standing in for the plan (the body is the author's claim, read only after the
+reviewer's own investigation). Pass the confirmed owner decisions that apply, quoted. Then
+step 10. Existing does not mean ready; a non-approval sends the PR to the implementer.
 
 ## 13. End of session
 
