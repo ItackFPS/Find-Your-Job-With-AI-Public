@@ -165,6 +165,38 @@ def test_no_purge_when_the_backup_cannot_be_made(store, tmp_path, monkeypatch):
     assert store.backup_before_record_purge(90) is True                         # retried next run
 
 
+def _finalize_a_run(db_path: str) -> None:
+    """One real ``DecisionRecorder.finalize`` call (an empty run) on ``db_path``."""
+    from src.decisions.recorder import DecisionRecorder
+
+    strategy = {"strategy_version": "sv-new", "fingerprint": "f", "files": {}, "extra": {}}
+    rec = DecisionRecorder(DecisionConfig(), db_path, "r-new", strategy)
+    rec.finalize([])
+    assert rec._error is None
+
+
+@pytest.mark.parametrize("backup_ok", [False, True])
+def test_finalize_purges_old_records_only_after_a_backup(tmp_path, monkeypatch, backup_ok):
+    """#260, at the call site: the run's purge waits when jobs.db cannot be copied first."""
+    import src.storage.migrations as migrations
+
+    db = str(tmp_path / "jobs.db")
+    s = DecisionStorage(db)
+    s.init_db()
+    s.write_run([_record("old", decided_at=_decided(91)), _record("kept", run_id="r2", decided_at=_decided(89))], {})
+    s.close()
+    if not backup_ok:
+        monkeypatch.setattr(migrations, "backup_database", lambda *a, **k: None)   # e.g. disk full
+    _finalize_a_run(db)
+    s = DecisionStorage(db)
+    try:
+        assert (s.get_latest_decision("old") is None) is backup_ok
+        assert s.get_latest_decision("kept") is not None
+    finally:
+        s.close()
+    assert len(list((tmp_path / "backups").glob("jobs-journal-retention-90d-*.db"))) == int(backup_ok)
+
+
 def test_strategy_registry(store):
     m = {"strategy_version": "sv-1", "fingerprint": "f", "files": {"profile": "h"}, "extra": {}}
     store.register_strategy(m)
