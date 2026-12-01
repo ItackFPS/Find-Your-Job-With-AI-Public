@@ -11,5 +11,7 @@
 | `baselines/` | Measured baselines the CI compares against |
 | `reports/` | Measurement reports cited by code and README |
 | `lab/preregistered/` | Frozen candidates, hash-pinned (see its README) |
+| `automation/` | Issue automation: registries, owner decisions, per-issue plans, log |
 
-Dated plans, status records and audits are not kept in the tree. Use git history.
+Dated plans, status records and audits are not kept in the tree. Use git history. The one
+exception is `automation/`, whose issue plans and registries the owner asked to keep.
