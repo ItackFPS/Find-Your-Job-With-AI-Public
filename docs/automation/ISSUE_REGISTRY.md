@@ -4,7 +4,7 @@ Every open issue of `ItackFPS/Find-Your-Job-With-AI-Public` has a row (owner con
 Maintained by the `/issue-run` orchestrator only; refreshed against GitHub at session start,
 after every merge and at session end. Statuses and lifecycle: [`README.md`](README.md).
 
-Last refresh: 2026-12-01 — open issues on GitHub: 51, rows below: 51.
+Last refresh: 2026-12-01 — open issues on GitHub: 51, rows below: 50 (after #275 closed).
 
 Classification and priority are preliminary (from labels and the `[P0]`–`[P3]` title prefix)
 until an issue is investigated. "CI" is the last known check result of the linked PR.
@@ -13,6 +13,8 @@ until an issue is investigated. "CI" is the last known check result of the linke
 
 | Issue | Title | Class | Prio | Status | Agent | Branch | Plan | Red Team | PR | CI | Merge commit | Updated |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| [#275](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/275) | Fix flaky test_use_ai_recorded_in_run_stats_immediately | Merged (validation issue): Red Team plan APPROVE R1, final APPROVE at 03bfead | [#336](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/336) | `140546d` | 2026-12-01 |
+| — (no issue; owner OK pending) | react-router advisories failed the required `frontend` audit | Merged: Red Team plan APPROVE R1 (correction applied), final APPROVE at 627005a | [#335](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/335) | `28e9596` | 2026-12-01 |
 | [#258](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/258) | Validate and reactivate the first collectors (official sources first) | Validation | P0 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#259](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/259) | Decide which job sources a public release ships | Decision | P1 | Red Team review (existing PR, C2) | orchestrator | `docs/259-job-sources-adr` | — | pending | [#331](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/331) | green | — | 2026-12-01 |
 | [#260](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/260) | Choose a decision-journal retention that bounds database growth | Bug | P1 | Red Team review (existing PR, C2) | orchestrator | `fix/260-decision-journal-retention` | — | pending | [#332](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/332) | green | — | 2026-12-01 |
@@ -29,7 +31,6 @@ until an issue is investigated. "CI" is the last known check result of the linke
 | [#272](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/272) | Experience and seniority evidence (P-025 remainder) | Enhancement | P2 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#273](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/273) | Measure France Travail web description length on stored offers | Validation | P2 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#274](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/274) | Translate the circuit-breaker pause reason | Bug | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
-| [#275](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/275) | Fix flaky test_use_ai_recorded_in_run_stats_immediately | Bug | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#276](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/276) | Profile v1 fields still drive the hard filter | Enhancement | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#277](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/277) | ai/storage.py and linkedin/staging.py swallow OperationalError | Bug | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#278](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/278) | Proposal: read employers' boards found in collected offers | Feature request | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
@@ -57,13 +58,13 @@ until an issue is investigated. "CI" is the last known check result of the linke
 | [#300](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/300) | Proposal: check for application updates | Feature request | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | France Travail credentials in the UI when API access reopens | Enhancement | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
-| [#320](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/320) | Settings: let the user reactivate a validated collector | Validation | P0 | Red Team review (existing PR, C2) | orchestrator | `feat/320-settings-reactivate-collector` | — | pending | [#327](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/327) | green | — | 2026-12-01 |
+| [#320](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/320) | Settings: let the user reactivate a validated collector | Validation | P0 | Red Team review round 2 (round 1 REQUEST_CHANGES: toast wording, fixed e2d05d6) | orchestrator | `feat/320-settings-reactivate-collector` | — | R1 REQUEST_CHANGES | [#327](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/327) | green | — | 2026-12-01 |
 | [#321](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/321) | A run that skipped France Travail after a failed login reports successful | Bug | P1 | Red Team review (existing PR, C2) | orchestrator | `fix/321-ft-auth-skip-partial-run` | — | pending | [#328](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/328) | green | — | 2026-12-01 |
 | [#322](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/322) | HelloWork reads 3 of the ~20 offers on each listing page | Enhancement | P1 | Red Team review (existing PR, C2) | orchestrator | `fix/322-hellowork-full-listing-pages` | — | pending | [#329](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/329) | green | — | 2026-12-01 |
 | [#323](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/323) | Validate France Travail web for users without API credentials | Validation | P1 | Red Team review (existing PR, C2) | orchestrator | `feat/323-validate-france-travail-web` | — | pending | [#330](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/330) | green | — | 2026-12-01 |
 | [#324](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/324) | Sources page shows 'Collectée' and an English reason while collection is paused | Bug | P2 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
 | [#325](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/325) | /api/dashboard takes ~21 s with ~6,600 stored offers | Enhancement | P2 | Pending investigation | — | — | — | — | — | — | — | 2026-12-01 |
-| [#333](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/333) | Issue automation: issue manager, Strategy Red Team, decision and issue registries | Enhancement | P1 | Implementing | orchestrator | `feat/333-issue-automation` | [plan](plans/issue-333-plan.md) | — | — | — | — | 2026-12-01 |
+| [#333](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/333) | Issue automation: issue manager, Strategy Red Team, decision and issue registries | Enhancement | P1 | Implementing | orchestrator | `feat/333-issue-automation` | [plan](plans/issue-333-plan.md) | — | — | [#334](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/pull/334) | green | — | 2026-12-01 |
 
 ## Recently closed
 
