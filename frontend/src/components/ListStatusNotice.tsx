@@ -11,7 +11,8 @@ function reasonText(t: (key: string, o?: Record<string, unknown>) => string, nam
     case 'partial': return t('listStatus.reason.partial', { name })
     case 'network_outage': return t('listStatus.reason.network_outage', { name })
     case 'suspect_empty': return t('listStatus.reason.suspect_empty', { name })
-    default: return name
+    // #321: a set-up source skipped after its login failed (ft_auth_invalid_client, ft_outage, ...).
+    default: return reason.startsWith('ft_') ? t('listStatus.reason.login_failed', { name }) : name
   }
 }
 

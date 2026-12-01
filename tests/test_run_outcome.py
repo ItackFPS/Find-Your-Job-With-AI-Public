@@ -57,6 +57,53 @@ def test_incomplete_sources_are_named_with_their_reason() -> None:
     }) == {"b": "failed", "c": "partial", "d": "suspect_empty", "e": "network_outage"}
 
 
+FT_LOGIN_FAILED = {"status": "skipped", "reason_key": "ft_auth_invalid_client"}
+FT_NOT_SET_UP = {"status": "skipped", "reason_key": "ft_api_restricted"}
+
+
+@pytest.mark.parametrize(("by_source", "expected"), [
+    # issue #321: a set-up source skipped after a failed login makes the run partial
+    ({"france-travail": FT_LOGIN_FAILED, "web": OK}, "partial"),
+    ({"france-travail": {"status": "skipped", "reason_key": "ft_outage"}, "web": OK}, "partial"),
+    # a source never set up (fresh install) does not change the outcome
+    ({"france-travail": FT_NOT_SET_UP, "web": OK}, "successful"),
+    ({"indeed": {"status": "skipped", "reason_key": "indeed_off"}, "web": OK}, "successful"),
+    ({"hellowork": {"status": "skipped", "reason_key": "frozen"}, "web": OK}, "successful"),
+    # nothing else succeeded: still no successful source
+    ({"france-travail": FT_LOGIN_FAILED}, "no_successful_source"),
+])
+def test_a_source_skipped_after_a_failed_login_is_incomplete(by_source, expected) -> None:  # noqa: ANN001
+    assert run_outcome("completed", by_source, accepted=5, stored_new=2, has_previous_list=True) == expected
+
+
+def test_a_failed_login_is_named_with_its_failure_class() -> None:
+    from src.pipeline.run_outcome import incomplete_sources
+
+    assert incomplete_sources({"france-travail": FT_LOGIN_FAILED, "web": OK}) == {
+        "france-travail": "ft_auth_invalid_client"}
+    assert incomplete_sources({"france-travail": FT_NOT_SET_UP, "web": OK}) == {}
+
+
+def test_the_preflight_skip_row_of_a_failed_login_makes_the_run_partial(tmp_path: Path) -> None:
+    """From the preflight's skip reason to the outcome, as the orchestrator chains them."""
+    from src.pipeline.preflight import _FT_API_RESTRICTED, FT_AUTH_SKIP_REASONS
+    from src.pipeline.run_outcome import incomplete_sources
+    from src.pipeline.source_selection import select_sources
+
+    sources = [{"name": "france-travail", "type": "france_travail", "active": True},
+               {"name": "france-travail-web", "type": "france_travail_web", "active": True}]
+    db = str(tmp_path / "jobs.db")
+    for reason, expected, named in (
+        (FT_AUTH_SKIP_REASONS["ft_auth_invalid_scope"], "partial", {"france-travail": "ft_auth_invalid_scope"}),
+        (_FT_API_RESTRICTED, "successful", {}),
+    ):
+        selection = select_sources(sources, skipped_types={"france_travail"},
+                                   skip_reasons={"france_travail": reason}, db_path=db)
+        by_source = {**selection.not_run_rows, "france-travail-web": {"status": "completed", "collected": 4}}
+        assert run_outcome("completed", by_source, accepted=4, stored_new=4, has_previous_list=True) == expected
+        assert incomplete_sources(by_source) == named
+
+
 def test_a_source_is_suspect_only_after_returning_offers() -> None:
     from src.pipeline.carryover import mark_suspect_empty
 
