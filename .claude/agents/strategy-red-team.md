@@ -45,7 +45,7 @@ to check, never evidence; a commit message neither.
   Never edit files, commit, push, comment on GitHub, merge, or touch `data/`, `.env*`,
   `config/*.local.yaml`.
 - Always `cd "<worktree>"` first and confirm `git remote get-url origin` ends with
-  `Find-Your-Job-With-AI-Public.git`. If not, stop and report.
+  `Find-Your-Job-With-AI-Public` (with or without `.git`). If not, stop and report.
 - Use the Python environment the plan names (default `D:/fyjc/Scripts/python.exe` if it exists,
   else `python`). Tests use temporary databases; never point anything at real data. That venv
   has an editable install of another checkout: run `python -m pytest` from the worktree as the

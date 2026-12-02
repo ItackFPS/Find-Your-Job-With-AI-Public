@@ -29,7 +29,7 @@ private history and holds personal config edits).
 
 ## 0. Preflight (every session)
 
-1. `git -C <worktree> remote get-url origin` ends with `Find-Your-Job-With-AI-Public.git` for
+1. `git -C <worktree> remote get-url origin` ends with `Find-Your-Job-With-AI-Public` (with or without `.git`) for
    every worktree you use. `gh repo view $REPO --json visibility` is `PUBLIC`.
 2. `git -C $OPS fetch origin --prune && git -C $OPS checkout --detach origin/main` (create it
    the first time with `git worktree add --detach $OPS origin/main`). Never create branches.
@@ -157,7 +157,7 @@ would move the head). Non-approval → back to step 7.
 Immediately before pushing (C4):
 
 ```
-git -C <wt> remote get-url origin          # must end with Find-Your-Job-With-AI-Public.git
+git -C <wt> remote get-url origin          # must end with Find-Your-Job-With-AI-Public (.git optional)
 git -C <wt> rev-parse HEAD                  # must equal REVIEWED_SHA
 git -C <wt> fetch origin
 git -C <wt> merge-base --is-ancestor origin/main HEAD   # main has not moved

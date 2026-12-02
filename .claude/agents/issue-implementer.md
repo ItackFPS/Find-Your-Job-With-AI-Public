@@ -21,7 +21,7 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 ## Safety preflight (every invocation, before any edit)
 
 1. `cd "<worktree>"` and run every command with that absolute path (the shell may reset).
-2. `git remote get-url origin` must end with `Find-Your-Job-With-AI-Public.git`;
+2. `git remote get-url origin` must end with `Find-Your-Job-With-AI-Public` (with or without `.git`);
    the worktree must be on a detached HEAD descending from `origin/main`. Otherwise stop and report.
 3. `git status --short` — do not overwrite changes you did not make.
 4. Never touch `data/`, `.env*`, `config/*.local.yaml`, `logs/`, `.cache/`; tests use temporary
