@@ -61,3 +61,41 @@ Append-only record of significant actions, decisions, failures and completed wor
 - Skill fix: `gh pr view` has no `baseRepository` field; C4 now checks `url` + `isCrossRepository`.
 - Registry fix: closed rows had been inserted at the top of the open table; moved to "Recently
   closed". 48 open issues == 48 rows.
+
+## 2026-12-02 — workflow change and batch 2026-12-02
+
+Owner decisions (chat, 2026-12-02), applied to CLAUDE.md and the `/issue-run` skill: work directly
+on `main` (no branches, no PRs; "Protect main" ruleset deleted by the owner); owner questions are
+asked in chat, not written to `ISSUE_DECISIONS.md`; all questions first, then one plan; the Red Team
+reads as a newcomer, asks until nothing is open, and runs a claudex-loop style loop (same reviewer
+resumed, findings with ids/severity, dispositions per finding, approval bound to the plan hash or
+head SHA, max 5 rounds; Claude reviewer only); from now on one bug issue at a time.
+
+- Open PRs #329, #330, #331, #332 squash-merged on the owner's instruction ("close the active pr if
+  they are done"); #334 merged on "squash every branch into main". #332 was merged while #260 Q2 was
+  still open; the owner then answered Q2 ("Only when needed"; follow-up: upgrades with a journal
+  younger than 90 days get "No copy"). Follow-up pushed as 65a0aed (plan R1 APPROVE; implementation
+  R1 APPROVE, low findings: test assertion wording, docs/docstring wording).
+- Batch #324, #274, #268, #266, #325, #283 — owner answers quoted in
+  `plans/integration-2026-12-02.md` (A.5/A.6). Plan review: R1 REQUEST_CHANGES (3 high: Spring
+  framework path re-adding java; lab/evaluation bundles without presets; end event published before
+  the runner frees its slot — plus 1 medium, 11 low), all 15 accepted; R2 APPROVE (F16, F17 low).
+  Implementation reviews, all round 1 APPROVE:
+  - #324 `8ca39e1` (plan commit `efedd08`) — no findings.
+  - #274 `38d97d3` — no findings; two deviations accepted.
+  - #268 `c3ccac6` — low F18 (decision delete not re-checking the jobs row), F19 (repeated backup
+    copies if the delete keeps failing), F20 (three extra probe tests).
+  - #266 `6fd9eb7`, `79419a2`, `b260b9b` — low F21 (orchestrator wiring only covered by E2E tests,
+    which need the semantic model), F22 (R-pattern docstring wording), F23 (titles whose job word is
+    outside the list, e.g. "Team Leader Java", no longer checked — documented in ADR 0029), F24
+    (comment on PROMPT_VERSION vs build_prompt_v2). #266 stays open until the owner creates the
+    follow-up issue for moving the IT word list (AC2).
+  - #325 `ce5eb5d` — no findings; byte-identical old/new parity probe over 14 filter sets;
+    dashboard 6.7 s → 0.29 s on 7,000 offers.
+  - #283 `02484c2`, `fd404a5` — low F25 (run_id guard of the fast poll untested); end event → slot
+    released 0.019 s, worst case ≈ 0.9 s.
+- Local full suite at every push: the same 46 pre-existing failures (semantic-model download
+  blocked by this container's proxy, plus environment-specific tests); CI green on main.
+- Proposed follow-up issues (owner to decide): move the IT word list to `config/presets/it.yaml`
+  (#266 AC2); IT skill tags on non-IT offers (normalize fallback); #268 F18–F20; #266 F22/F24 and
+  #260 wording; optionally more role words ("leader", "chef de projet").
