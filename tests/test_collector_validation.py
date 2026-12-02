@@ -48,8 +48,9 @@ def test_each_evidence_reference_names_an_existing_test(ref: str) -> None:
 
 
 def test_no_collector_is_validated_while_it_has_open_items_or_unrecorded_supervised_checks() -> None:
-    # Validation needs every criterion backed and no open item (D7); supervised runs of 2026-11-24 (#258).
-    assert set(VALIDATED_COLLECTORS) == {"france_travail", "indeed", "hellowork"}
+    # Validation needs every criterion backed and no open item (D7); supervised runs of 2026-11-24 (#258)
+    # and 2026-11-30 (France Travail web, #323).
+    assert set(VALIDATED_COLLECTORS) == {"france_travail", "france_travail_web", "indeed", "hellowork"}
     for source_type in VALIDATED_COLLECTORS:
         assert COLLECTORS[source_type].ready_for_supervised_check()
 

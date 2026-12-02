@@ -36,7 +36,7 @@ Evidence kinds:
 3. A code change adds the collector to `VALIDATED_COLLECTORS` with a reference to that record.
 4. The user turns it back on in the application. An update never does it.
 
-## State on 2026-11-24
+## State on 2026-11-30
 
 `ok` = offline evidence present; `ok + S` = offline evidence present, supervised check pending; `ok + R` =
 offline evidence and supervised check recorded (see the validation record below); `none` = no offline evidence
@@ -45,7 +45,7 @@ yet; **open** = open item.
 | Collector | coverage | reliability | latency | deduplication | pagination | error handling | enablement | access rules |
 |---|---|---|---|---|---|---|---|---|
 | france_travail | ok + R | ok | ok + R | ok | ok | ok | ok | ok + R |
-| france_travail_web | **open** | ok | ok + S | ok | ok | ok | ok | ok |
+| france_travail_web | ok + R | ok | ok + R | ok | ok | ok | ok | ok |
 | indeed | ok + R | ok | ok + R | ok | ok | ok | ok | ok + R |
 | hellowork | ok + R | ok | ok + R | ok | ok | ok | ok | ok |
 | bundesagentur | ok + S | ok | none | ok | **open** | ok | ok | **open** |
@@ -57,16 +57,14 @@ rss. RemoteOK, Jobicy and We Work Remotely are removed (owner decision D10). EUR
 
 ### Open items
 
-- **france_travail_web, coverage**: the preset occupation codes are broad. On the 363 replayed offers, 62 pass
-  the filter and 1 is useful (B8-A replay). The occupation boost (B5-E) was not shipped for that reason.
 - **bundesagentur, pagination** and **arbetsformedlingen, pagination**: one bounded page per search term; no
   test of what lies beyond it.
 - **bundesagentur, access rules**: the API key is documented by a third-party project; the source is opt-in.
 
 ### Supervised checks
 
-Done for france_travail, indeed and hellowork (validation record below). Still not done for the
-others: newly discovered useful offers per request and per second (`src/pipeline/counts.py`), and collection
+Done for france_travail, indeed and hellowork (validation record 2026-11-24) and france_travail_web
+(validation record 2026-11-30). Still not done for the others: newly discovered useful offers per request and per second (`src/pipeline/counts.py`), and collection
 seconds per run (`by_source.seconds`) within a range agreed for that source.
 
 ## Validation record 2026-11-24
@@ -99,6 +97,37 @@ reporting gap (#321).
 Accepted by the owner: Indeed's terms-of-use risk (opt-in source; its switch states the risk; the first 403
 or 429 stops the run's searches). France Travail API access is granted to the installation (the owner's own
 credentials).
+
+## Validation record 2026-11-30
+
+France Travail web (#323), the only official French source for a user without France Travail API
+credentials. Owner-authorised supervised runs, one per profile, through the product's run path
+(`PipelineRunner`) on main `5c219b2`: a temporary copy of `config/`, a temporary database, every other
+source inactive, the freeze lifted in that process only. Profiles: the G-MO-T fixture profiles
+(`tests/fixtures/evaluation/datasets/`, not real people), home Lyon, 50 km.
+
+| Profile | Run | Requests | Seconds | Collected | Passed filter | New useful | Useful per request | Useful per second |
+|---|---|---|---|---|---|---|---|---|
+| nurse (non-IT), occupation "Infirmier" picked | `ftw-a477666f` | 5 | 4.4 | 60 | 59 | 44 | 8.8 | 10.1 |
+| sysadmin (IT preset `systems`) | `ftw-1ee8b960` | 5 | 4.4 | 46 | 30 | 10 | 2.0 | 2.3 |
+| nurse, `target_domains: [healthcare]` only, no occupation | `ftw-6c365a5c` | 2 | 1.4 | 0 | – | – | – | – |
+
+Requests are robots.txt, the sitemap and one listing page per occupation × département that France Travail
+publishes for the search area (3 here); 0 errors in every run. The IT run's rejections: 15 title keywords,
+3 principal-skill gate, 1 too old. The B8-A finding (broad preset codes: 1 useful offer of 363 replayed) does
+not hold live for this IT profile (10 of 46); it is closed on that evidence.
+
+Coverage limits, recorded and accepted with this validation:
+
+- Each listing page shows about 20 offers and no other page of it is read, so the source brings at most about
+  20 offers per occupation and département (60 for the nurse here), far fewer than France Travail holds.
+- Extracts are about 200 characters; the full text sits behind `t:ac=`, which robots.txt disallows (#273).
+- A profile whose line of work is a domain name with no occupation picked (the third run) matches no
+  occupation page and searches nothing: the run says so (`skipped`, with the reason), it is not a failure. A
+  user picks an occupation on the Profile page; profiles without one get nothing from this source.
+
+This change only adds `france_travail_web` to `VALIDATED_COLLECTORS`; the user still turns it back on in
+Settings › Sources.
 
 ## Limits
 
