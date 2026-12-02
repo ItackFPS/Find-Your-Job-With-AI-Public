@@ -1346,6 +1346,7 @@
       },
       "collected": "Collectée",
       "notCollected": "Non collectée",
+      "pausedLabel": "En pause",
       "choose": "Collecter depuis {name}",
       "risk": {
         "indeed": "Indeed n'autorise pas les recherches automatisées : il peut bloquer l'application un temps, et les recherches utilisent les mots-clés de votre profil.",

@@ -201,6 +201,8 @@ class SourceStats(BaseModel):
     status: str | None = None
     # why a source was skipped (and what to set up), paused, failed or only partly collected
     reason: str | None = None
+    # fixed reason's key, `sourceStatus.reason.<key>` in the UI; absent on older runs
+    reason_key: str | None = None
     # Source plug-in contract (plan F6.1); all absent on older runs.
     # official | public_page | unofficial
     access_class: str | None = None

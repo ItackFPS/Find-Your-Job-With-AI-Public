@@ -257,6 +257,19 @@ def test_run_api_returns_the_new_fields() -> None:
     assert old["access_class"] is None and old["paused_until"] is None   # older runs still load
 
 
+def test_run_api_keeps_a_fixed_reasons_key() -> None:
+    """#324: the run API keeps a fixed reason's key, so the UI translates the freeze reason."""
+    from src.api.routes.pipeline import _build_run_stats
+    from src.collectors import freeze
+    from src.pipeline.source_selection import _not_run_row
+
+    row = _not_run_row("skipped", freeze.FROZEN_REASON)
+    out = _build_run_stats({"by_source": {"hellowork": row}}).by_source["hellowork"].model_dump()
+    assert out["reason_key"] == "frozen"
+    old = _build_run_stats({"by_source": {"x": {"status": "skipped", "reason": "r"}}}).by_source["x"].model_dump()
+    assert old["reason_key"] is None   # runs recorded before the key keep their English reason
+
+
 # -- review #58: network outage, manual reset, history rows -----------------------------
 
 def _row(status: str, unreachable: bool = False) -> dict[str, Any]:

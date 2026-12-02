@@ -54,13 +54,17 @@ function SourceRow({ source, collector, onChoice, onReset, onReactivate, busy }:
   const { t } = useTranslation()
   const name = t(`settings.sources.names.${source.name}`, { defaultValue: source.name })
   const last = source.last_run
+  // A configured source whose collector the freeze does not allow is paused, not collected (#324).
+  const label = !source.collected
+    ? 'settings.sources.notCollected'
+    : collector && !collector.allowed ? 'settings.sources.pausedLabel' : 'settings.sources.collected'
   return (
     <li aria-label={name} style={{ borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-3)', display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         <span style={{ fontWeight: 'var(--font-weight-semibold)' }}>{name}</span>
         {source.access_class && <Chip>{t(`settings.sources.access.${source.access_class}`)}</Chip>}
         <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
-          {t(source.collected ? 'settings.sources.collected' : 'settings.sources.notCollected')}
+          {t(label)}
         </span>
       </div>
       {collector && <FreezeState collector={collector} onReactivate={onReactivate} busy={busy} />}

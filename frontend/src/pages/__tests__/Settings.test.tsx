@@ -225,6 +225,29 @@ describe('Settings › Sources and background', () => {
       expect(within(ftw).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
     })
 
+    it('says a frozen source is paused, not collected', async () => {
+      routes['GET /collection/status'] = collection({})
+      const { unmount } = renderPage()
+      const ftw = await screen.findByRole('listitem', { name: 'France Travail (website)' })
+      expect(await within(ftw).findByText('Paused')).toBeInTheDocument()
+      expect(within(ftw).queryByText('Collected')).not.toBeInTheDocument()
+      // A source that is not configured keeps its label; one with no collector entry too.
+      expect(within(screen.getByRole('listitem', { name: 'Indeed' })).getByText('Not collected')).toBeInTheDocument()
+      expect(within(screen.getByRole('listitem', { name: 'Bundesagentur für Arbeit' })).getByText('Collected')).toBeInTheDocument()
+      unmount()
+
+      // An allowed collector is collected as before.
+      routes['GET /collection/status'] = {
+        frozen: true, since: '2026-11-14T09:00:00+00:00', reason: 'x',
+        collectors: [{ type: 'france_travail_web', validated: true, reactivated_at: '2026-11-20T09:00:00+00:00', allowed: true }],
+      }
+      renderPage()
+      const allowed = await screen.findByRole('listitem', { name: 'France Travail (website)' })
+      expect(await within(allowed).findByText(/turned back on on/i)).toBeInTheDocument()
+      expect(within(allowed).getByText('Collected')).toBeInTheDocument()
+      expect(within(allowed).queryByText('Paused')).not.toBeInTheDocument()
+    })
+
     it('shows when an allowed collector was turned back on, with no action', async () => {
       routes['GET /collection/status'] = collection({ allowed: true, reactivated_at: '2026-11-20T09:00:00+00:00' })
       renderPage()
