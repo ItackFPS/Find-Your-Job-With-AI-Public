@@ -1,43 +1,26 @@
 # Development Workflow
 
-How changes get from an idea onto `main`. The **rules** (branch names, commit
+How changes get from an idea onto `main`. The **rules** (commit
 granularity, scope control, when to stop) live in
 [`CLAUDE.md` → Git & GitHub Workflow](../CLAUDE.md#11-git--github-workflow) and apply
 to humans and agents alike. This file is the practical companion: setup, commands,
 CI, and troubleshooting.
 
 ```text
-Issue → branch → plan → small commits (tests green) → push → draft PR → CI
-      → self-review → ready → squash-merge → issue closed
+main → plan (if needed) → small commits (tests green) → self-review → push main → CI
 ```
 
 ## One-time setup (per clone)
 
-### 1. Install the pre-push guard
+### 1. Work on `main`
 
-[`.githooks/pre-push`](../.githooks/pre-push) refuses any push that updates or deletes
-the remote `main`, so the mistake is caught before anything leaves your machine. On
-this public repository GitHub also enforces it (see the *Repository protections* list
-in step 3); on the private development repository this one is exported from, which
-has no branch protection on GitHub's Free plan, the hook is the only guard.
+Work is committed and pushed directly to `main`; branches and pull requests are only
+used when explicitly wanted. If an older clone still has the former pre-push guard
+installed, remove it:
 
 ```bash
-git config core.hooksPath .githooks
+git config --unset core.hooksPath
 ```
-
-Verify it (dry run — nothing is pushed):
-
-```bash
-git push --dry-run origin HEAD:main
-```
-
-Expected: `pre-push: direct pushes to 'main' are blocked.` and a non-zero exit.
-
-- Uninstall: `git config --unset core.hooksPath`
-- Deliberate bypass (only for the docs-only typo exception in `CLAUDE.md`):
-  `ALLOW_PUSH_TO_MAIN=1 git push origin main`
-- The hook is local only. It does not stop pushes from the GitHub web UI or from
-  another clone where it is not installed.
 
 ### 2. GitHub labels (repository settings, once)
 
@@ -85,10 +68,9 @@ gh api -X PATCH repos/{owner}/{repo} \
 **Repository protections on this public repository** (Settings → Rules, Code
 security, Actions):
 
-- Ruleset *Protect main* on `main`, no bypass: changes arrive through a pull request
-  (no approval required, so a sole maintainer can merge); the checks `test`,
-  `frontend` and `gitleaks` from GitHub Actions must pass (see [CI](#ci)); force
-  pushes and branch deletion are blocked.
+- Direct pushes to `main` are the workflow, so the ruleset *Protect main* must not
+  require pull requests or status checks (Settings → Rules → Rulesets). Force pushes
+  and deletion of `main` stay blocked.
 - Secret scanning with push protection, Dependabot alerts and private vulnerability
   reporting (the channel [`SECURITY.md`](../SECURITY.md) points to) are on.
 - Actions may use GitHub-owned actions only, need approval for first-time
@@ -96,8 +78,7 @@ security, Actions):
 
 The private development repository runs on GitHub's Free plan, where branch
 protection, rulesets and secret scanning are not available for private repositories
-(its API returns 403 / "disabled"). There, the local pre-push hook and the CI secret
-scan stand in for them.
+(its API returns 403 / "disabled"). There, the CI secret scan stands in for them.
 
 ### 4. Personal configuration
 
@@ -123,27 +104,16 @@ Once a `.local.yaml` file exists, edits to the tracked file no longer apply loca
 # 1. Start from an up-to-date main
 git switch main && git pull --ff-only
 
-# 2. One branch per issue
-git switch -c fix/42-rust-title-false-negative
-
-# 3. Work in small steps; commit each green, coherent step (explicit paths, never `git add -A`)
+# 2. Work in small steps; commit each green, coherent step (explicit paths, never `git add -A`)
 git add src/requirements/principal_skill.py tests/test_requirement_benchmark.py
 git commit -m "fix(requirements): match Rust titles case-insensitively"
 
-# 4. Push early and open a draft PR linked to the issue
-git push -u origin HEAD
-gh pr create --draft --fill --body "Closes #42"
+# 3. Self-review what is about to be pushed, then push main
+git diff origin/main...HEAD
+git push origin main     # rejected because main moved? git pull --rebase origin main, re-test, push
 
-# 5. Keep pushing; check CI
-gh pr checks --watch
-
-# 6. Self-review the whole diff, then mark ready and squash-merge
-gh pr diff
-gh pr ready
-gh pr merge --squash --delete-branch
-
-# 7. Back to main
-git switch main && git pull --ff-only
+# 4. Check CI for the pushed commit
+gh run list --branch main --limit 3
 ```
 
 Never stage `data/`, `config/*.local.yaml`, personal edits to `config/profile.yaml`,
@@ -397,10 +367,9 @@ If the secret scan fails: **revoke or rotate the secret first** (a pushed secret
 compromised even if the commit is later removed), then remove it from the branch with
 a new commit. Do not rewrite published history.
 
-- A PR is mergeable only when CI is green.
-- CI failures are fixed with new commits on the PR branch — never on `main`.
-- If `main` itself goes red, fix it through a `fix/` PR immediately (or revert the
-  offending commit via PR).
+- Run the relevant suite before every push: there is no PR gate in front of `main`.
+- If `main` goes red, fix it immediately with a new commit (or `git revert` the
+  offending commit).
 
 ## Troubleshooting
 
@@ -412,9 +381,8 @@ a new commit. Do not rewrite published history.
   `tests.fixtures.profiles.TEST_PROFILE_PATH` (a frozen snapshot), never
   `config/profile.yaml`: personal edits must not change test results.
   `tests/test_no_personal_profile_in_tests.py` fails if a test reads the personal file.
-- **Hook does not run** — check `git config --get core.hooksPath` prints `.githooks`.
-- **`pre-push: direct pushes to 'main' are blocked`** — expected; push a branch and open
-  a PR.
+- **`pre-push: direct pushes to 'main' are blocked`** — an old clone still has the
+  removed guard installed: `git config --unset core.hooksPath`.
 
 ## Agent skills
 
