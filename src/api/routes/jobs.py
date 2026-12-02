@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -277,6 +278,73 @@ def list_jobs(
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> list[JobDetailOut]:
+    listing = _listed_jobs(
+        request, source=source, country=country, department=department, remote=remote, q=q,
+        min_tier=min_tier, include_expired=include_expired, include_hidden=include_hidden,
+        saved_only=saved_only, tracked_only=tracked_only, page=(offset, limit))
+    jobs, latest_run_id, list_state, off_sources = (
+        listing.jobs, listing.latest_run_id, listing.list_state, listing.off_sources)
+    s, rs = _get_storages(request)
+    try:
+        # Batch-fetch scores in one query instead of N individual lookups.
+        job_id_list = [job.id for job in jobs]
+        scores_by_id = rs.get_scores_for_list(job_id_list, latest_run_id) if latest_run_id and job_id_list else {}
+
+        result: list[JobDetailOut] = []
+        for job in jobs:
+            job_out = _job_to_job_detail_out(job, scores_by_id.get(job.id))
+            st = list_state.get(job.id)
+            if st:
+                job_out.saved, job_out.hidden = st["saved"], st["hidden"]
+            job_out.source_off = job.source in off_sources
+            result.append(job_out)
+
+        # When a text search is active, preserve FTS BM25 relevance order.
+        # Without a search query and with run data, the result is already in
+        # global score order from the score-sorted job_ids list; sort only as
+        # a fallback when no run data was available.
+        if not q and not listing.run_scoped:
+            result.sort(
+                key=lambda j: (j.score.final_score if j.score and j.score.final_score is not None else -1),
+                reverse=True,
+            )
+        return result
+    finally:
+        s.close()
+        rs.close()
+
+
+@dataclass
+class _Listing:
+    """What ``_listed_jobs`` returns: the listed offers in list order (one page, or all of them),
+    and the state ``list_jobs`` needs to present them."""
+    jobs: list[Job]
+    latest_run_id: str | None
+    run_scoped: bool               # ordered by the visible run's scores (False: no completed run)
+    list_state: dict[str, dict[str, bool]]
+    off_sources: set[str]
+
+
+def _listed_jobs(
+    request: Request,
+    *,
+    source: str | None = None,
+    country: str | None = None,
+    department: str | None = None,
+    remote: bool | None = None,
+    q: str | None = None,
+    min_tier: str | None = None,
+    include_expired: bool = False,
+    include_hidden: bool = False,
+    saved_only: bool = False,
+    tracked_only: bool = False,
+    page: tuple[int, int] | None = None,
+    columns: tuple[str, ...] | None = None,
+) -> _Listing:
+    """The offers ``GET /api/jobs`` lists for these filters, in list order (issue #325: computed
+    once per request). ``page=(offset, limit)`` returns that page, ``None`` every listed offer.
+    ``columns`` loads only those columns of the ``jobs`` table (``None``: every column); the text
+    search (``q``) always loads full rows."""
     # Saved and tracked offers stay reachable whatever happened to them (issue #253): expired ones
     # are listed in those views, with their status.
     personal_view = saved_only or tracked_only
@@ -381,7 +449,7 @@ def list_jobs(
                     if extract_department_code(j.location or "", j.countries) == department
                 ]
             # Honour pagination on the fully-filtered set.
-            jobs = fts_matches[offset: offset + limit]
+            jobs = fts_matches if page is None else fts_matches[page[0]: page[0] + page[1]]
         else:
             # When a run is available, _get_jobs_filtered returns ALL matching
             # jobs in score order (no SQL pagination), so we can apply
@@ -402,6 +470,7 @@ def list_jobs(
                     include_expired=include_expired,
                     exclude_ids=exclude_ids,
                     exclude_hashes=exclude_hashes,
+                    columns=columns,
                 )
                 if department is not None:
                     from src.pipeline.departments import extract_department_code
@@ -409,51 +478,30 @@ def list_jobs(
                         j for j in raw
                         if extract_department_code(j.location or "", j.countries) == department
                     ]
-                jobs = raw[offset: offset + limit]
+                jobs = raw if page is None else raw[page[0]: page[0] + page[1]]
             else:
                 # No completed run — use SQL pagination with discovered_at order.
                 if department is not None:
                     raw = _get_jobs_filtered(
                         s, source=source, country=country, remote=remote,
                         limit=5000, offset=0, include_expired=include_expired,
-                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes,
+                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes, columns=columns,
                     )
                     from src.pipeline.departments import extract_department_code
                     filtered = [
                         j for j in raw
                         if extract_department_code(j.location or "", j.countries) == department
                     ]
-                    jobs = filtered[offset: offset + limit]
+                    jobs = filtered if page is None else filtered[page[0]: page[0] + page[1]]
                 else:
                     jobs = _get_jobs_filtered(
                         s, source=source, country=country, remote=remote,
-                        limit=limit, offset=offset, include_expired=include_expired,
-                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes,
+                        limit=None if page is None else page[1], offset=0 if page is None else page[0],
+                        include_expired=include_expired,
+                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes, columns=columns,
                     )
-
-        # Batch-fetch scores in one query instead of N individual lookups.
-        job_id_list = [job.id for job in jobs]
-        scores_by_id = rs.get_scores_for_list(job_id_list, latest_run_id) if latest_run_id and job_id_list else {}
-
-        result: list[JobDetailOut] = []
-        for job in jobs:
-            job_out = _job_to_job_detail_out(job, scores_by_id.get(job.id))
-            st = list_state.get(job.id)
-            if st:
-                job_out.saved, job_out.hidden = st["saved"], st["hidden"]
-            job_out.source_off = job.source in off_sources
-            result.append(job_out)
-
-        # When a text search is active, preserve FTS BM25 relevance order.
-        # Without a search query and with run data, the result is already in
-        # global score order from the score-sorted job_ids list; sort only as
-        # a fallback when no run data was available.
-        if not q and run_job_ids is None:
-            result.sort(
-                key=lambda j: (j.score.final_score if j.score and j.score.final_score is not None else -1),
-                reverse=True,
-            )
-        return result
+        return _Listing(jobs=jobs, latest_run_id=latest_run_id, run_scoped=run_job_ids is not None,
+                        list_state=list_state, off_sources=off_sources)
     finally:
         s.close()
         rs.close()
@@ -528,20 +576,19 @@ def count_jobs(
         tracked_only=tracked_only)))
 
 
-def _all_listed(request: Request, **filters: Any) -> list[JobDetailOut]:
+# The columns the count/facet/status consumers of ``_all_listed`` read (``id``, ``countries``,
+# the list length), plus the ones the listing itself filters on (``source``, ``location`` for the
+# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``) — no description or raw
+# payload to load and parse (issue #325).
+_COUNT_COLUMNS = ("id", "source", "countries", "location", "status", "content_hash", "remote", "discovered_at")
+
+
+def _all_listed(request: Request, **filters: Any) -> list[Job]:
     """Every offer ``GET /api/jobs`` lists for ``filters``, all pages together, in list order: the
-    one set that counts, facets and status are computed from (issue #253)."""
-    params: dict[str, Any] = {"source": None, "country": None, "department": None, "remote": None, "q": None,
-                              "min_tier": None, "include_expired": False, "include_hidden": False,
-                              "saved_only": False, "tracked_only": False, **filters}
-    out: list[JobDetailOut] = []
-    offset, page = 0, 500
-    while True:
-        rows = list_jobs(request, **params, limit=page, offset=offset)
-        out.extend(rows)
-        if len(rows) < page:
-            return out
-        offset += page
+    one set that counts, facets and status are computed from (issue #253). Computed in one pass
+    with light rows (issue #325): only the ``_COUNT_COLUMNS`` are loaded, except for a text search
+    (``q``), which keeps full rows."""
+    return _listed_jobs(request, page=None, columns=_COUNT_COLUMNS, **filters).jobs
 
 
 @router.get("/countries", response_model=CountriesOut)
@@ -1240,8 +1287,13 @@ def _get_jobs_filtered(
     include_expired: bool = True,
     exclude_ids: set[str] | None = None,
     exclude_hashes: set[str] | None = None,
+    *,
+    columns: tuple[str, ...] | None = None,
 ) -> list:
     """Filtered job query via SQLite. Builds a WHERE clause from the params.
+
+    ``columns``: the ``jobs`` columns to load (``None``: ``SELECT *``); the other ``Job`` fields
+    keep their defaults.
 
     ``job_ids``: when provided, restricts results to jobs whose id is in this
     list (used to scope the listing to the latest pipeline run).  When
@@ -1288,10 +1340,11 @@ def _get_jobs_filtered(
 
     from src.models.job import Job
 
+    cols = ", ".join(columns) if columns else "*"
     if job_ids is not None:
         # Fetch ALL matching rows without pagination; the caller applies
         # offset/limit in Python after re-ordering to score order.
-        sql = f"SELECT * FROM jobs {where}"
+        sql = f"SELECT {cols} FROM jobs {where}"
         rows = conn.execute(sql, params).fetchall()
         jobs = [Job.from_dict(dict(r)) for r in rows]
         # Restore the run order from job_ids (visible positions, else final_score DESC).
@@ -1300,7 +1353,7 @@ def _get_jobs_filtered(
         return jobs
     else:
         # No run scope — fall back to discovered_at ordering with SQL pagination.
-        sql = f"SELECT * FROM jobs {where} ORDER BY discovered_at DESC"
+        sql = f"SELECT {cols} FROM jobs {where} ORDER BY discovered_at DESC"
         if limit is not None:
             sql += " LIMIT ? OFFSET ?"
             params.extend([limit, offset])

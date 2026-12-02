@@ -273,3 +273,105 @@ def test_the_dashboard_and_run_api_carry_the_run_outcome(api) -> None:  # noqa: 
     assert run["incomplete_sources"] == {"beta": "suspect_empty"} and run["carried"] == 3
     assert run["by_source"]["beta"]["suspect_empty"] is True
     assert client.get("/api/pipeline/runs/r1").json()["stats"]["outcome"] == "partial"
+
+
+# ── Issue #325: the counts compute the listed offers once, with the same numbers ──────────────
+
+_CITIES = ["Toulon (83)", "Lyon (69)", "Paris (75)", "Bruxelles", ""]
+
+
+def _many(db: str, n: int, *, with_run: bool = True) -> list[str]:
+    """``n`` offers over several sources (indeed: switched off), countries and departments, two
+    titles for the text search; scored in one completed run from 0.95 down (some below relevant)."""
+    s = Storage(db_path=db)
+    s.init_db()
+    ids: list[str] = []
+    jobs = []
+    for i in range(n):
+        job_id = f"j{i:04d}"
+        source = ("alpha", "beta", "indeed")[i % 3]
+        city = _CITIES[i % len(_CITIES)]
+        countries = ["Belgique"] if city == "Bruxelles" else ([] if not city else ["France"])
+        title = "Développeur logiciel" if i % 2 else "Comptable confirmé"
+        jobs.append(Job(id=job_id, source=source, title=f"{title} {i}", sources=[source], location=city,
+                        countries=countries, remote=bool(i % 4 == 0), content_hash=f"h{i}"))
+        ids.append(job_id)
+    s.upsert_jobs_batch(jobs)
+    s.close()
+    if with_run:
+        _run(db, "r1", {j: round(0.95 - 0.5 * k / n, 4) for k, j in enumerate(ids)})
+    return ids
+
+
+def _personalise(client: TestClient, ids: list[str]) -> None:
+    for j in ids[3:30:7]:
+        assert client.post(f"/api/jobs/{j}/feedback", json={"type": "hidden"}).status_code == 201
+    for j in ids[5:40:9]:
+        assert client.post(f"/api/jobs/{j}/feedback", json={"type": "saved"}).status_code == 201
+
+
+def _facets(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for r in rows:
+        if not r["countries"]:
+            counts["_worldwide"] = counts.get("_worldwide", 0) + 1
+        for c in dict.fromkeys(r["countries"]):
+            counts[c] = counts.get(c, 0) + 1
+    return counts
+
+
+def test_counting_the_list_computes_it_once(api, monkeypatch) -> None:  # noqa: ANN001
+    """#325: every count endpoint built the list page by page (500 per page), recomputing the
+    whole listed set for each page: 1,200 listed offers (indeed's 600 switched off) took three passes."""
+    import src.api.routes.jobs as jobs_routes
+
+    client, db = api
+    _many(db, 1800)
+    calls: list[int] = []
+    real = jobs_routes._get_jobs_filtered
+
+    def spy(*args: Any, **kwargs: Any) -> list:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(jobs_routes, "_get_jobs_filtered", spy)
+    for url in ("/api/dashboard", "/api/jobs/count", "/api/jobs/countries", "/api/jobs/list-status"):
+        calls.clear()
+        assert client.get(url).status_code == 200
+        assert len(calls) == 1, url
+
+
+def test_counts_equal_the_pages_across_filters(api) -> None:  # noqa: ANN001
+    client, db = api
+    ids = _many(db, 1200)
+    _personalise(client, ids)
+    filter_sets: list[dict[str, Any]] = [
+        {}, {"min_tier": "relevant"}, {"source": "beta"}, {"country": "Belgique"},
+        {"country": "France", "department": "83"}, {"q": "Développeur"}, {"saved_only": True},
+        {"include_hidden": True},
+    ]
+    for params in filter_sets:
+        listed = _pages(client, 500, **params)
+        assert len({r["id"] for r in listed}) == len(listed), params
+        assert client.get("/api/jobs/count", params=params).json()["count"] == len(listed), params
+        if "country" not in params and "department" not in params and "include_hidden" not in params:
+            countries = client.get("/api/jobs/countries", params=params).json()
+            assert countries["total"] == len(listed), params
+            assert {f["name"]: f["count"] for f in countries["facets"]} == _facets(listed), params
+    whole = _pages(client, 500)
+    assert 0 < len(whole) < 1200
+    assert client.get("/api/dashboard").json()["listed_total"] == len(whole)
+    assert client.get("/api/jobs/list-status").json()["listed"] == len(whole)
+
+
+def test_no_run_fallback_counts_every_offer(api) -> None:  # noqa: ANN001
+    client, db = api
+    _many(db, 1200, with_run=False)
+    listed = _pages(client, 500)
+    assert len({r["id"] for r in listed}) == len(listed) == 800          # indeed: switched off
+    assert client.get("/api/jobs/count").json()["count"] == len(listed)
+    assert client.get("/api/jobs/countries").json()["total"] == len(listed)
+    assert client.get("/api/dashboard").json()["listed_total"] == len(listed)
+    by_dept = _pages(client, 500, country="France", department="69")
+    assert client.get("/api/jobs/count", params={"country": "France", "department": "69"}).json()["count"] \
+        == len(by_dept) > 0
