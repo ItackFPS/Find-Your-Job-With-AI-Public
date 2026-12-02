@@ -28,8 +28,9 @@ class DecisionConfig(BaseModel):
     compress_text: bool = True
     # Text is purged after this many days (metadata + decision stay); 0 = keep forever.
     text_retention_days: int = Field(default=60, ge=0)
-    # Whole records are deleted after this many days; 0 = keep forever.
-    record_retention_days: int = Field(default=365, ge=0)
+    # Whole records are deleted after this many days; 0 = keep forever. 90 bounds the journal to about
+    # 4.5 GB at ~50 MB per full daily run (#260; was 365, about 18 GB).
+    record_retention_days: int = Field(default=90, ge=0)
     # Rejection audit sample (src/decisions/audit.py): at most this many rule-backed rejections are
     # open in the review queue at once, so false rejections can surface; 0 = off. Changes no outcome.
     rejection_audit_max_open: int = Field(default=3, ge=0, le=50)

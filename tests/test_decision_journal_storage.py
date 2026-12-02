@@ -120,6 +120,119 @@ def test_purge_records_removes_old_decisions_and_orphan_snapshots(store):
     assert store.get_snapshot(h1) is None and store.get_snapshot(h2) is not None
 
 
+def _decided(days_ago: int) -> str:
+    return (datetime.now(UTC) - timedelta(days=days_ago)).isoformat(timespec="seconds")
+
+
+def test_default_record_retention_is_90_days_and_purges_at_that_bound(store):
+    """#260: the shipped default bounds the journal; a 91-day-old record goes, an 89-day-old one stays."""
+    from pathlib import Path
+
+    days = DecisionConfig().record_retention_days
+    shipped = load_decision_config(Path(__file__).resolve().parents[1] / "config")
+    assert days == 90 and shipped.record_retention_days == 90
+    store.write_run([_record("old", decided_at=_decided(91)), _record("kept", run_id="r2", decided_at=_decided(89))], {})
+    assert store.backup_before_record_purge(days) is True
+    assert store.purge_records(days) == (1, 0)
+    assert store.get_latest_decision("old") is None and store.get_latest_decision("kept") is not None
+
+
+def test_the_first_purge_at_a_bound_backs_the_database_up_once(store, tmp_path):
+    """#260: no journal row is deleted without a copy of jobs.db first; later purges need none."""
+    backups = tmp_path / "backups"
+    assert store.backup_before_record_purge(90) is True and not backups.exists()   # nothing old: no copy
+    store.write_run([_record("old", decided_at=_decided(200))], {})
+    assert store.backup_before_record_purge(90) is True
+    copies = list(backups.glob("jobs-journal-retention-90d-*.db"))
+    assert len(copies) == 1
+    kept = sqlite3.connect(copies[0]).execute("SELECT job_id FROM job_decisions").fetchall()
+    assert kept == [("old",)]                                                     # the copy holds the row
+    store.purge_records(90)
+    store.write_run([_record("old2", run_id="r3", decided_at=_decided(95))], {})
+    assert store.backup_before_record_purge(90) is True
+    assert len(list(backups.glob("jobs-journal-retention-90d-*.db"))) == 1      # once per bound
+    assert store.backup_before_record_purge(30) is True
+    assert len(list(backups.glob("jobs-journal-retention-30d-*.db"))) == 1      # a lower bound: its own copy
+
+
+def test_no_purge_when_the_backup_cannot_be_made(store, tmp_path, monkeypatch):
+    import src.storage.migrations as migrations
+
+    store.write_run([_record("old", decided_at=_decided(200))], {})
+    monkeypatch.setattr(migrations, "backup_database", lambda *a, **k: None)     # e.g. disk full
+    assert store.backup_before_record_purge(90) is False
+    monkeypatch.undo()
+    assert store.backup_before_record_purge(90) is True                         # retried next run
+
+
+def _finalize_a_run(db_path: str) -> None:
+    """One real ``DecisionRecorder.finalize`` call (an empty run) on ``db_path``."""
+    from src.decisions.recorder import DecisionRecorder
+
+    strategy = {"strategy_version": "sv-new", "fingerprint": "f", "files": {}, "extra": {}}
+    rec = DecisionRecorder(DecisionConfig(), db_path, "r-new", strategy)
+    rec.finalize([])
+    assert rec._error is None
+
+
+@pytest.mark.parametrize("backup_ok", [False, True])
+def test_finalize_purges_old_records_only_after_a_backup(tmp_path, monkeypatch, backup_ok):
+    """#260, at the call site: the run's purge waits when jobs.db cannot be copied first."""
+    import src.storage.migrations as migrations
+
+    db = str(tmp_path / "jobs.db")
+    s = DecisionStorage(db)
+    s.init_db()
+    s.write_run([_record("old", decided_at=_decided(91)), _record("kept", run_id="r2", decided_at=_decided(89))], {})
+    s.close()
+    if not backup_ok:
+        monkeypatch.setattr(migrations, "backup_database", lambda *a, **k: None)   # e.g. disk full
+    _finalize_a_run(db)
+    s = DecisionStorage(db)
+    try:
+        assert (s.get_latest_decision("old") is None) is backup_ok
+        assert s.get_latest_decision("kept") is not None
+    finally:
+        s.close()
+    assert len(list((tmp_path / "backups").glob("jobs-journal-retention-90d-*.db"))) == int(backup_ok)
+
+
+def test_purge_records_deletes_in_batches_and_truncates_the_wal(store, tmp_path):
+    """#260: a mass purge commits in bounded batches (the WAL never holds the whole delete) and the
+    WAL is truncated afterwards, as purge_text does."""
+    h_old, h_kept = "a" * 64, "b" * 64
+    snaps = {h: {"payload": {"description": h}, "job_id": h, "meta": JobMeta(title="Dev")} for h in (h_old, h_kept)}
+    old = [_record(f"old{i}", decided_at=_decided(91 + i), snap=h_old) for i in range(7)]
+    store.write_run([*old, _record("kept", run_id="r2", decided_at=_decided(89), snap=h_kept)], snaps)
+    conn = store._get_conn()
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+    try:
+        assert store.purge_records(90, batch_size=3) == (7, 1)
+    finally:
+        conn.set_trace_callback(None)
+    deletes = [s for s in statements if s.lstrip().upper().startswith("DELETE FROM JOB_DECISIONS")]
+    assert len(deletes) == 3                                   # 3 + 3 + 1: a short batch ends the loop
+    assert sum(1 for s in statements if s.strip().upper() == "COMMIT") >= 3   # each batch its own commit
+    assert any("wal_checkpoint(TRUNCATE)" in s for s in statements)
+    assert (tmp_path / "jobs.db-wal").stat().st_size == 0
+    assert store.get_latest_decision("kept") is not None
+    assert all(store.get_latest_decision(f"old{i}") is None for i in range(7))
+    assert store.get_snapshot(h_old) is None and store.get_snapshot(h_kept) is not None
+
+
+def test_purge_records_with_nothing_to_delete_skips_the_checkpoint(store):
+    store.write_run([_record("kept", decided_at=_decided(89))], {})
+    conn = store._get_conn()
+    statements: list[str] = []
+    conn.set_trace_callback(statements.append)
+    try:
+        assert store.purge_records(90) == (0, 0)
+    finally:
+        conn.set_trace_callback(None)
+    assert not any("wal_checkpoint" in s for s in statements)
+
+
 def test_strategy_registry(store):
     m = {"strategy_version": "sv-1", "fingerprint": "f", "files": {"profile": "h"}, "extra": {}}
     store.register_strategy(m)
