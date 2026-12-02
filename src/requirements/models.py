@@ -226,6 +226,10 @@ class JobRequirements:
     # LLM-claimed principal technologies with NO corroborating text found in the
     # job title/description. Never used for rejection — surfaced as flags only.
     principal_skill_uncorroborated: list[str] = field(default_factory=list)
+    # LLM-claimed principal technologies corroborated in the text, for a profile
+    # without technology checks (no preset enabling ``requirements.technology_gate``
+    # applies to it). Never used for rejection — surfaced as flags only.
+    principal_skill_out_of_scope: list[str] = field(default_factory=list)
     occupation_title: str | None = None
     extraction_method: str = "heuristic"
 
@@ -245,7 +249,7 @@ class HardRejectionReason:
     message: str = ""
     constraint_state: ConstraintState = ConstraintState.VIOLATED
     span: EvidenceSpan | None = None
-    rule_version: str = "hard-filter.v3"
+    rule_version: str = "hard-filter.v4"
     # Provenance of the evidence that produced this rejection — always HEURISTIC
     # or LLM_CORROBORATED in practice, since LLM_UNCORROBORATED evidence is
     # blocked from reaching a rejection reason by HardConstraintGate.
@@ -294,7 +298,7 @@ class GateResult:
     # SHA-256 prefix of the profile config used for this evaluation (for audit trail).
     profile_version_hash: str = ""
     # Rule-set version applied (incremented when gate logic changes).
-    rule_version: str = "hard-filter.v3"
+    rule_version: str = "hard-filter.v4"
     # Three-valued state the gate computed per dimension ("education", "experience", "skills").
     # Observability only (decision journal): never read by any gate/scoring decision.
     states: dict[str, ConstraintState] = field(default_factory=dict)

@@ -142,6 +142,7 @@ def run_decisions(
     Also returns stage timings, the LLM wrapper (if any) and intermediates
     (``gate_results``/``filtered``) used by later slices.
     """
+    from src.discovery.presets import technology_gate_applies
     from src.pipeline.filter import build_filter_config, filter_jobs, load_filters, load_profile
     from src.requirements.education import candidate_education, candidate_education_in_progress
     from src.requirements.extractor import RequirementExtractor
@@ -172,6 +173,7 @@ def run_decisions(
         user_skills=list(profile.target_skills),
         llm_provider=llm,  # type: ignore[arg-type]  # duck-typed counting wrapper
         target_domains=list(profile.target_domains),
+        technology_gate=technology_gate_applies(profile, config_dir),
     )
     gate = HardConstraintGate(
         user_max_education_level=user_max_edu,

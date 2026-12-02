@@ -64,7 +64,7 @@ from src.requirements.models import (
 
 logger = logging.getLogger(__name__)
 
-_RULE_VERSION = "hard-filter.v3"
+_RULE_VERSION = "hard-filter.v4"
 
 # Score penalty for preferred/unknown/core education exceeding candidate max.
 _PREFERRED_EDUCATION_PENALTY = 0.20
@@ -587,7 +587,9 @@ class HardConstraintGate:
         LLM-corroborated ones (already confirmed to appear in the actual job
         text by RequirementExtractor's corroboration step) — so every entry
         here is safe to hard-reject on. Uncorroborated LLM claims are routed
-        separately and only ever become flags, never rejection reasons.
+        separately and only ever become flags, never rejection reasons, as are
+        corroborated claims for a profile without technology checks
+        (``principal_skill_out_of_scope``).
         """
         reasons: list[HardRejectionReason] = []
         for tech in requirements.principal_skill_mismatches:
@@ -610,6 +612,11 @@ class HardConstraintGate:
             f"LLM claimed principal technology '{tech}' with no supporting text "
             "in the job posting — discarded as unsupported, not used for rejection."
             for tech in getattr(requirements, "principal_skill_uncorroborated", [])
+        )
+        flags.extend(
+            f"AI named '{tech}' as the job's principal technology — not used for rejection "
+            "(no technology checks for this line of work)."
+            for tech in getattr(requirements, "principal_skill_out_of_scope", [])
         )
         return reasons, flags
 

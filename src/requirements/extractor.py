@@ -216,6 +216,13 @@ class RequirementExtractor:
         user_skills:  The candidate's skills from their profile (plain strings).
         llm_provider: Optional LocalLLMProvider instance for LLM enrichment.
                       When None, only heuristic extraction runs.
+        technology_gate: Whether the technology word list (``_CORE_LANGUAGES``)
+                      may reject offers: True for profiles a line-of-work preset
+                      with ``requirements.technology_gate`` applies to (IT today,
+                      see ``src.discovery.presets.technology_gate_applies``).
+                      When False the title and description paths find no
+                      technology, and AI-claimed principal technologies go to
+                      ``principal_skill_out_of_scope`` (flags only).
     """
 
     def __init__(
@@ -223,9 +230,11 @@ class RequirementExtractor:
         user_skills: list[str],
         llm_provider: LLMProvider | None = None,
         target_domains: list[str] | None = None,
+        technology_gate: bool = True,
     ):
         self._user_skills = user_skills
         self._llm = llm_provider
+        self._technology_gate = technology_gate
         # Used only by the LLM-enrichment corroboration step (_parse_llm_response)
         # to recognize when a claimed "unknown principal technology" is actually
         # one of the candidate's OWN target domains — see _is_target_domain_term.
@@ -243,7 +252,7 @@ class RequirementExtractor:
             for canonical, variants in _CORE_LANGUAGES.items()
             if canonical != "r"
             and not _user_knows_tech(canonical, variants, self._user_skills_norm)
-        ]
+        ] if technology_gate else []
 
     def extract(self, job: Job) -> JobRequirements:
         """Extract structured requirements for a single job.
@@ -278,9 +287,12 @@ class RequirementExtractor:
         education = extract_education(text)
         experience = extract_experience((job.description or "")[:5000])
 
-        principal_mismatches, or_alternatives = detect_missing_principal_skills_with_or(
-            job.title or "", self._user_skills
-        )
+        principal_mismatches: list[str] = []
+        or_alternatives: list[str] = []
+        if self._technology_gate:
+            principal_mismatches, or_alternatives = detect_missing_principal_skills_with_or(
+                job.title or "", self._user_skills
+            )
 
         # Extract skill importance signals from description (first 3000 chars)
         desc = (job.description or "")[:3000]
@@ -580,6 +592,7 @@ class RequirementExtractor:
         # ------------------------------------------------------------------
         principal_techs: list[str] = []
         principal_techs_uncorroborated: list[str] = []
+        principal_techs_out_of_scope: list[str] = []
         if data.get("is_principal_tech_role") and data.get("principal_technologies"):
             for tech in data.get("principal_technologies") or []:
                 if not isinstance(tech, str) or not tech.strip():
@@ -609,7 +622,11 @@ class RequirementExtractor:
                         tech, job.id,
                     )
                     continue
-                if verdict.outcome == "corroborated":
+                if verdict.outcome == "corroborated" and not self._technology_gate:
+                    # No technology checks for this profile's line of work: the
+                    # claim stays visible as a flag, never a rejection.
+                    principal_techs_out_of_scope.append(tech.strip())
+                elif verdict.outcome == "corroborated":
                     principal_techs.append(tech.strip())
                 else:
                     principal_techs_uncorroborated.append(tech.strip())
@@ -624,6 +641,7 @@ class RequirementExtractor:
             skills=skills,
             principal_skill_mismatches=principal_techs,
             principal_skill_uncorroborated=principal_techs_uncorroborated,
+            principal_skill_out_of_scope=principal_techs_out_of_scope,
             occupation_title=job.title,
             extraction_method="llm",
         )
@@ -755,6 +773,10 @@ class RequirementExtractor:
             {s.lower() for s in heuristic.principal_skill_uncorroborated}
             | {s.lower() for s in llm.principal_skill_uncorroborated}
         )
+        combined_out_of_scope = list(
+            {s.lower() for s in heuristic.principal_skill_out_of_scope}
+            | {s.lower() for s in llm.principal_skill_out_of_scope}
+        )
 
         return JobRequirements(
             education=education,
@@ -762,6 +784,7 @@ class RequirementExtractor:
             skills=merged_skills,
             principal_skill_mismatches=combined_principals,
             principal_skill_uncorroborated=combined_uncorroborated,
+            principal_skill_out_of_scope=combined_out_of_scope,
             title_or_alternatives=heuristic.title_or_alternatives,
             occupation_title=heuristic.occupation_title or llm.occupation_title,
             extraction_method="combined",

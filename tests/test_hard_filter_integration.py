@@ -126,7 +126,7 @@ class TestProductionPathProvenance:
         result = _check(gate, extractor, job)
         assert not result.passes
         for reason in result.reasons:
-            assert reason.rule_version == "hard-filter.v3", (
+            assert reason.rule_version == "hard-filter.v4", (
                 f"Rejection reason missing rule_version: {reason}"
             )
 
@@ -642,7 +642,7 @@ class TestRejectionProvenance:
             assert reason.span.field == "description"
             assert reason.span.start >= 0
             assert reason.span.end > reason.span.start
-            assert reason.rule_version == "hard-filter.v3"
+            assert reason.rule_version == "hard-filter.v4"
 
     def test_principal_skill_rejection_has_type_and_requirement(self):
         """Principal skill rejection must carry the tech name."""
@@ -655,7 +655,7 @@ class TestRejectionProvenance:
         assert skill_reasons, "No principal_skill rejection found"
         for reason in skill_reasons:
             assert reason.requirement, "requirement field must be non-empty"
-            assert reason.rule_version == "hard-filter.v3"
+            assert reason.rule_version == "hard-filter.v4"
 
     def test_rejection_to_dict_is_complete(self):
         """to_dict() must include all required provenance fields."""

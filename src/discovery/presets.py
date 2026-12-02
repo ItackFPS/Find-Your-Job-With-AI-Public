@@ -7,7 +7,8 @@ Two kinds of files under ``config/``:
   project): discovery queries, scoring hints and Stats page groupings. A preset
   applies to a profile when the profile's ``target_domains`` contains one of the
   preset's ``applies_to_domains``. Used by discovery (``src/discovery``), scoring
-  (``src/pipeline/scoring.py``) and the Stats API (``src/api/routes/jobs.py``).
+  (``src/pipeline/scoring.py``), the Stats API (``src/api/routes/jobs.py``) and the
+  requirements gate (``technology_gate_applies``).
 
 A missing or malformed file never raises: discovery degrades to the profile's own
 terms and the problem is logged (collectors must not crash the pipeline).
@@ -74,6 +75,10 @@ class DiscoveryPreset:
     title_categories: tuple[tuple[str, tuple[str, ...]], ...] = ()
     tool_keywords: frozenset[str] = frozenset()
     technologies_only: bool = False
+    # Requirements gate: the technology word list of ``src/requirements`` (title,
+    # description and AI-claimed principal technologies) may reject offers only for
+    # profiles a preset with this flag applies to.
+    technology_gate: bool = False
 
     def owns(self, domain: str) -> bool:
         return normalize_domain(domain) in self.domains
@@ -120,6 +125,8 @@ def _parse_preset(path: Path, raw: dict[str, Any]) -> DiscoveryPreset | None:
     d = raw.get("discovery") if isinstance(raw.get("discovery"), dict) else {}
     scoring = raw.get("scoring") if isinstance(raw.get("scoring"), dict) else {}
     stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
+    requirements = raw.get("requirements")
+    technology_gate = isinstance(requirements, dict) and requirements.get("technology_gate") is True
     noisy_raw = d.get("noisy_replacements")
     noisy: dict[str, str | None] = {}
     if isinstance(noisy_raw, dict):
@@ -139,6 +146,7 @@ def _parse_preset(path: Path, raw: dict[str, Any]) -> DiscoveryPreset | None:
         title_categories=_title_categories(stats.get("title_categories")),
         tool_keywords=frozenset(k.casefold() for k in _str_list(stats.get("tool_keywords"))),
         technologies_only=bool(stats.get("technologies_only", False)),
+        technology_gate=technology_gate,
     )
 
 
@@ -198,3 +206,20 @@ def matching_presets(
 ) -> list[DiscoveryPreset]:
     """Presets that apply to a profile with these ``target_domains``."""
     return [p for p in presets if any(p.owns(d) for d in target_domains)]
+
+
+def technology_gate_applies(profile: Any, config_dir: str | Path | None = None) -> bool:
+    """True when a preset that enables ``requirements.technology_gate`` applies to the profile.
+
+    The profile's domains are resolved with the ``domain_keywords`` of
+    ``<config_dir>/filters.yaml``. Presets come from ``<config_dir>/presets`` when that folder
+    exists, else from the app's own ``config/``: a strategy bundle folder (evaluation, lab
+    replays) holds only ``filters.yaml`` and ``scoring.yaml``, and presets are not part of a
+    strategy.
+    """
+    from src.pipeline.domain_vocabulary import effective_domains  # src.pipeline imports discovery
+
+    root = Path(config_dir or DEFAULT_CONFIG_DIR)
+    presets_root = root if (root / "presets").is_dir() else DEFAULT_CONFIG_DIR
+    domains = effective_domains(profile, load_domain_keywords(root))
+    return any(p.technology_gate for p in matching_presets(load_presets(presets_root), domains))

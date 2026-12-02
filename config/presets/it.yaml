@@ -18,6 +18,12 @@
 # stats.technologies_only       Stats page: keep only known technology names as skills
 # stats.tool_keywords           technologies the Stats page lists as tools, not skills
 # stats.title_categories        Stats page: title buckets (name + keywords)
+# requirements.technology_gate  true: the requirements gate may reject an offer for a
+#                               technology the profile lacks (programming language or platform
+#                               named in the title or description, or claimed by the local AI).
+#                               Profiles no preset with this flag applies to are never rejected
+#                               for such a word. A preset copied from an older it.yaml, or a
+#                               custom one, must add it to keep these checks (default: false).
 name: it
 description: Discovery vocabulary for information-technology profiles. Applied when the profile selects
   one of applies_to_domains.
@@ -266,6 +272,8 @@ scoring:
   - administrateur
   - architecte
   - technicien
+requirements:
+  technology_gate: true
 stats:
   technologies_only: true
   tool_keywords:
