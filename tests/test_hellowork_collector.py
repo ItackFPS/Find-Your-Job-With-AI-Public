@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -238,16 +239,19 @@ class TestHelloWorkCollector:
 
     @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
     def test_max_jobs_per_slug_bounds_detail_fetches(self, _mock_rl: MagicMock) -> None:
+        """The wide domain-taxonomy case keeps max_jobs_per_slug per listing page (bounded run)."""
         urls = [f"https://www.hellowork.com/fr-fr/emplois/{i}.html" for i in range(5)]
         with patch(
             "src.collectors.hellowork.HelloWorkCollector._fetch_with_retry",
-            side_effect=[_html_response(_listing_html(urls))] + [_html_response(_detail_html())] * 2,
+            side_effect=[_html_response(_domain_index_html(["developpeur"])),
+                         _html_response(_listing_html(urls))] + [_html_response(_detail_html())] * 2,
         ) as mock_fetch:
             result = HelloWorkCollector(
-                config={"metier_slugs": ["developpeur"], "max_jobs_per_slug": 2}
+                config={"domains": ["informatique"], "max_jobs_per_slug": 2}
             ).collect()
         assert len(result.jobs) == 2
-        assert mock_fetch.call_count == 3  # 1 listing + 2 detail
+        assert mock_fetch.call_count == 4  # 1 domain index + 1 listing + 2 detail
+        assert result.metadata["per_listing_cap"] == 2 and result.metadata["detail_budget"] is None
 
     @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
     def test_duplicate_job_ids_across_slugs_deduplicated(self, _mock_rl: MagicMock) -> None:
@@ -264,6 +268,69 @@ class TestHelloWorkCollector:
                 config={"metier_slugs": ["developpeur", "devops"]}
             ).collect()
         assert len(result.jobs) == 1
+
+
+class TestDepthWithoutDomains:
+    """#322: a profile with few metier slugs (no domain taxonomy) reads whole listing pages."""
+
+    RECORDED = Path(__file__).parent / "fixtures" / "hellowork_listing_infirmier.html"
+
+    def _run(self, config: dict, listing: dict[str, list[str]] | None = None,
+             no_jobposting: set[str] = frozenset()) -> tuple[object, list[str]]:  # noqa: B006
+        fetched: list[str] = []
+        recorded = self.RECORDED.read_text(encoding="utf-8")
+
+        def fetch(url: str, **_kw):
+            fetched.append(url)
+            if "/emploi/metier_" in url:
+                return _html_response(recorded if listing is None else _listing_html(listing.get(url, [])))
+            if url in no_jobposting:
+                return _html_response("<html></html>")   # a republished France Travail offer
+            return _html_response(_detail_html(title=url[-13:]))
+
+        with patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit"), \
+                patch("src.collectors.hellowork.HelloWorkCollector._fetch_with_retry", side_effect=fetch):
+            return HelloWorkCollector(config={"max_jobs_per_slug": 3, **config}).collect(), fetched
+
+    def test_every_offer_of_a_recorded_20_offer_listing_page_is_read(self) -> None:
+        from src.collectors.hellowork import extract_itemlist_urls
+
+        listed = extract_itemlist_urls(self.RECORDED.read_text(encoding="utf-8"))
+        assert len(listed) == 20
+        result, fetched = self._run({"metier_slugs": ["infirmier"]})
+        assert len(result.jobs) == 20 and result.errors == []
+        assert fetched[1:] == listed                                   # each listed offer, once
+        assert result.metadata["detail_pages_requested"] == 20 and result.metadata["detail_budget"] == 150
+
+    def test_the_run_budget_is_shared_across_listing_pages_and_never_exceeded(self) -> None:
+        base = "https://www.hellowork.com/fr-fr/emplois/"
+        slugs = ["a", "b", "c", "d"]
+        listing = {f"https://www.hellowork.com/fr-fr/emploi/metier_{s}.html":
+                   [f"{base}{n}{i:02d}.html" for i in range(20)] for n, s in enumerate(slugs, start=1)}
+        result, fetched = self._run({"metier_slugs": slugs, "max_detail_pages": 30}, listing)
+        details = [u for u in fetched if "/emplois/" in u]
+        assert result.metadata["per_listing_cap"] == 7                 # 30 // 4 listing pages
+        assert len(details) == 28 == result.metadata["detail_pages_requested"]   # 7 x 4, within 30
+        assert {u[len(base)] for u in details} == {"1", "2", "3", "4"}  # every slug got its share
+
+    def test_the_budget_stops_the_run_when_the_floor_of_three_per_page_would_exceed_it(self) -> None:
+        base = "https://www.hellowork.com/fr-fr/emplois/"
+        slugs = [f"m{n:02d}" for n in range(20)]
+        listing = {f"https://www.hellowork.com/fr-fr/emploi/metier_{s}.html":
+                   [f"{base}{n:02d}{i:02d}.html" for i in range(20)] for n, s in enumerate(slugs)}
+        result, fetched = self._run({"metier_slugs": slugs, "max_detail_pages": 30}, listing)
+        assert result.metadata["per_listing_cap"] == 3                 # 30 // 20 = 1, floored at 3
+        assert result.metadata["detail_pages_requested"] == 30         # the budget, never more
+        assert sum("/emploi/metier_" in u for u in fetched) == 10      # later listing pages not fetched
+
+    def test_offer_pages_without_jobposting_count_against_the_budget_not_as_failures(self) -> None:
+        from src.collectors.hellowork import extract_itemlist_urls
+
+        listed = extract_itemlist_urls(self.RECORDED.read_text(encoding="utf-8"))
+        result, _ = self._run({"metier_slugs": ["infirmier"]}, no_jobposting=set(listed[:5]))
+        assert len(result.jobs) == 15 and result.errors == []
+        assert result.metadata["jobposting_missing"] == 5
+        assert result.metadata["detail_pages_requested"] == 20
 
 
 class TestDomainTaxonomyDiscovery:

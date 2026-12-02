@@ -77,6 +77,15 @@ taxonomy at roughly 29 minutes) rather than the ~2.5 hours it would take
 at the previously-tried max_jobs_per_slug=8 / rate_limit_delay=2.0s.
 Breadth (roles touched) matters more than depth (jobs per role) for
 discovery, and depth can be raised later if the runtime budget allows.
+
+Depth without a domain taxonomy (#322): a line of work with no HelloWork domain (nurse,
+accountant, ...) reads only a few metier slugs, so breadth is no longer the limit and 3 offers out
+of the ~20 listed per page left most of them unread. With no `domains`, the run instead shares a
+detail-page budget (`max_detail_pages`, default 150, i.e. about 3 minutes at 1 s per request)
+across its listing pages: each page reads up to budget / listing pages offers, never fewer than
+`max_jobs_per_slug`, which is every listed offer when there are few pages. Every detail request
+(a republished France Travail offer without JobPosting included) counts against the budget. The
+domain-taxonomy case keeps `max_jobs_per_slug` per listing page, as measured above.
 """
 
 from __future__ import annotations
@@ -166,6 +175,10 @@ def parse_job_page(html: str, job_url: str = _FIXTURE_URL) -> list[dict[str, Any
     return [map_jobposting_ld_to_raw(ld, job_url, job_id.group(1) if job_id else None)]
 
 
+# Detail pages one run may request when the profile has no HelloWork domain (#322): ~3 min at 1 s.
+DEFAULT_MAX_DETAIL_PAGES = 150
+
+
 class HelloWorkCollector(BaseCollector):
     """Collects jobs from HelloWork domain/metier listing pages + JSON-LD job pages.
 
@@ -180,6 +193,8 @@ class HelloWorkCollector(BaseCollector):
                                slugs; breadth of roles touched matters more than depth
                                per role for discovery, and depth is cheap to raise later).
         max_jobs               Optional total unique jobs across all slugs (default: unlimited).
+        max_detail_pages       Without `domains` only (#322): job-detail pages one run may request,
+                               shared across its listing pages (default: 150).
         regions                HelloWork region slugs (HELLOWORK_REGION_SLUGS values): each metier
                                is also read on these region facet pages; max_jobs_per_slug then
                                applies to each listing page (default: none).
@@ -216,6 +231,11 @@ class HelloWorkCollector(BaseCollector):
         self.explicit_metier_slugs: list[str] = list(cfg.get("metier_slugs") or [])
         self.max_jobs_per_slug: int = int(cfg.get("max_jobs_per_slug", 3))
         self.max_jobs: int | None = cfg.get("max_jobs")
+        self.max_detail_pages: int = int(cfg.get("max_detail_pages", DEFAULT_MAX_DETAIL_PAGES))
+        # Set per run by _plan_depth() (#322).
+        self._per_listing_cap: int = self.max_jobs_per_slug
+        self._detail_budget: int | None = None
+        self._detail_pages_requested = 0
         known = set(HELLOWORK_REGION_SLUGS.values())
         self.regions: list[str] = [str(r) for r in (cfg.get("regions") or []) if str(r) in known]
         # Set when a background scan (stop_on_rate_limit) meets a 429 (see collect()).
@@ -279,7 +299,12 @@ class HelloWorkCollector(BaseCollector):
                 duration_seconds=time.time() - start_time,
             )
 
+        self._plan_depth(len([s for s in metier_slugs if s not in skip_slugs]))
         for slug in metier_slugs:
+            if self._detail_budget is not None and self._detail_pages_requested >= self._detail_budget:
+                logger.info("HelloWork: detail-page budget of %d spent; stopping before metier slug %r",
+                            self._detail_budget, slug)
+                break
             if shutdown_event is not None and shutdown_event.is_set():
                 logger.info(
                     "HelloWork: shutdown requested — stopping before metier slug "
@@ -366,8 +391,28 @@ class HelloWorkCollector(BaseCollector):
             errors=errors,
             duration_seconds=duration,
             metadata={"metier_slugs_queried": len(metier_slugs), "regions": list(self.regions),
-                      "job_urls_found": job_urls_found, "jobposting_missing": self._jobposting_missing},
+                      "job_urls_found": job_urls_found, "jobposting_missing": self._jobposting_missing,
+                      "per_listing_cap": self._per_listing_cap, "detail_budget": self._detail_budget,
+                      "detail_pages_requested": self._detail_pages_requested},
         )
+
+    def _plan_depth(self, pending_slugs: int) -> None:
+        """How many offers each listing page may read in this run (#322).
+
+        With `domains` (the wide taxonomy): `max_jobs_per_slug`, no run budget beyond RatePolicy.
+        Without: the `max_detail_pages` budget shared across the run's listing pages, never fewer
+        than `max_jobs_per_slug` per page; a page lists ~20 offers, so few pages read them all.
+        """
+        self._detail_pages_requested = 0
+        if self.domains:
+            self._detail_budget = None
+            self._per_listing_cap = self.max_jobs_per_slug
+            return
+        listing_pages = max(1, pending_slugs * (1 + len(self.regions)))
+        self._detail_budget = self.max_detail_pages
+        self._per_listing_cap = max(self.max_jobs_per_slug, self.max_detail_pages // listing_pages)
+        logger.info("HelloWork: %d listing page(s), up to %d offer(s) each, %d detail page(s) at most",
+                    listing_pages, self._per_listing_cap, self._detail_budget)
 
     def _read_listing_jobs(
         self,
@@ -379,8 +424,8 @@ class HelloWorkCollector(BaseCollector):
         errors: list[str],
         shutdown_event: threading.Event | None,
     ) -> bool:
-        """Read up to max_jobs_per_slug job pages of one listing page. True when interrupted
-        (shutdown or 429): the slug must not be checked off."""
+        """Read up to the run's per-listing cap of job pages of one listing page (see _plan_depth).
+        True when interrupted (shutdown or 429): the slug must not be checked off."""
         fetched_for_slug = 0
         for job_url in job_urls:
             if shutdown_event is not None and shutdown_event.is_set():
@@ -391,9 +436,11 @@ class HelloWorkCollector(BaseCollector):
                     slug, fetched_for_slug, len(job_urls),
                 )
                 return True
-            if fetched_for_slug >= self.max_jobs_per_slug:
+            if fetched_for_slug >= self._per_listing_cap:
                 break
             if self.max_jobs is not None and len(jobs) >= self.max_jobs:
+                break
+            if self._detail_budget is not None and self._detail_pages_requested >= self._detail_budget:
                 break
 
             job_id_match = _JOB_ID_RE.search(job_url)
@@ -401,6 +448,7 @@ class HelloWorkCollector(BaseCollector):
             if job_id and job_id in seen_ids:
                 continue
 
+            self._detail_pages_requested += 1
             try:
                 self._enforce_rate_limit()
                 detail_response = self._fetch_with_retry(job_url, headers=_HEADERS)
