@@ -19,9 +19,10 @@ An approval and a rejection need the same quality of evidence.
 You receive only:
 
 - `mode`: `plan` or `implementation`
-- `issue`: the GitHub issue number
-- `worktree`: absolute path of the issue's worktree
-- `plan`: path to `docs/automation/plans/issue-<n>-plan.md` (both modes)
+- `issue`: the GitHub issue number(s) — plan mode covers the whole batch, one verdict per issue
+- `worktree`: absolute path of each issue's worktree
+- `plan`: path to the integration plan `docs/automation/plans/integration-<date>.md` (both modes;
+  in implementation mode review only the section of the issue under review)
 - `head_sha` (implementation mode: the local commit to be pushed to `main`)
 - prior verdicts on this plan, if any (paths), so you can check they were addressed
 

@@ -71,7 +71,7 @@ answer in an editable file.
 | Strategy Red Team | subagent `strategy-red-team` (read-only: Read, Grep, Glob, Bash for read-only git/gh/pytest) | `.claude/agents/strategy-red-team.md` |
 | Issue registry | Markdown table, one row per open/recent issue | `docs/automation/ISSUE_REGISTRY.md` |
 | Decision history | owner answers confirmed before 2026-12-02 (read-only) | `docs/automation/ISSUE_DECISIONS.md` |
-| Plans | approved plan per issue, Red Team verdicts appended | `docs/automation/plans/issue-<n>-plan.md` |
+| Plans | one integration plan per batch, Red Team verdicts appended | `docs/automation/plans/integration-<date>.md` |
 | Log | append-only dated entries | `docs/automation/AUTOMATION_LOG.md` |
 | Usage doc | how to run/maintain | `docs/automation/README.md` |
 
@@ -106,12 +106,13 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    and "already fixed" against `origin/main`; set priority (title `[P0]`–`[P3]` prefix, then the
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
-2. **Decision check**: if the issue needs an owner decision not already answered, ask the
-   owner in chat with a recommended answer; use the answer at once. No answer → `Awaiting user
-   decision`, move to the next issue.
-3. **Investigate + plan** (implementer, in a detached `fyj-<n>` worktree from `origin/main`): reproduce, root cause, plan
-   (template in the skill). Trivial changes get a short plan, still reviewed.
-4. **Plan review** (Red Team) → revise loop.
+2. **Investigate** each issue of the session's batch (implementer, in a detached `fyj-<n>`
+   worktree from `origin/main`): reproduce, root cause, owner questions. No plan yet.
+3. **Ask everything once** (amended 2026-12-02 at the owner's request): all owner questions of
+   the batch, with recommendations, in chat together, follow-ups included. No answer →
+   `Awaiting user decision`, the issue leaves the batch.
+4. **One integration plan** for the batch once every question is answered, then **one plan
+   review** (Red Team) → revise loop.
 5. **Implement + verify** (implementer): local commits (no branch), regression test first for
    bugs, targeted tests, then `pytest -m "not network"` when risk warrants, frontend checks if
    `frontend/` changed. Commits per CLAUDE.md §11.5, `Closes #<n>` in the last one.
@@ -120,7 +121,7 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    → verify issue closed → registry, plan archived (status line), log.
 8. Refresh issue list; next issue.
 
-An issue's approved plan is committed with its fix. The registry and log
+The batch's integration plan is committed with the first fix of the batch. The registry and log
 are edited only by the orchestrator, in one `chore(automation): update issue registry` commit
 per session pushed to `main`, so issue commits never conflict on shared files.
 

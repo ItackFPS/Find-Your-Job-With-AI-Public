@@ -1,6 +1,6 @@
 ---
 name: issue-run
-description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, picks the next eligible open issue, drives it through investigation, plan, independent Strategy Red Team review, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
+description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, picks a batch of eligible open issues, investigates them, asks the owner every question up front, writes one integration plan, drives it through independent Strategy Red Team review, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
 ---
 
 # Issue Manager (`/issue-run`)
@@ -12,7 +12,8 @@ files. Work lands **directly on `main`**: no branches on GitHub, no pull request
 - `strategy-red-team` — independent read-only reviewer.
 
 Design and the owner's conditions C1–C5: `docs/automation/DESIGN.md`. Project rules:
-`CLAUDE.md` (wins on conflict). Process issues **one at a time** (owner preference).
+`CLAUDE.md` (wins on conflict). Owner preferences: **all questions first, then one integration
+plan** for the batch; implementation still goes **one issue at a time** (one commit set each).
 
 Constants:
 
@@ -47,64 +48,71 @@ gh issue list --repo $REPO --state open --limit 300 --json number,title,labels,u
   or "closed by owner").
 - Verify: number of rows in the open table == number of open issues. Fix before continuing.
 
-## 2. Pick the next item
+## 2. Pick the batch
 
 Order: issues by priority:
 security > critical bug > high-impact bug > regression > bug > performance/reliability >
 feature > docs; ties by title prefix `[P0]`…`[P3]`, then dependencies, then oldest.
 
-Skip (but keep listed with a reason) anything `Awaiting user decision`, `Blocked`, or needing
-owner-only action (real data, personal credentials, clean VM, release publication, signing
-purchase, labelling, live third-party accounts). Do not let one blocked issue stop the others.
-Low priority is not "never": when the higher tiers are all blocked, continue down the list.
+Take the top eligible issues as this session's batch (default: up to 5, fewer if they are
+large). Skip (but keep listed with a reason) anything `Blocked` or needing owner-only action
+(real data, personal credentials, clean VM, release publication, signing purchase, labelling,
+live third-party accounts). Low priority is not "never": when the higher tiers are all blocked,
+continue down the list.
 
-## 3. Triage (orchestrator, cheap)
+## 3. Investigate the batch (no plans yet)
 
-Read issue + comments. Decide quickly whether it is a duplicate, already fixed on
-`origin/main` (`git log origin/main --grep "#<n>"`, `-S<symbol>`), or clearly invalid. Those
-still go through a short Red Team plan review of the *closure recommendation*, and closing an
-issue is an owner action unless the owner has approved closures for that class: record a
-recommendation and ask the owner in chat (step 4), do not close it yourself.
+For each issue in the batch:
 
-## 4. Owner decision check (C5)
+1. Triage (cheap): duplicate? already fixed on `origin/main` (`git log origin/main --grep
+   "#<n>"`, `-S<symbol>`)? clearly invalid? A closure is an owner decision → a question in
+   step 4; never close an issue yourself.
+2. Worktree, detached (no branch): `git -C $OPS worktree add --detach $WT_ROOT/fyj-<n> origin/main`.
+3. Dispatch `issue-implementer`, mode `investigate`: reproduce, root cause, options, and the
+   **owner questions** the fix depends on. It writes no plan file.
 
-If the issue needs a product/architecture choice:
+Collect every finding and every question. Do not plan anything until step 4 is finished.
 
-1. Search `ISSUE_DECISIONS.md`, the log and the issue thread for a confirmed answer. Reuse it.
-2. Otherwise investigate the options, then **ask the owner right away in chat** with the
-   AskUserQuestion tool: short context, the question, your recommended option first (marked
-   "(Recommended)"), the alternatives with their trade-offs. Do not write the question into
-   `ISSUE_DECISIONS.md`.
-3. Use the owner's answer immediately and record it, quoted with the date, in
-   `AUTOMATION_LOG.md` and in the commit body of the change it shapes.
-4. If no answer comes (the owner is away), set the issue `Awaiting user decision` and move on.
+## 4. Ask the owner everything, once (C5)
+
+1. Drop questions already answered in `ISSUE_DECISIONS.md`, the log or the issue thread.
+2. Ask all remaining questions **together** in chat with the AskUserQuestion tool (up to 4 per
+   call; consecutive calls for more): plain-language context, the question, your recommended
+   option first (marked "(Recommended)"), the alternatives with their trade-offs. If the owner
+   says they do not understand, re-explain in simpler words with a concrete example.
+3. If an answer opens a follow-up question, ask it now, before any planning.
+4. Record each answer, quoted with the date, in `AUTOMATION_LOG.md` (and later in the commit
+   body of the change it shapes). Never write questions into `ISSUE_DECISIONS.md`.
+5. An issue whose question gets no answer (owner away) leaves the batch as
+   `Awaiting user decision`.
 
 A recommendation is never treated as confirmed: only the owner's own answer counts.
 
-## 5. Plan
+## 5. One integration plan
 
-1. Worktree, detached (no branch): `git -C $OPS worktree add --detach $WT_ROOT/fyj-<n> origin/main`.
-2. Dispatch `issue-implementer`, mode `plan`, with: issue, worktree, plan path
-   `docs/automation/plans/issue-<n>-plan.md`, and the confirmed decisions that apply (quoted).
-3. If it reports blocking owner decisions → step 4.
-4. Registry status `Red Team review`.
+Only when every question of the batch is answered. Dispatch `issue-implementer`, mode `plan`,
+with all batch issues, their worktrees, their investigation findings, and the owner answers
+(quoted). It writes **one** file, `docs/automation/plans/integration-<YYYY-MM-DD>.md`: one
+section per issue (the plan headings from the agent file), plus a shared part — order of
+implementation, files touched by more than one issue, and how the issues interact. Registry
+status `Red Team review` for each.
 
-## 6. Red Team plan review
+## 6. Red Team plan review (once, on the integration plan)
 
-Dispatch `strategy-red-team` with **only**: `mode: plan`, issue, worktree, plan path, base
-commit (`git -C <wt> rev-parse HEAD`), and paths of previous verdicts. Do not paste the
+Dispatch `strategy-red-team` with **only**: `mode: plan`, the issue list, worktrees, the
+integration plan path, base commit, and paths of previous verdicts. Do not paste the
 implementer's report or your own opinion into the prompt (C1).
 
-Save the verdict verbatim under a `## Red Team verdict — round N (plan)` heading appended to
-the plan file.
+Save the verdict verbatim under `## Red Team verdict — round N (plan)` in the integration plan.
 
-- `APPROVE` with every checklist item evidenced → `Approved for implementation`.
+- `APPROVE` with every checklist item evidenced for every issue → `Approved for implementation`.
 - An approval with missing evidence → treat as `REQUEST_CHANGES` ("evidence missing for items …").
-- `REQUEST_CHANGES` / `ALTERNATIVE` → implementer `revise`, then review again.
-- `REJECT` → implementer revises fundamentally, or the issue goes to `Rejected` /
-  `Awaiting user decision` with the Red Team's reasoning.
-- After 3 rounds without approval → `Blocked`; write the disagreement into the plan and a
-  question to the owner in chat (step 4).
+- `REQUEST_CHANGES` / `ALTERNATIVE` → implementer `revise` (the same file), then review again.
+  A verdict may approve some issues and not others; only the approved ones go on.
+- `REJECT` for an issue → it is revised fundamentally or leaves the batch (`Rejected`).
+- A new owner question raised by the review → ask it in chat, then revise; still one plan.
+- After 3 rounds without approval for an issue → `Blocked`; write the disagreement into the
+  plan and ask the owner.
 
 There is no rejection quota; an honest first-round approval is fine.
 
@@ -114,7 +122,9 @@ The full local suite takes ~30 min on this Windows machine (CI: ~6 min). Ask the
 it only when the change touches shared `src/` code or risk is not low; otherwise targeted tests
 locally plus the required CI `test` job are the evidence.
 
-Dispatch `issue-implementer`, mode `implement`. If it returns `PLAN_INVALID`, go back to step 6
+Per approved issue, in the plan's order: dispatch `issue-implementer`, mode `implement`, with
+that issue's worktree and section of the integration plan (include the plan file in the first
+issue's commit). If it returns `PLAN_INVALID`, go back to step 6
 with the updated plan. Otherwise check its evidence yourself: rerun the targeted tests it
 names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on changed files.
 

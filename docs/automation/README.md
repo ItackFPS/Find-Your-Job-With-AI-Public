@@ -16,7 +16,7 @@ It does **not** run in the background. It runs while a Claude Code session runs 
 | `.claude/agents/strategy-red-team.md` | Strategy Red Team: independent, read-only review of plans and changes |
 | [`ISSUE_REGISTRY.md`](ISSUE_REGISTRY.md) | Status of every open issue (C3) |
 | [`ISSUE_DECISIONS.md`](ISSUE_DECISIONS.md) | Past confirmed owner answers (history only; new questions are asked in chat) |
-| [`plans/`](plans/) | `issue-<n>-plan.md`: plan + plan-review verdicts, committed with the fix |
+| [`plans/`](plans/) | `integration-<date>.md`: one plan per batch of issues + plan-review verdicts, committed with the first fix |
 | [`AUTOMATION_LOG.md`](AUTOMATION_LOG.md) | Append-only log of actions, failures, pushes |
 
 `.claude/` is gitignored except these agents and this one skill (see `.gitignore`).
@@ -42,13 +42,14 @@ Red Team review → Approved for implementation → Implementing → Testing →
 Done (pushed to `main`, CI green). Side exits: Blocked (with reason), Rejected / Won't fix.
 
 1. Refresh the registry against GitHub (every open issue gets a row).
-2. Pick the next issue by severity and `[P0]`–`[P3]`.
-3. Triage; check for duplicates and fixes already on `main`.
-4. Owner decision needed and not confirmed → question with recommendation, skip to next issue.
-5. Implementer writes the plan in a fresh detached worktree `fyj-<n>` from `origin/main`.
-6. Red Team reviews the plan independently (its own investigation first; no quota; up to 3
-   rounds, then Blocked).
-7. Implementer implements test-first; orchestrator re-checks the evidence.
+2. Pick a batch of issues by severity and `[P0]`–`[P3]`.
+3. Investigate each one (detached worktree `fyj-<n>` from `origin/main`): triage, reproduce,
+   root cause, and the owner questions it depends on. No plan yet.
+4. Ask the owner **all** the questions together in chat (and any follow-ups) before planning.
+5. Implementer writes **one integration plan** for the whole batch.
+6. Red Team reviews that plan once, independently (its own investigation first; no quota; up
+   to 3 rounds, then Blocked).
+7. Implementer implements each issue test-first, one at a time; orchestrator re-checks the evidence.
 8. Red Team reviews the local commits at a recorded head SHA; verdict saved in the log.
 9. Push gate (below), `git push origin HEAD:main` with `Closes #<n>` in the commit.
 10. CI on `main` (fix forward or revert on failure), update registry and log, next issue.

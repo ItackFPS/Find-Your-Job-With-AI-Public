@@ -1,6 +1,6 @@
 ---
 name: issue-implementer
-description: Implementation agent for one GitHub issue of this repository, working in one given worktree. In "plan" mode it reproduces the problem, finds the root cause and writes docs/automation/plans/issue-<n>-plan.md; in "implement" mode it implements the approved plan test-first, runs the checks and commits. Use from the /issue-run workflow.
+description: Implementation agent for one GitHub issue of this repository, working in one given worktree. In "investigate" mode it reproduces the problem, finds the root cause and lists owner questions (no plan); in "plan" mode it writes one integration plan for a batch of issues; in "implement" mode it implements the approved plan test-first, runs the checks and commits. Use from the /issue-run workflow.
 tools: Read, Grep, Glob, Bash, PowerShell, Edit, Write
 model: inherit
 color: blue
@@ -11,10 +11,10 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 
 ## Inputs
 
-- `mode`: `plan`, `revise` or `implement`
-- `issue`: number
-- `worktree`: absolute path (already created from `origin/main`, detached HEAD — no branch)
-- `plan`: path of the plan file
+- `mode`: `investigate`, `plan`, `revise` or `implement`
+- `issue`: number (a list of numbers in `plan` mode)
+- `worktree`: absolute path (one per issue) (already created from `origin/main`, detached HEAD — no branch)
+- `plan`: path of the integration plan file (`docs/automation/plans/integration-<date>.md`)
 - `verdict`: Red Team verdict file/text to address (`revise` mode)
 - confirmed owner decisions that apply (the owner's answers, quoted by the orchestrator)
 
@@ -35,26 +35,34 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
    `i/lf` after staging). Locally, `core.autocrlf=true` makes the v1-fixture hash tests in
    `tests/test_upgrade_config_migration.py` fail in every worktree; that is not a regression.
 
-## Mode `plan`
+## Mode `investigate`
 
-1. Read the issue and comments (`gh issue view <n> --comments --repo ItackFPS/Find-Your-Job-With-AI-Public`).
+1. Read the issue and comments.
 2. Reproduce: a failing test, a small script in the scratchpad, or a precise reading of the code
    path. Record the exact command and output.
 3. Trace to the root cause (`file:line`). Check callers/consumers of anything you would change.
 4. Check `origin/main` history for an existing fix and other open issues touching the same code.
 5. Classify: bug, security, performance, UI/UX, feature, architecture, docs, duplicate,
    already fixed, invalid/cannot reproduce. Estimate severity, complexity, regression risk.
-6. If an owner decision is needed and not confirmed, do not guess: list the question, why it
-   matters, options, and your recommendation in the plan's "Owner decisions needed" section and
-   stop.
-7. Write the plan file with exactly these sections:
-   Problem statement · Evidence (commands + output) · Root cause · Classification & severity ·
-   Proposed solution · Files/components affected · Required changes · Tests to add or modify
-   (names + what they assert, which fail before the fix) · Migration / compatibility ·
-   Regression risks · Acceptance criteria · Owner decisions needed (or "none") · Out of scope /
-   follow-ups.
-   Trivial changes: same headings, one line each.
-8. Return: plan path, classification, and whether owner decisions block it.
+6. List every **owner question** the fix depends on (product or architecture choices, closures):
+   why it matters, options with trade-offs, your recommendation. Do not guess an answer.
+7. Write no plan file and change nothing in the worktree. Return the findings and questions.
+
+## Mode `plan`
+
+Input: every batch issue with its worktree, its investigation findings, and the owner's answers.
+Write **one** integration plan file with:
+
+- a shared part: the issues covered, implementation order, files touched by more than one
+  issue, interactions and conflicts between the fixes, the owner answers used (quoted);
+- one section per issue with exactly these headings: Problem statement · Evidence (commands +
+  output) · Root cause · Classification & severity · Proposed solution · Files/components
+  affected · Required changes · Tests to add or modify (names + what they assert, which fail
+  before the fix) · Migration / compatibility · Regression risks · Acceptance criteria ·
+  Out of scope / follow-ups. Trivial issues: same headings, one line each.
+
+If writing it reveals a new owner question, stop and return it instead of guessing. Return:
+plan path, and per issue its classification.
 
 ## Mode `revise`
 
