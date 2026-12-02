@@ -82,10 +82,16 @@ definitions are tracked.
 
 - It receives only: issue number, plan path (or head SHA/diff range), worktree path. Never the
   implementer's chat or reasoning.
-- It has its own investigation checklist (C1), run before it reads the plan's conclusions:
-  re-read the issue and comments, locate the code path itself, reproduce where cheap, then
-  answer the 14 questions of the brief. Every answer cites evidence from the actual code or a
-  command it ran (`file:line`, output); "the plan says" is not evidence.
+- Fresh-eyes stance (amended 2026-12-02 at the owner's request): it reads the plan as a
+  newcomer who knows nothing. Step 1, understand: restate the problem and the plan in plain
+  words and list every question (unclear terms, unstated assumptions, missing why, unmentioned
+  cases), answering what it can from the code with evidence and marking the rest open (for the
+  plan author or the owner). Step 2, challenge: concrete failure scenarios, reproduced where
+  cheap. Step 3, complete: ready-to-paste missing steps, tests, edge cases. Every answer cites
+  `file:line` or a command and its output; "the plan says" is not evidence.
+- It cannot approve while any of its questions is open. Open questions go to the implementer
+  (answered in the plan) or the owner (asked in chat), and the review repeats until none
+  remain.
 - It is never told to produce rejections or meet a quota; approval is expected when the
   evidence supports it.
 - Verdict: `APPROVE` / `REQUEST_CHANGES` / `REJECT` / `ALTERNATIVE`, plus a mandatory
@@ -93,7 +99,7 @@ definitions are tracked.
   REQUEST_CHANGES by the orchestrator.
 - Read-only tools; it cannot edit the plan or code it judges.
 - Two modes: `plan` (before implementation) and `implementation` (diff `origin/main...HEAD`
-  + test evidence + CI). Revision loop is capped at 3 rounds; the 4th outcome is `Blocked`
+  + test evidence + CI). A question still open after 3 rounds makes the issue `Blocked`
   with the disagreement written to the plan and asked to the owner in chat.
 
 ## Lifecycle per issue

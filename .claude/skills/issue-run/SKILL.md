@@ -97,21 +97,28 @@ section per issue (the plan headings from the agent file), plus a shared part �
 implementation, files touched by more than one issue, and how the issues interact. Registry
 status `Red Team review` for each.
 
-## 6. Red Team plan review (once, on the integration plan)
+## 6. Red Team plan review (fresh eyes, until every question is answered)
 
 Dispatch `strategy-red-team` with **only**: `mode: plan`, the issue list, worktrees, the
 integration plan path, base commit, and paths of previous verdicts. Do not paste the
-implementer's report or your own opinion into the prompt (C1).
+implementer's report or your own opinion into the prompt (C1): the reviewer reads the plan as a
+newcomer, so anything not written in the plan does not count.
 
 Save the verdict verbatim under `## Red Team verdict — round N (plan)` in the integration plan.
 
-- `APPROVE` with every checklist item evidenced for every issue → `Approved for implementation`.
-- An approval with missing evidence → treat as `REQUEST_CHANGES` ("evidence missing for items …").
-- `REQUEST_CHANGES` / `ALTERNATIVE` → implementer `revise` (the same file), then review again.
-  A verdict may approve some issues and not others; only the approved ones go on.
+The loop runs **until the reviewer has no open question**:
+
+- Questions **for the plan author** and the reviewer's **completions** and **bugs** → implementer
+  `revise`: answer each question in an `## Answers to the Red Team — round N` section (and fix
+  the plan text so a newcomer would not need to ask), apply or rebut each completion and bug
+  with evidence. Then review again.
+- Questions **for the owner** → ask them in chat (AskUserQuestion, plain words, recommendation
+  first), quote the answers in the plan, then review again.
+- `APPROVE` (no open question, every checklist item evidenced) → `Approved for implementation`.
+  An approval that still lists an open question is invalid → treat as `REQUEST_CHANGES`.
+- A verdict may approve some issues and not others; only the approved ones go on.
 - `REJECT` for an issue → it is revised fundamentally or leaves the batch (`Rejected`).
-- A new owner question raised by the review → ask it in chat, then revise; still one plan.
-- After 3 rounds without approval for an issue → `Blocked`; write the disagreement into the
+- If the same question stays open after 3 rounds → `Blocked`; write the disagreement into the
   plan and ask the owner.
 
 There is no rejection quota; an honest first-round approval is fine.
@@ -131,7 +138,9 @@ names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on cha
 ## 8. Red Team implementation review
 
 Record `HEAD_SHA=$(git -C <wt> rev-parse HEAD)`. Dispatch `strategy-red-team`,
-`mode: implementation`, with issue, worktree, plan path, `head_sha`. Save the verdict verbatim in
+`mode: implementation`, with issue, worktree, plan path, `head_sha`. Same fresh-eyes loop as
+step 6: understand the change, ask, challenge, complete; open questions go back to the implementer
+(or the owner) until none remain. Save the verdict verbatim in
 `AUTOMATION_LOG.md` (copied into the plan file under `## Red Team verdict — round N
 (implementation)` with the bookkeeping commit), never as a commit on the change itself (that
 would move the head). Non-approval → back to step 7.

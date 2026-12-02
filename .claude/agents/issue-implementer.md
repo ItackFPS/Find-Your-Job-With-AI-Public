@@ -66,9 +66,14 @@ plan path, and per issue its classification.
 
 ## Mode `revise`
 
-Address every required change in the verdict, or explain with evidence why one is wrong. Append
-a "Revision N" section listing each verdict item and how it was handled. Do not delete earlier
-content.
+Address the Red Team verdict item by item. The reviewer reads the plan as a newcomer:
+- **Questions for the plan author**: answer each one in an `## Answers to the Red Team — round N`
+  section with evidence, and rewrite the plan text so a newcomer would not need to ask.
+- **Bugs / failure scenarios**: fix the plan, or show with evidence why the scenario cannot happen.
+- **Completions**: add them, or explain with evidence why one is wrong.
+- **Questions for the owner**: do not answer them; list them for the orchestrator.
+
+Do not delete earlier content.
 
 ## Mode `implement`
 

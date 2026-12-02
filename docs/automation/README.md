@@ -13,7 +13,7 @@ It does **not** run in the background. It runs while a Claude Code session runs 
 |---|---|
 | `.claude/skills/issue-run/SKILL.md` | Issue Manager: the orchestrator's procedure (`/issue-run`) |
 | `.claude/agents/issue-implementer.md` | Implementation agent: reproduce, root-cause, plan, implement, test — in one worktree |
-| `.claude/agents/strategy-red-team.md` | Strategy Red Team: independent, read-only review of plans and changes |
+| `.claude/agents/strategy-red-team.md` | Strategy Red Team: fresh-eyes, read-only review of plans and changes — asks until it understands, then challenges and completes |
 | [`ISSUE_REGISTRY.md`](ISSUE_REGISTRY.md) | Status of every open issue (C3) |
 | [`ISSUE_DECISIONS.md`](ISSUE_DECISIONS.md) | Past confirmed owner answers (history only; new questions are asked in chat) |
 | [`plans/`](plans/) | `integration-<date>.md`: one plan per batch of issues + plan-review verdicts, committed with the first fix |
@@ -47,8 +47,10 @@ Done (pushed to `main`, CI green). Side exits: Blocked (with reason), Rejected /
    root cause, and the owner questions it depends on. No plan yet.
 4. Ask the owner **all** the questions together in chat (and any follow-ups) before planning.
 5. Implementer writes **one integration plan** for the whole batch.
-6. Red Team reviews that plan once, independently (its own investigation first; no quota; up
-   to 3 rounds, then Blocked).
+6. Red Team reviews that plan with fresh eyes, as a newcomer: understands the problem and the
+   plan, asks every question it has, challenges it to find bugs, adds what is missing. The plan
+   is revised (or the owner asked) until it has no open question; no quota; a question still
+   open after 3 rounds → Blocked.
 7. Implementer implements each issue test-first, one at a time; orchestrator re-checks the evidence.
 8. Red Team reviews the local commits at a recorded head SHA; verdict saved in the log.
 9. Push gate (below), `git push origin HEAD:main` with `Closes #<n>` in the commit.
