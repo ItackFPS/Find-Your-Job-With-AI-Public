@@ -1,6 +1,6 @@
 ---
 name: issue-run
-description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, picks a batch of eligible open issues, investigates them, asks the owner every question up front, writes one integration plan, drives it through independent Strategy Red Team review, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
+description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, takes ONE eligible open issue at a time, investigates it, asks the owner every question up front, writes one plan, drives it through independent Strategy Red Team review, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
 ---
 
 # Issue Manager (`/issue-run`)
@@ -12,8 +12,10 @@ files. Work lands **directly on `main`**: no branches on GitHub, no pull request
 - `strategy-red-team` — independent read-only reviewer.
 
 Design and the owner's conditions C1–C5: `docs/automation/DESIGN.md`. Project rules:
-`CLAUDE.md` (wins on conflict). Owner preferences: **all questions first, then one integration
-plan** for the batch; implementation still goes **one issue at a time** (one commit set each).
+`CLAUDE.md` (wins on conflict). Owner preferences (2026-12-02): **one bug issue at a time** — the
+whole cycle (investigate → all questions → one plan → review loop → implement → push → CI) for
+one issue before the next one starts; and for that issue, **all questions first, then one plan**.
+A "batch" below is that single issue; group several only if the owner asks for it.
 
 Constants:
 
@@ -54,8 +56,7 @@ Order: issues by priority:
 security > critical bug > high-impact bug > regression > bug > performance/reliability >
 feature > docs; ties by title prefix `[P0]`…`[P3]`, then dependencies, then oldest.
 
-Take the top eligible issues as this session's batch (default: up to 5, fewer if they are
-large). Skip (but keep listed with a reason) anything `Blocked` or needing owner-only action
+Take the top eligible issue as the batch (**one issue**; more only if the owner asks). Skip (but keep listed with a reason) anything `Blocked` or needing owner-only action
 (real data, personal credentials, clean VM, release publication, signing purchase, labelling,
 live third-party accounts). Low priority is not "never": when the higher tiers are all blocked,
 continue down the list.
@@ -92,7 +93,7 @@ A recommendation is never treated as confirmed: only the owner's own answer coun
 
 Only when every question of the batch is answered. Dispatch `issue-implementer`, mode `plan`,
 with all batch issues, their worktrees, their investigation findings, and the owner answers
-(quoted). It writes **one** file, `docs/automation/plans/integration-<YYYY-MM-DD>.md`: one
+(quoted). It writes **one** file, `docs/automation/plans/issue-<n>-plan.md` (or `integration-<YYYY-MM-DD>.md` when the owner asked for a group): one
 section per issue (the plan headings from the agent file), plus a shared part — order of
 implementation, files touched by more than one issue, and how the issues interact. Registry
 status `Red Team review` for each.

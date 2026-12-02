@@ -16,7 +16,7 @@ It does **not** run in the background. It runs while a Claude Code session runs 
 | `.claude/agents/strategy-red-team.md` | Strategy Red Team: fresh-eyes, read-only review of plans and changes — asks until it understands, then challenges and completes |
 | [`ISSUE_REGISTRY.md`](ISSUE_REGISTRY.md) | Status of every open issue (C3) |
 | [`ISSUE_DECISIONS.md`](ISSUE_DECISIONS.md) | Past confirmed owner answers (history only; new questions are asked in chat) |
-| [`plans/`](plans/) | `integration-<date>.md`: one plan per batch of issues + plan-review verdicts, committed with the first fix |
+| [`plans/`](plans/) | `issue-<n>-plan.md`: one plan per issue (`integration-<date>.md` when several are grouped on request) + review verdicts, committed with the fix |
 | [`AUTOMATION_LOG.md`](AUTOMATION_LOG.md) | Append-only log of actions, failures, pushes |
 
 `.claude/` is gitignored except these agents and this one skill (see `.gitignore`).
@@ -42,11 +42,12 @@ Red Team review → Approved for implementation → Implementing → Testing →
 Done (pushed to `main`, CI green). Side exits: Blocked (with reason), Rejected / Won't fix.
 
 1. Refresh the registry against GitHub (every open issue gets a row).
-2. Pick a batch of issues by severity and `[P0]`–`[P3]`.
+2. Pick the next issue by severity and `[P0]`–`[P3]` — **one bug issue at a time**, full cycle
+   (steps 3–10) before the next one (owner preference, 2026-12-02).
 3. Investigate each one (detached worktree `fyj-<n>` from `origin/main`): triage, reproduce,
    root cause, and the owner questions it depends on. No plan yet.
 4. Ask the owner **all** the questions together in chat (and any follow-ups) before planning.
-5. Implementer writes **one integration plan** for the whole batch.
+5. Implementer writes **one plan** for the issue, once every question is answered.
 6. Red Team reviews that plan with fresh eyes, as a newcomer: understands the problem and the
    plan, asks every question it has, challenges it to find bugs, adds what is missing. The plan
    is revised (or the owner asked) until it has no open question; no quota. Same reviewer every

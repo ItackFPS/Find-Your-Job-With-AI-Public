@@ -119,7 +119,8 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    and "already fixed" against `origin/main`; set priority (title `[P0]`–`[P3]` prefix, then the
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
-2. **Investigate** each issue of the session's batch (implementer, in a detached `fyj-<n>`
+2. **One issue at a time** (owner preference 2026-12-02; grouping only on request).
+   **Investigate** it (implementer, in a detached `fyj-<n>`
    worktree from `origin/main`): reproduce, root cause, owner questions. No plan yet.
 3. **Ask everything once** (amended 2026-12-02 at the owner's request): all owner questions of
    the batch, with recommendations, in chat together, follow-ups included. No answer →
