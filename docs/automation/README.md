@@ -15,7 +15,7 @@ It does **not** run in the background. It runs while a Claude Code session runs 
 | `.claude/agents/issue-implementer.md` | Implementation agent: reproduce, root-cause, plan, implement, test — in one worktree |
 | `.claude/agents/strategy-red-team.md` | Strategy Red Team: independent, read-only review of plans and changes |
 | [`ISSUE_REGISTRY.md`](ISSUE_REGISTRY.md) | Status of every open issue (C3) |
-| [`ISSUE_DECISIONS.md`](ISSUE_DECISIONS.md) | Owner questions: recommendation vs owner answer, kept separate (C5) |
+| [`ISSUE_DECISIONS.md`](ISSUE_DECISIONS.md) | Past confirmed owner answers (history only; new questions are asked in chat) |
 | [`plans/`](plans/) | `issue-<n>-plan.md`: plan + plan-review verdicts, committed with the fix |
 | [`AUTOMATION_LOG.md`](AUTOMATION_LOG.md) | Append-only log of actions, failures, pushes |
 
@@ -29,8 +29,8 @@ It does **not** run in the background. It runs while a Claude Code session runs 
    `git worktree add --detach <path>/fyj-ops origin/main` from any public-repo clone).
 2. Open Claude Code in that folder and type `/issue-run` (optionally `/issue-run #<n>` for one
    issue, or `/issue-run status` for a report only).
-3. Answer questions by editing "Owner answer" in `ISSUE_DECISIONS.md` (or in chat). The next run
-   picks the answers up.
+3. The orchestrator asks owner questions directly in chat (with a recommended answer) and
+   records your answer in the log and in the commit it shapes.
 
 Optional recurring runs: a local scheduled Claude Code task (desktop app) that runs
 `/issue-run` in the operator checkout. It runs only while the machine and app are on.

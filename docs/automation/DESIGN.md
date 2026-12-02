@@ -16,7 +16,7 @@ answer in an editable file.
 - Reusable: one command (`/issue-run`) restarts the loop in any session.
 - Independent criticism: plans and finished diffs are judged by a separate agent that
   re-investigates from the repository, not from the implementer's narrative.
-- Persistent state in the repo: issue registry, decision registry, approved plans, log.
+- Persistent state in the repo: issue registry, approved plans, log (owner answers quoted there).
 - Never silently drop an issue; every open issue has a status.
 - Push to `main` automatically only when every gate in "Push gate" holds.
 
@@ -70,7 +70,7 @@ answer in an editable file.
 | Implementation Agent | subagent `issue-implementer` (full tools, one worktree) | `.claude/agents/issue-implementer.md` |
 | Strategy Red Team | subagent `strategy-red-team` (read-only: Read, Grep, Glob, Bash for read-only git/gh/pytest) | `.claude/agents/strategy-red-team.md` |
 | Issue registry | Markdown table, one row per open/recent issue | `docs/automation/ISSUE_REGISTRY.md` |
-| Decision registry | one section per question, owner-editable | `docs/automation/ISSUE_DECISIONS.md` |
+| Decision history | owner answers confirmed before 2026-12-02 (read-only) | `docs/automation/ISSUE_DECISIONS.md` |
 | Plans | approved plan per issue, Red Team verdicts appended | `docs/automation/plans/issue-<n>-plan.md` |
 | Log | append-only dated entries | `docs/automation/AUTOMATION_LOG.md` |
 | Usage doc | how to run/maintain | `docs/automation/README.md` |
@@ -94,7 +94,7 @@ definitions are tracked.
 - Read-only tools; it cannot edit the plan or code it judges.
 - Two modes: `plan` (before implementation) and `implementation` (diff `origin/main...HEAD`
   + test evidence + CI). Revision loop is capped at 3 rounds; the 4th outcome is `Blocked`
-  with the disagreement written to the plan and the decision registry.
+  with the disagreement written to the plan and asked to the owner in chat.
 
 ## Lifecycle per issue
 
@@ -106,8 +106,8 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    and "already fixed" against `origin/main`; set priority (title `[P0]`–`[P3]` prefix, then the
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
-2. **Decision check**: if the issue needs an owner decision not already in
-   `ISSUE_DECISIONS.md`, write the question with a recommended answer, set `Awaiting user
+2. **Decision check**: if the issue needs an owner decision not already answered, ask the
+   owner in chat with a recommended answer; use the answer at once. No answer → `Awaiting user
    decision`, move to the next issue.
 3. **Investigate + plan** (implementer, in a detached `fyj-<n>` worktree from `origin/main`): reproduce, root cause, plan
    (template in the skill). Trivial changes get a short plan, still reviewed.
@@ -120,7 +120,7 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    → verify issue closed → registry, plan archived (status line), log.
 8. Refresh issue list; next issue.
 
-An issue's approved plan is committed with its fix. The registry, decision registry and log
+An issue's approved plan is committed with its fix. The registry and log
 are edited only by the orchestrator, in one `chore(automation): update issue registry` commit
 per session pushed to `main`, so issue commits never conflict on shared files.
 
@@ -159,14 +159,14 @@ refresh against `gh issue list --state open` (new issues added as `Pending inves
 issues closed on GitHub moved to the closed section with how they closed), and refreshes again
 after every push to `main`.
 
-## Decision registry rule (C5)
+## Owner decisions (C5)
 
-Each question has two separate fields: **Recommended answer** (written by the agent) and
-**Owner answer** (written only by the owner, or by the agent quoting the owner's words from
-chat with date). Status is `Awaiting confirmation` until the Owner answer is filled. The
-agent never copies a recommendation into the Owner answer and never acts on a recommendation
-as if confirmed; issues depending on it stay `Awaiting user decision`. Owner decisions
-recorded earlier (memory/PR history) are imported only with their source quoted.
+Amended 2026-12-02 at the owner's request: questions are asked directly in chat (recommended
+option first, alternatives with trade-offs), not written into `ISSUE_DECISIONS.md`, which now
+only keeps the answers confirmed before that date. The owner's answer is recorded, quoted with
+the date, in `AUTOMATION_LOG.md` and in the body of the commit it shapes. The agent never acts
+on its own recommendation as if confirmed; an unanswered question leaves the issue `Awaiting
+user decision`.
 
 ## Validation of the system
 

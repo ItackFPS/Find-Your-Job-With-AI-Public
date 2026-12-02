@@ -16,7 +16,7 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 - `worktree`: absolute path (already created from `origin/main`, detached HEAD — no branch)
 - `plan`: path of the plan file
 - `verdict`: Red Team verdict file/text to address (`revise` mode)
-- confirmed owner decisions that apply (quoted from `docs/automation/ISSUE_DECISIONS.md`)
+- confirmed owner decisions that apply (the owner's answers, quoted by the orchestrator)
 
 ## Safety preflight (every invocation, before any edit)
 

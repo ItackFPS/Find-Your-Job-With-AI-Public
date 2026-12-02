@@ -33,7 +33,8 @@ private history and holds personal config edits).
 2. `git -C $OPS fetch origin --prune && git -C $OPS checkout --detach origin/main` (create it
    the first time with `git worktree add --detach $OPS origin/main`). Never create branches.
 3. Read `ISSUE_REGISTRY.md`, `ISSUE_DECISIONS.md`, the tail of `AUTOMATION_LOG.md`.
-4. Check the decision registry for owner answers that changed since last session; apply them.
+4. `ISSUE_DECISIONS.md` holds only past confirmed answers (read-only history); new questions go
+   to the owner in chat (step 4).
 
 ## 1. Registry refresh (C3) — session start, after every push, session end
 
@@ -63,20 +64,22 @@ Read issue + comments. Decide quickly whether it is a duplicate, already fixed o
 `origin/main` (`git log origin/main --grep "#<n>"`, `-S<symbol>`), or clearly invalid. Those
 still go through a short Red Team plan review of the *closure recommendation*, and closing an
 issue is an owner action unless the owner has approved closures for that class: record a
-recommendation in the decision registry, do not close it yourself.
+recommendation and ask the owner in chat (step 4), do not close it yourself.
 
 ## 4. Owner decision check (C5)
 
 If the issue needs a product/architecture choice:
 
-1. Search `ISSUE_DECISIONS.md` (and the issue thread) for a confirmed answer. Reuse it.
-2. Otherwise investigate the options, then add a question using the template in that file:
-   Context, Question, Recommended answer, Reasoning, Alternatives, Status `Awaiting
-   confirmation`, Owner answer `_(owner fills in)_`.
-3. Set the issue `Awaiting user decision` and move on.
+1. Search `ISSUE_DECISIONS.md`, the log and the issue thread for a confirmed answer. Reuse it.
+2. Otherwise investigate the options, then **ask the owner right away in chat** with the
+   AskUserQuestion tool: short context, the question, your recommended option first (marked
+   "(Recommended)"), the alternatives with their trade-offs. Do not write the question into
+   `ISSUE_DECISIONS.md`.
+3. Use the owner's answer immediately and record it, quoted with the date, in
+   `AUTOMATION_LOG.md` and in the commit body of the change it shapes.
+4. If no answer comes (the owner is away), set the issue `Awaiting user decision` and move on.
 
-**Never** write into "Owner answer" yourself, except to quote the owner's own words from chat
-or GitHub with the date and source. A recommendation is never treated as confirmed.
+A recommendation is never treated as confirmed: only the owner's own answer counts.
 
 ## 5. Plan
 
@@ -101,7 +104,7 @@ the plan file.
 - `REJECT` → implementer revises fundamentally, or the issue goes to `Rejected` /
   `Awaiting user decision` with the Red Team's reasoning.
 - After 3 rounds without approval → `Blocked`; write the disagreement into the plan and a
-  question into the decision registry.
+  question to the owner in chat (step 4).
 
 There is no rejection quota; an honest first-round approval is fine.
 
@@ -128,7 +131,7 @@ would move the head). Non-approval → back to step 7.
 - Issue resolved with evidence; acceptance criteria met.
 - Targeted and relevant suite green locally.
 - Final Red Team `APPROVE` with `REVIEWED_SHA == HEAD_SHA`.
-- No `Awaiting confirmation` decision on this issue.
+- No unanswered owner question on this issue.
 - Nothing in it needs an owner-only action.
 - The last commit's body contains `Closes #<n>` (GitHub closes the issue on push to `main`).
 
@@ -176,7 +179,7 @@ merge it blindly.
 ## 13. End of session
 
 1. Registry refresh; in `$OPS` (detached at a fresh `origin/main`) commit `ISSUE_REGISTRY.md`,
-   `ISSUE_DECISIONS.md`, `AUTOMATION_LOG.md` and plan status lines as
+   `AUTOMATION_LOG.md` and plan status lines as
    `chore(automation): update issue registry`, and `git push origin HEAD:main` (no Red Team
    review needed for state-file-only diffs; never force).
 2. Report to the owner:
