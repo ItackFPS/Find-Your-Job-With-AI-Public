@@ -31,8 +31,6 @@ def get_dashboard(request: Request) -> DashboardOut:
         visible_row = rs.get_latest_visible_run()
         visible_out = _row_to_run_out(visible_row) if visible_row else None
         total_jobs = s.count_jobs()
-        is_running = runner.is_running()
-        current_run_id = runner.current_run_id()
     finally:
         rs.close()
         s.close()
@@ -40,10 +38,15 @@ def get_dashboard(request: Request) -> DashboardOut:
     # Issue #253: the number the main list shows, computed by the list itself.
     from src.api.routes.jobs import _all_listed
 
+    listed_total = len(_all_listed(request))
+    # Issue #283: read the run state last, after the listing, so a run that ends while the list is
+    # counted is not reported as still running until the next poll.
+    is_running = runner.is_running()
+    current_run_id = runner.current_run_id()
     return DashboardOut(
         latest_run=latest_run_out,
         visible_run=visible_out,
-        listed_total=len(_all_listed(request)),
+        listed_total=listed_total,
         total_jobs_in_db=total_jobs,
         is_running=is_running,
         current_run_id=current_run_id,

@@ -375,3 +375,33 @@ def test_no_run_fallback_counts_every_offer(api) -> None:  # noqa: ANN001
     by_dept = _pages(client, 500, country="France", department="69")
     assert client.get("/api/jobs/count", params={"country": "France", "department": "69"}).json()["count"] \
         == len(by_dept) > 0
+
+
+def test_dashboard_reads_the_run_state_last(api, monkeypatch) -> None:  # noqa: ANN001
+    """#283: the run state was read before the (slow) listing count, so a run that ended during
+    the count was still reported as running until the next poll."""
+    import src.api.routes.jobs as jobs_routes
+
+    client, _db = api
+
+    class _Runner:
+        running = True
+
+        def is_running(self) -> bool:
+            return self.running
+
+        def current_run_id(self) -> str | None:
+            return "r1" if self.running else None
+
+    runner = _Runner()
+    monkeypatch.setitem(client.app.state._state, "runner", runner)
+    real = jobs_routes._all_listed
+
+    def listing_while_the_run_ends(*args: Any, **kwargs: Any) -> list:
+        runner.running = False
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(jobs_routes, "_all_listed", listing_while_the_run_ends)
+    body = client.get("/api/dashboard").json()
+    assert body["is_running"] is False
+    assert body["current_run_id"] is None
