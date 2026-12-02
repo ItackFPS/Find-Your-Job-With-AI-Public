@@ -91,6 +91,15 @@ Settings › Data counts it in the backups' total; delete it by hand from `data/
 needed (Settings › Delete all application data also removes it, with everything else). The purge deletes
 in batches of 2,000 rows, one transaction each, and truncates the WAL afterwards, so it needs temporary
 disk space of about one batch (tens of MB) on top of the database, not the size of everything it removes.
+
+Once per database, at app start, accepted decisions recorded before #201 under an id that has no `jobs` row
+while a stored row has the same source and content hash (duplicates of a stored offer, issue #268) are deleted
+with their scores (`src/storage/orphan_repair.py`, recorded as `delete_duplicate_orphan_decisions` in
+`db_migrations`). Rejected decisions, decisions of offers removed by Settings › Data cleanup and decisions the
+user's feedback points at are kept. Before deleting, `jobs.db` is copied to
+`data/backups/jobs-orphan-repair-<UTC time>.db`, whatever its size; if the copy cannot be made, nothing is
+deleted and the repair is tried again at the next start. No copy is made when there is nothing to delete. Like
+the retention copy, it is full-size, permanent (its own series), counted by Settings › Data and deleted by hand.
 Not journaling an unchanged rejection again is the other lever; it changes what can be audited later and is
 a decision of its own.
 

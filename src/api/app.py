@@ -151,6 +151,13 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     rs.close()
     logger.info("Database initialised at %s", db_path)
 
+    # -- One-shot repair of pre-#201 duplicate orphan decisions (#268), after a backup --
+    try:
+        from src.storage.orphan_repair import repair_duplicate_orphans
+        repair_duplicate_orphans(db_path)
+    except Exception as exc:  # fail-open (ADR 0001): never blocks start-up; retried next start
+        logger.warning("Duplicate orphan repair skipped: %s", exc)
+
     # Shared by the HelloWork scanner and the pipeline handler so a single shutdown signal
     # stops them cooperatively -- see HelloWorkScanner's _shutdown_event.
     scanner_shutdown_event = threading.Event()
