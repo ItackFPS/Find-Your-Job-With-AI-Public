@@ -458,12 +458,15 @@ class DecisionStorage:
     def backup_before_record_purge(self, older_than_days: int, now: datetime | None = None) -> bool:
         """Copy ``jobs.db`` once before the first purge at this retention bound (#260).
 
-        The first time ``purge_records(older_than_days)`` would delete rows, the database is copied
-        to ``backups/`` (``src.storage.migrations.backup_database``, its own series so routine
-        backups never rotate it away) and the bound is recorded in ``db_migrations``. Later purges
-        at the same bound only remove the newly expired rows and need no copy; a lower bound later
-        gets its own copy. Returns True when the purge may go ahead (nothing to delete, already
-        copied, or copied now); False when the copy could not be made (it is retried next run).
+        The first time this bound is checked, if ``job_decisions`` holds rows older than it (kept
+        under a longer retention), the database is copied to ``backups/``
+        (``src.storage.migrations.backup_database``, its own series so routine backups never rotate
+        it away) and the bound is recorded in ``db_migrations``. If nothing is older than the bound
+        then (a fresh install, or a journal younger than it), the bound is only recorded, with no
+        copy (#260 Q2). Later purges at a recorded bound only remove newly expired rows and need no
+        copy; a lower bound later gets its own check. Returns True when the purge may go ahead
+        (bound recorded, already recorded, or copied now); False when the copy could not be made
+        (it is retried next run).
         """
         if older_than_days <= 0:
             return True
@@ -477,7 +480,9 @@ class DecisionStorage:
             return True
         cutoff = (datetime.now(UTC) - timedelta(days=older_than_days)).isoformat(timespec="seconds")
         if not conn.execute("SELECT 1 FROM job_decisions WHERE decided_at < ? LIMIT 1", (cutoff,)).fetchone():
-            return True                                            # nothing to delete yet: no copy
+            with conn:                                             # nothing older than the bound: no copy, ever
+                conn.execute("INSERT OR IGNORE INTO db_migrations (name) VALUES (?)", (marker,))
+            return True
         if backup_database(conn, self._db_path, f"purging decisions older than {older_than_days} days",
                            now, label=f"journal-retention-{older_than_days}d") is None:
             return False

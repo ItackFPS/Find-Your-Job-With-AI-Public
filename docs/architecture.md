@@ -81,9 +81,11 @@ measurement. Retention bounds the rows, not the file: purged pages are reused by
 no VACUUM, so `jobs.db` never shrinks below the largest size it has reached (an install that grew past
 4.5 GB under 365 days keeps that size on disk).
 
-The first purge at a retention value (for example the first run after upgrading from 365 to 90) copies
-`jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db` once before deleting anything; if that copy
-cannot be made, the old rows are kept and the copy is tried again at the next run. The copy is as large as
+The first run with a retention value copies `jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db`
+once before deleting anything, if it holds decision rows older than that value (for example the first run
+after upgrading from 365 to 90 on an install with more than 90 days of journal). Otherwise (a fresh install,
+or a journal younger than the bound) the bound is only recorded and no copy is made. If that copy cannot be
+made, the old rows are kept and the copy is tried again at the next run. The copy is as large as
 `jobs.db` was then and is permanent: it is a series of its own, so routine backups never rotate it away.
 Settings › Data counts it in the backups' total; delete it by hand from `data/backups/` once it is no longer
 needed (Settings › Delete all application data also removes it, with everything else). The purge deletes

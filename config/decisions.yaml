@@ -16,8 +16,8 @@ compress_text: true
 # snapshot metadata stay, so the audit trail survives without the personal text.
 # Decision rows go after record_retention_days: 90 keeps the journal's rows to about 4.5 GB at ~50 MB
 # per full daily run (365 would reach about 18 GB). jobs.db itself never shrinks (no VACUUM): freed
-# space is reused. The first purge at a new value copies jobs.db to data/backups/ once before deleting
-# anything; that full-size copy is kept until you delete it by hand.
+# space is reused. The first run at a new value copies jobs.db to data/backups/ once before deleting
+# anything, but only if older rows exist; that full-size copy is kept until you delete it by hand.
 text_retention_days: 60
 record_retention_days: 90
 

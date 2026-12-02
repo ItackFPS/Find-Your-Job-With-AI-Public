@@ -138,9 +138,9 @@ def test_default_record_retention_is_90_days_and_purges_at_that_bound(store):
 
 
 def test_the_first_purge_at_a_bound_backs_the_database_up_once(store, tmp_path):
-    """#260: no journal row is deleted without a copy of jobs.db first; later purges need none."""
+    """#260: no journal row older than the bound at its first check is deleted without a copy of
+    jobs.db first; later purges at that bound need none."""
     backups = tmp_path / "backups"
-    assert store.backup_before_record_purge(90) is True and not backups.exists()   # nothing old: no copy
     store.write_run([_record("old", decided_at=_decided(200))], {})
     assert store.backup_before_record_purge(90) is True
     copies = list(backups.glob("jobs-journal-retention-90d-*.db"))
@@ -153,6 +153,38 @@ def test_the_first_purge_at_a_bound_backs_the_database_up_once(store, tmp_path):
     assert len(list(backups.glob("jobs-journal-retention-90d-*.db"))) == 1      # once per bound
     assert store.backup_before_record_purge(30) is True
     assert len(list(backups.glob("jobs-journal-retention-30d-*.db"))) == 1      # a lower bound: its own copy
+    assert store.purge_records(30) == (1, 0)                                     # old2 (95 d) goes
+    assert store.backup_before_record_purge(10) is True                         # nothing older than 10 d:
+    assert not list(backups.glob("jobs-journal-retention-10d-*.db"))             # no copy (#260 Q2)
+    assert _marked(store, 10)
+
+
+def _marked(store, days):
+    return store._get_conn().execute(
+        "SELECT 1 FROM db_migrations WHERE name = ?", (f"decision-journal-retention-backup-{days}d",)
+    ).fetchone() is not None
+
+
+def test_a_bound_first_seen_with_nothing_older_is_recorded_without_a_copy(store, tmp_path):
+    """#260 Q2: a fresh journal (nothing older than the bound) records the bound and never copies;
+    rows that age past it later are purged without a copy."""
+    backups = tmp_path / "backups"
+    store.write_run([_record("recent", decided_at=_decided(10))], {})
+    assert store.backup_before_record_purge(90) is True
+    assert not backups.exists()                                                   # nothing old: no copy
+    assert _marked(store, 90)                                                     # ... and the bound is recorded
+    store.write_run([_record("aged", run_id="r2", decided_at=_decided(91))], {})
+    assert store.backup_before_record_purge(90) is True
+    assert not list(backups.glob("jobs-journal-retention-90d-*.db"))             # still no copy
+    assert store.purge_records(90) == (1, 0)
+    assert store.get_latest_decision("aged") is None and store.get_latest_decision("recent") is not None
+
+
+def test_a_retention_of_zero_records_no_bound(store, tmp_path):
+    assert store.backup_before_record_purge(0) is True
+    assert not (tmp_path / "backups").exists()
+    assert store._get_conn().execute(
+        "SELECT 1 FROM sqlite_master WHERE name = 'db_migrations'").fetchone() is None
 
 
 def test_no_purge_when_the_backup_cannot_be_made(store, tmp_path, monkeypatch):
@@ -195,6 +227,29 @@ def test_finalize_purges_old_records_only_after_a_backup(tmp_path, monkeypatch, 
     finally:
         s.close()
     assert len(list((tmp_path / "backups").glob("jobs-journal-retention-90d-*.db"))) == int(backup_ok)
+
+
+def test_finalize_on_a_fresh_journal_records_the_bound_without_a_copy(tmp_path):
+    """#260 Q2, at the call site: a journal younger than the bound never gets the retention copy."""
+    db = str(tmp_path / "jobs.db")
+    s = DecisionStorage(db)
+    s.init_db()
+    s.write_run([_record("recent", decided_at=_decided(10))], {})
+    s.close()
+    _finalize_a_run(db)
+    s = DecisionStorage(db)
+    try:
+        assert _marked(s, 90)
+        s.write_run([_record("aged", run_id="r2", decided_at=_decided(91))], {})
+    finally:
+        s.close()
+    _finalize_a_run(db)
+    s = DecisionStorage(db)
+    try:
+        assert s.get_latest_decision("aged") is None and s.get_latest_decision("recent") is not None
+    finally:
+        s.close()
+    assert not (tmp_path / "backups").exists()
 
 
 def test_purge_records_deletes_in_batches_and_truncates_the_wal(store, tmp_path):
