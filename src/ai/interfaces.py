@@ -21,6 +21,7 @@ from src.ai.models import (
     JobUnderstanding,
     JobUnderstandingResult,
 )
+from src.ai.prompt import PROMPT_VERSION
 from src.models.job import Job
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,7 @@ class LLMProvider(ABC):
     def analyze_job(
         self,
         job: Job,
-        prompt_version: str = "job_understanding_v1",
+        prompt_version: str = PROMPT_VERSION,
         profile: dict[str, Any] | None = None,
     ) -> JobUnderstandingResult:
         """Analyze a single job description using the local LLM.
@@ -108,7 +109,7 @@ class LLMProvider(ABC):
     def analyze_batch(
         self,
         jobs: list[Job],
-        prompt_version: str = "job_understanding_v1",
+        prompt_version: str = PROMPT_VERSION,
         profile: dict[str, Any] | None = None,
         on_progress: ProgressCallback | None = None,
     ) -> BatchJobUnderstandingResult:
@@ -194,7 +195,7 @@ class LocalLLMProvider(LLMProvider):
     def analyze_job(
         self,
         job: Job,
-        prompt_version: str = "job_understanding_v1",
+        prompt_version: str = PROMPT_VERSION,
         profile: dict[str, Any] | None = None,
     ) -> JobUnderstandingResult:
         """Analyze a single job using the local LLM.
@@ -346,7 +347,7 @@ class LocalLLMProvider(LLMProvider):
     def analyze_batch(
         self,
         jobs: list[Job],
-        prompt_version: str = "job_understanding_v1",
+        prompt_version: str = PROMPT_VERSION,
         profile: dict[str, Any] | None = None,
         on_progress: ProgressCallback | None = None,
     ) -> BatchJobUnderstandingResult:

@@ -46,6 +46,18 @@ and the shipped LinkedIn and HelloWork configurations.
   criterion (L6) is unchanged and still returns with L6.
 - Known limits: a profile that gives only skills (no domain or occupation) lifts no group of other
   lines of work; the LinkedIn and HelloWork scanners resolve their profile-derived settings at app
-  start; the HelloWork collector still needs its own domain slugs for a non-IT profile; the
-  enrichment prompt examples and the technology lexicons in `src/requirements` remain IT-shaped (inert
-  for other titles).
+  start; the HelloWork collector still needs its own domain slugs for a non-IT profile.
+- **Technology checks of the requirements gate (#266).** The first version of this ADR said the
+  technology lexicons in `src/requirements` were "inert for other titles"; that was false: words
+  such as "go", "sap", "assembly" or "java" rejected ordinary non-IT offers. The lexicons are now
+  used only for profiles whose line-of-work preset enables `requirements.technology_gate` (IT
+  today), on all three paths that use them: the title, the description and the technologies the
+  local AI names as the job's principal ones. For other profiles the AI claim is kept as a flag,
+  never a rejection. A preset copied from an older `it.yaml`, or a custom one, must add
+  `requirements.technology_gate: true` to keep these checks. For IT profiles, a title language
+  counts only when the title contains a role word from the list (`_ROLE_NOUNS_PATTERN` + "lead",
+  e.g. "Développeur Java", "Tech Lead Java / React"); titles whose job word is outside that list
+  (e.g. "Team Leader Java", "Chef de projet SAP") are no longer checked on their title language.
+  The word list itself still lives in `src/requirements`; moving it into the IT preset is a
+  separate follow-up issue. The AI prompt examples now mix lines of work (Excel, SAP, CACES,
+  Python…).

@@ -179,14 +179,15 @@ Rules:
 - education.importance is "preferred" when the job says "Bac+5 souhaité", "idéalement Bac+5", etc.
 - required_skills and preferred_skills list ONLY named, recognizable technologies: programming
   languages, frameworks, libraries, databases, cloud platforms, infrastructure/networking/DevOps
-  tools, software platforms, technical protocols, technical standards, or technical certifications.
+  tools, software platforms, software/tools of any trade (office, accounting, design, industrial
+  software), technical protocols, technical standards, or technical certifications and licences.
   A technology does NOT need to be a famous or common one — naming a specific tool/product/language/
   standard is what matters, not whether it is widely known.
   NEVER list an ordinary job duty, task, or soft skill, even if it is stated emphatically or worded
   like a requirement. If nothing in the text names an actual technology, return an empty list.
   GOOD examples (named technologies — the kind of thing that belongs in these lists):
-    "Python", "Rust", "React", "Kubernetes", "PostgreSQL", "Terraform", "C++", "SAP", "UiPath",
-    "Camunda", "SCADA", "Cisco IOS"
+    "Excel", "Sage", "SAP", "AutoCAD", "CACES R489", "Python", "Rust", "React", "Kubernetes",
+    "PostgreSQL", "Terraform", "C++", "UiPath", "Camunda", "SCADA", "Cisco IOS"
   BAD examples (duties/tasks/soft skills — NEVER list these, even if literally present in the text):
     "pick", "pack", "physical stamina", "communication", "analysis", "work independently",
     "customer service", "resolve problems", "manage schedules", "teamwork", "organization",

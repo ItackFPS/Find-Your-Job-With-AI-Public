@@ -25,6 +25,8 @@ from __future__ import annotations
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src.ai.prompt import PROMPT_VERSION
+
 SUPPORTED_PROVIDERS = ("lmstudio", "ollama")
 
 
@@ -148,7 +150,7 @@ class Phase2Config(BaseSettings):
 
     # Prompt version identifier
     prompt_version: str = Field(
-        default="job_understanding_v1",
+        default=PROMPT_VERSION,
         description="Version identifier for the job understanding prompt.",
     )
 
@@ -175,6 +177,6 @@ def load_phase2_config() -> Phase2Config:
         PHASE2_LLM_TEMPERATURE=0.0
         PHASE2_LLM_MAX_TOKENS=2048
         PHASE2_LLM_TIMEOUT_SECONDS=30
-        PHASE2_PROMPT_VERSION=job_understanding_v1
+        PHASE2_PROMPT_VERSION=job_understanding_v2
     """
     return Phase2Config()

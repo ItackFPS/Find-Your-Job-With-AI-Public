@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from src.ai.prompt import PROMPT_VERSION
+
 
 class JobUnderstanding(BaseModel):
     """Structured analysis of a job description by the local LLM.
@@ -80,7 +82,7 @@ class JobUnderstandingResult(BaseModel):
 
     job_id: str
     analysis: JobUnderstanding
-    prompt_version: str = "job_understanding_v1"
+    prompt_version: str = PROMPT_VERSION
     model_identifier: str | None = None
     status: str = "success"  # success | failed | skipped
     error_message: str | None = None

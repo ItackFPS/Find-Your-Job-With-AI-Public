@@ -678,7 +678,7 @@ class TestPromptTemplate:
         """Test that the prompt version is configurable."""
         from src.ai.prompt import PROMPT_VERSION
 
-        assert PROMPT_VERSION == "job_understanding_v1"
+        assert PROMPT_VERSION == "job_understanding_v2"
 
 
 # ---------------------------------------------------------------------------

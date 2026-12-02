@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-PROMPT_VERSION = "job_understanding_v1"
+PROMPT_VERSION = "job_understanding_v2"
 PERSONALIZED_PROMPT_VERSION = "personalized_matching_v1"
 ELIGIBILITY_PROMPT_VERSION = "eligibility_gate_v1"
 
@@ -78,12 +78,12 @@ INSTRUCTIONS:
 SCHEMA:
 {{
   "seniority_level": null | string,
-  "required_skills": ["skill1", "skill2"],
+  "required_skills": ["Excel", "CACES R489"],
   "preferred_skills": ["skill1", "skill2"],
-  "programming_languages": ["python", "javascript"],
+  "programming_languages": ["python"],
   "frameworks": ["react", "django"],
-  "tools": ["git", "docker"],
-  "technologies": ["aws", "kubernetes"],
+  "tools": ["SAP", "AutoCAD"],
+  "technologies": ["aws"],
   "language_requirements": ["english", "french"],
   "responsibilities": ["responsibility1", "responsibility2"],
   "domain": null | string,
@@ -124,12 +124,12 @@ INSTRUCTIONS:
 SCHEMA:
 {{
   "seniority_level": null | string,
-  "required_skills": ["skill1", "skill2"],
+  "required_skills": ["Excel", "CACES R489"],
   "preferred_skills": ["skill1", "skill2"],
-  "programming_languages": ["python", "javascript"],
+  "programming_languages": ["python"],
   "frameworks": ["react", "django"],
-  "tools": ["git", "docker"],
-  "technologies": ["aws", "kubernetes"],
+  "tools": ["SAP", "AutoCAD"],
+  "technologies": ["aws"],
   "language_requirements": ["english", "french"],
   "responsibilities": ["responsibility1", "responsibility2"],
   "domain": null | string,

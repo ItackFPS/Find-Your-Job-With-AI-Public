@@ -218,3 +218,25 @@ def test_preset_flag_is_parsed(tmp_path):
 )
 def test_a_title_language_counts_only_with_a_role_word(title, expected):
     assert detect_missing_principal_skills(title, ["python", "javascript"]) == expected
+
+
+def test_prompts_use_mixed_examples(monkeypatch):
+    """The AI prompts' examples cover several lines of work, not IT only; field names are kept."""
+    from src.ai.config import Phase2Config
+    from src.ai.prompt import PROMPT_VERSION, build_job_understanding_prompt, build_prompt_v2
+    from src.requirements.extractor import _LLM_EXTRACTION_PROMPT
+
+    for word in ("Excel", "CACES", "Python"):
+        assert word in _LLM_EXTRACTION_PROMPT, word
+
+    for build in (build_job_understanding_prompt, build_prompt_v2):
+        prompt = build("x")
+        for word in ("Excel", "SAP"):
+            assert word in prompt, (build.__name__, word)
+        for field_name in ("programming_languages", "frameworks", "tools", "technologies"):
+            assert f'"{field_name}"' in prompt, (build.__name__, field_name)
+
+    # New examples, new version: AI analyses cached under v1 are not reused.
+    assert PROMPT_VERSION == "job_understanding_v2"
+    monkeypatch.delenv("PHASE2_PROMPT_VERSION", raising=False)
+    assert Phase2Config().prompt_version == PROMPT_VERSION
