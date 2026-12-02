@@ -54,6 +54,9 @@ function SourceRow({ source, collector, onChoice, onReset, onReactivate, busy }:
   const { t } = useTranslation()
   const name = t(`settings.sources.names.${source.name}`, { defaultValue: source.name })
   const last = source.last_run
+  // While the breaker pauses the source, its line below says so: the last run's reason would
+  // repeat it (#274, owner), so only the badge and counts stay.
+  const breakerPaused = Boolean(source.breaker?.paused)
   // A configured source whose collector the freeze does not allow is paused, not collected (#324).
   const label = !source.collected
     ? 'settings.sources.notCollected'
@@ -89,7 +92,10 @@ function SourceRow({ source, collector, onChoice, onReset, onReactivate, busy }:
         <span style={{ color: 'var(--color-muted)' }}>{t('settings.sources.lastSearch')}</span>
         {last ? (
           <>
-            <SourceStatus status={last.status} reason={last.reason} reasonKey={last.reason_key} />
+            {breakerPaused
+              ? <SourceStatus status={last.status} reason={null} reasonKey={null} />
+              : <SourceStatus status={last.status} reason={last.reason} reasonKey={last.reason_key}
+                  pausedUntil={last.paused_until} consecutiveFailures={last.consecutive_failures} lastError={last.last_failure_reason} />}
             {last.collected != null && (
               <span>{t('settings.sources.counts', { collected: last.collected, accepted: last.accepted ?? 0 })}</span>
             )}
@@ -104,6 +110,11 @@ function SourceRow({ source, collector, onChoice, onReset, onReactivate, busy }:
             ? t('settings.sources.pausedUntil', { when: formatDateTime(source.breaker.paused_until), count: source.breaker.consecutive_failures })
             : t('settings.sources.paused')}
           <Button variant="ghost" disabled={busy} onClick={onReset}>{t('settings.sources.retryNow')}</Button>
+          {source.breaker.last_failure_reason && (
+            <div style={{ flexBasis: '100%', fontSize: 'var(--font-size-xs)', color: 'var(--color-muted)' }}>
+              {t('settings.sources.lastError', { error: source.breaker.last_failure_reason })}
+            </div>
+          )}
         </div>
       )}
     </li>

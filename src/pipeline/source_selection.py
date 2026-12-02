@@ -110,7 +110,10 @@ def select_sources(
         rows[name] = _not_run_row(
             "paused", reason,
             paused_until=state.paused_until.isoformat() if state.paused_until else None,
-            consecutive_failures=state.consecutive_failures)
+            consecutive_failures=state.consecutive_failures,
+            # #274: the interface says the pause in the user's language; the raw site error
+            # is shown as recorded (the English `reason` stays for logs and older clients).
+            reason_key="breaker_paused", last_failure_reason=state.last_failure_reason)
     selection.runnable = [s for s in runnable if s["name"] not in paused]
     return selection
 

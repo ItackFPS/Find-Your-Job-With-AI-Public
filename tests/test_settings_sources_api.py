@@ -119,6 +119,19 @@ def test_overview_rows_carry_the_collector_type(client: TestClient) -> None:
     }
 
 
+def test_overview_last_run_keeps_a_breaker_pause_details(
+        client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """#274: the last run of a breaker-paused source keeps what the UI needs to say it in French."""
+    from src.api.routes import sources
+
+    paused = {"collected": 0, "accepted": 0, "errors": 0, "status": "paused", "reason": "paused after 3",
+              "reason_key": "breaker_paused", "paused_until": "2026-12-02T18:00:00+00:00",
+              "consecutive_failures": 3, "last_failure_reason": "HTTP 403"}
+    monkeypatch.setattr(sources, "_last_run_by_source", lambda db_path: ("2026-12-02T12:00:00", {"indeed": paused}))
+    last_run = _rows(client)["indeed"]["last_run"]
+    assert {k: last_run[k] for k in paused} == paused
+
+
 def test_a_choice_is_recorded_with_its_date(client: TestClient, tmp_path: Path) -> None:
     r = client.put("/api/sources/indeed/choice", json={"enabled": True})
     assert r.status_code == 200

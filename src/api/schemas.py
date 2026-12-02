@@ -211,6 +211,8 @@ class SourceStats(BaseModel):
     # failed runs in a row (circuit breaker); paused_until: when a paused source runs again
     consecutive_failures: int | None = None
     paused_until: str | None = None
+    # the raw error of the last failed run, shown with a breaker pause (#274)
+    last_failure_reason: str | None = None
     request_cap_reached: bool | None = None
     # no HTTP answer at all (DNS, connect, timeout); network_outage: the whole run was
     # unreachable, so no circuit breaker moved

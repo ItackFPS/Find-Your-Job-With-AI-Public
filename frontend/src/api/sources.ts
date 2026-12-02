@@ -115,6 +115,10 @@ export interface SourceOverview {
     status: string | null
     reason: string | null
     reason_key?: string | null
+    // a circuit-breaker pause (#274); absent on older runs
+    paused_until?: string | null
+    consecutive_failures?: number | null
+    last_failure_reason?: string | null
     collected: number | null
     accepted: number | null
     errors: number | null

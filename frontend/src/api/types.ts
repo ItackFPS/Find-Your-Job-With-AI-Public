@@ -156,6 +156,10 @@ export interface SourceStats {
   reason?: string | null
   // a fixed skip reason's key (sourceStatus.reason.<key>), so it is shown in the user's language
   reason_key?: string | null
+  // circuit breaker: failed runs in a row, when a paused source runs again, the raw last error (#274)
+  consecutive_failures?: number | null
+  paused_until?: string | null
+  last_failure_reason?: string | null
   // no source answered at all in this run: the machine's connection, not the sources
   network_outage?: boolean | null
 }

@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, afterEach } from 'vitest'
+import { act, render, screen } from '@testing-library/react'
+import i18n from '../../i18n'
 import { SourceStatus } from '../SourceStatus'
 
 describe('SourceStatus', () => {
+  afterEach(async () => { await act(async () => { await i18n.changeLanguage('en') }) })
+
   it('shows a skipped source with what to set up', () => {
     render(<SourceStatus status="skipped" reason="INDEED_API_KEY is not set." />)
     expect(screen.getByText('Skipped')).toBeInTheDocument()
@@ -33,5 +36,23 @@ describe('SourceStatus', () => {
     render(<SourceStatus status={undefined} />)
     expect(screen.getByText('-')).toBeInTheDocument()
     expect(screen.queryByText('Completed')).not.toBeInTheDocument()
+  })
+
+  it('says a breaker pause in the interface language with the last error', async () => {
+    // #274: the paused row's English text reached the French UI.
+    render(<SourceStatus status="paused" reason="SERVER TEXT" reasonKey="breaker_paused" consecutiveFailures={3}
+      pausedUntil="2026-12-02T18:00:00+00:00" lastError="HTTP 403" />)
+    expect(screen.getByText(/Paused after 3 failures in a row, tried again on/)).toBeInTheDocument()
+    expect(screen.getByText('Last error: HTTP 403')).toBeInTheDocument()
+    expect(screen.queryByText('SERVER TEXT')).not.toBeInTheDocument()
+
+    await act(async () => { await i18n.changeLanguage('fr') })
+    expect(screen.getByText(/En pause après 3 échecs, nouvel essai le/)).toBeInTheDocument()
+    expect(screen.getByText('Dernière erreur : HTTP 403')).toBeInTheDocument()
+  })
+
+  it('shows the recorded reason of an old pause row', () => {
+    render(<SourceStatus status="paused" reason="paused after 3 failed runs in a row" reasonKey="breaker_paused" />)
+    expect(screen.getByText('paused after 3 failed runs in a row')).toBeInTheDocument()
   })
 })

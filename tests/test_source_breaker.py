@@ -248,6 +248,7 @@ def test_run_api_returns_the_new_fields() -> None:
     from src.api.routes.pipeline import _build_run_stats
 
     row = {"collected": 0, "accepted": 0, "errors": 1, "status": "paused", "reason": "r",
+           "reason_key": "breaker_paused", "last_failure_reason": "HTTP 503",
            "access_class": "public_page", "canary": "parser_changed", "consecutive_failures": 3,
            "paused_until": "2026-10-24T14:00:00+00:00", "request_cap_reached": True,
            "yield_anomaly": {"severity": "zero", "baseline_yield": 40.0}}

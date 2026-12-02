@@ -9,8 +9,10 @@
       "ft_auth_invalid_scope": "France Travail a refusé l’abonnement à l’API (invalid_scope) : l’application a peut-être perdu l’accès à l’API des offres. France Travail est ignoré pour cette collecte ; les autres sources fonctionnent quand même.",
       "ft_outage": "Le service de connexion de France Travail est indisponible (maintenance ou erreur serveur). France Travail est ignoré pour cette collecte et réessayé à la suivante ; les autres sources fonctionnent quand même.",
       "ft_network": "France Travail est injoignable (erreur réseau). France Travail est ignoré pour cette collecte et réessayé à la suivante ; les autres sources fonctionnent quand même.",
-      "ft_auth_failed": "L’authentification France Travail a échoué. France Travail est ignoré pour cette collecte ; les autres sources fonctionnent quand même."
-    }
+      "ft_auth_failed": "L’authentification France Travail a échoué. France Travail est ignoré pour cette collecte ; les autres sources fonctionnent quand même.",
+      "breaker_paused": "{count, plural, one {En pause après # échec, nouvel essai le {when}.} other {En pause après # échecs, nouvel essai le {when}.}}"
+    },
+    "lastError": "Dernière erreur : {error}"
   },
   "common": {
     "loading": "Chargement…",
@@ -1363,6 +1365,7 @@
       "paused": "En pause après des échecs répétés.",
       "pausedUntil": "{count, plural, one {En pause après # échec, jusqu'au {when}.} other {En pause après # échecs consécutifs, jusqu'au {when}.}}",
       "retryNow": "Réessayer maintenant",
+      "lastError": "Dernière erreur : {error}",
       "resetDone": "Elle sera essayée lors de la prochaine recherche.",
       "resetFailed": "Réinitialisation impossible. Réessayez.",
       "choiceFailed": "Impossible d'enregistrer votre choix. Réessayez.",

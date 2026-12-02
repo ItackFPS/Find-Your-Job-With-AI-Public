@@ -178,6 +178,16 @@ describe('Settings › Sources and background', () => {
     expect(calls).toContainEqual({ method: 'POST', url: '/sources/bundesagentur/breaker/reset', body: undefined })
   })
 
+  it('shows a breaker pause once, with the last error', async () => {
+    // #274 (owner): the last-run reason is hidden while the breaker line says the pause.
+    renderPage()
+    const official = await screen.findByRole('listitem', { name: 'Bundesagentur für Arbeit' })
+    expect(within(official).getByText(/paused after 3 failures in a row/i)).toBeInTheDocument()
+    expect(within(official).getByText('Last error: timeout')).toBeInTheDocument()
+    expect(within(official).queryByText('The site did not answer')).not.toBeInTheDocument()
+    expect(within(official).getByRole('button', { name: /try again now/i })).toBeInTheDocument()
+  })
+
   describe('collection freeze (#320)', () => {
     const collection = (indeed: Partial<CollectionCollector>) => ({
       frozen: true, since: '2026-11-14T09:00:00+00:00', reason: 'x',

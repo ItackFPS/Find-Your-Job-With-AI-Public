@@ -51,6 +51,17 @@ def test_each_inactive_removed_skipped_or_paused_source_is_classified(tmp_path: 
     assert row["paused_until"] == paused.paused_until.isoformat() and "403" in row["reason"]
 
 
+def test_a_breaker_pause_carries_a_key_and_the_last_error(tmp_path: Path) -> None:
+    """#274: a paused row has a key the interface translates and the raw last error."""
+    paused = BreakerState("tripped", consecutive_failures=3, trips=1,
+                          paused_until=datetime.now(UTC) + timedelta(hours=1), last_failure_reason="HTTP 503")
+    row = _select(str(tmp_path / "j.db"), [paused]).not_run_rows["tripped"]
+
+    assert row["reason_key"] == "breaker_paused"
+    assert row["last_failure_reason"] == "HTTP 503"
+    assert row["reason"].startswith("paused after 3 failed runs in a row (last: HTTP 503)")  # English kept
+
+
 def test_an_expired_pause_runs_the_source_again(tmp_path: Path) -> None:
     expired = BreakerState("tripped", consecutive_failures=3, trips=1,
                            paused_until=datetime.now(UTC) - timedelta(minutes=1))

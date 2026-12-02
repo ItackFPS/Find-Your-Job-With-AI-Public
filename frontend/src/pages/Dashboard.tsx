@@ -226,6 +226,9 @@ interface SourceRow {
   status?: string | null
   reason?: string | null
   reason_key?: string | null
+  paused_until?: string | null
+  consecutive_failures?: number | null
+  last_failure_reason?: string | null
 }
 
 const sourceColumns = (t: TFunction): DataTableColumn<SourceRow>[] => [
@@ -234,7 +237,7 @@ const sourceColumns = (t: TFunction): DataTableColumn<SourceRow>[] => [
   { key: 'accepted', header: t('dashboard.sourceTable.accepted'), align: 'right', render: r => <span style={{ color: 'var(--color-success)' }}>{r.accepted}</span> },
   { key: 'rejected', header: t('dashboard.sourceTable.rejected'), align: 'right', render: r => <span style={{ color: 'var(--color-muted)' }}>{r.collected - r.accepted}</span> },
   { key: 'errors', header: t('dashboard.sourceTable.errors'), align: 'right', render: r => <span style={{ color: r.errors > 0 ? 'var(--color-error)' : 'var(--color-muted)' }}>{r.errors}</span> },
-  { key: 'status', header: t('dashboard.sourceTable.status'), render: r => <SourceStatus status={r.status} reason={r.reason} reasonKey={r.reason_key} /> },
+  { key: 'status', header: t('dashboard.sourceTable.status'), render: r => <SourceStatus status={r.status} reason={r.reason} reasonKey={r.reason_key} pausedUntil={r.paused_until} consecutiveFailures={r.consecutive_failures} lastError={r.last_failure_reason} /> },
 ]
 
 function BySourceTable({ bySource }: { bySource: Record<string, SourceStats> }) {

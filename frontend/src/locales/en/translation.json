@@ -9,8 +9,10 @@
       "ft_auth_invalid_scope": "France Travail refused the API subscription (invalid_scope): the application may have lost access to the job offers API. France Travail is skipped for this run; the other sources still run.",
       "ft_outage": "France Travail's login service is unavailable (maintenance or server error). France Travail is skipped for this run and tried again at the next one; the other sources still run.",
       "ft_network": "France Travail could not be reached (network error). France Travail is skipped for this run and tried again at the next one; the other sources still run.",
-      "ft_auth_failed": "France Travail authentication failed. France Travail is skipped for this run; the other sources still run."
-    }
+      "ft_auth_failed": "France Travail authentication failed. France Travail is skipped for this run; the other sources still run.",
+      "breaker_paused": "{count, plural, one {Paused after # failure, tried again on {when}.} other {Paused after # failures in a row, tried again on {when}.}}"
+    },
+    "lastError": "Last error: {error}"
   },
   "common": {
     "loading": "Loading…",
@@ -1363,6 +1365,7 @@
       "paused": "Paused after repeated failures.",
       "pausedUntil": "{count, plural, one {Paused after # failure, until {when}.} other {Paused after # failures in a row, until {when}.}}",
       "retryNow": "Try again now",
+      "lastError": "Last error: {error}",
       "resetDone": "It will be tried in the next search.",
       "resetFailed": "Could not reset it. Try again.",
       "choiceFailed": "Could not save your choice. Try again.",
