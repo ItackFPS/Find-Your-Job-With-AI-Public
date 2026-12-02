@@ -255,6 +255,11 @@ _ROLE_NOUNS_PATTERN = re.compile(
     re.I,
 )
 
+# A title language counts as the job's principal technology only when the title
+# also names a job (role word anywhere in it, e.g. "Développeur Java", "Tech Lead
+# Java / React"): "Java / Spring Boot" or "Responsable Go-to-Market" do not.
+_TITLE_ROLE_WORDS = re.compile(_ROLE_NOUNS_PATTERN.pattern.replace(r"dev\b", r"dev\b|lead"), re.I)
+
 
 def _norm(text: str) -> str:
     """Lowercase + strip diacritics."""
@@ -333,12 +338,16 @@ def _extract_tech_tokens_from_title(title_norm: str) -> list[tuple[str, set[str]
 
     Returns a list of (canonical_name, variants) tuples for each tech found.
     Excludes platform/tooling tech that is acceptable for any IT generalist.
+    A language (or a framework implying one) counts only when the title also
+    contains a role word (``_TITLE_ROLE_WORDS``); the "R" and ".NET" compound
+    patterns below already require one next to the token.
     """
     found: list[tuple[str, set[str]]] = []
+    has_role = _TITLE_ROLE_WORDS.search(title_norm) is not None
 
     for canonical, variants in _CORE_LANGUAGES.items():
         # Skip "r" here — too short, handled below with structural patterns
-        if canonical == "r":
+        if canonical == "r" or not has_role:
             continue
         for variant in variants:
             # Word-boundary match (handles "C++" with escaped chars)
@@ -373,6 +382,8 @@ def _extract_tech_tokens_from_title(title_norm: str) -> list[tuple[str, set[str]
         "flutter":    ("dart",   {"dart"}),
     }
     for fw_token, (lang_canonical, lang_variants) in _FRAMEWORK_TO_LANGUAGE.items():
+        if not has_role:
+            break
         escaped = re.escape(fw_token)
         pat = r"(?<![a-z0-9])" + escaped + r"(?![a-z0-9])"
         if _cached_search(pat, title_norm):

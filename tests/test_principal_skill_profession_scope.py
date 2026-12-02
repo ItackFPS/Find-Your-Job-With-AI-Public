@@ -24,6 +24,7 @@ from src.models.job import Job
 from src.pipeline.filter import load_profile
 from src.requirements.extractor import RequirementExtractor
 from src.requirements.gate import HardConstraintGate
+from src.requirements.principal_skill import detect_missing_principal_skills
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config"
@@ -199,3 +200,21 @@ def test_preset_flag_is_parsed(tmp_path):
     )
     (other,) = load_presets(tmp_path)
     assert other.technology_gate is False
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        # No role word in the title: a language word is not the job's principal technology.
+        ("Java / Spring Boot", []),
+        ("Spring Boot / Angular", []),
+        ("Responsable Go-to-Market", []),
+        # A role word anywhere in the title: the language counts (framework path included).
+        ("Développeur Java", ["java"]),
+        ("Développeur Spring Boot", ["java"]),
+        ("Ingénieur de développement Java", ["java"]),
+        ("Tech Lead Java / React", ["java"]),
+    ],
+)
+def test_a_title_language_counts_only_with_a_role_word(title, expected):
+    assert detect_missing_principal_skills(title, ["python", "javascript"]) == expected
