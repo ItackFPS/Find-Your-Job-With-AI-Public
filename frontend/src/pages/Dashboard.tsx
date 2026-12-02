@@ -484,12 +484,24 @@ export default function Dashboard() {
   const { t } = useTranslation()
   const collectionFrozen = useCollectionFrozen()
   const queryClient = useQueryClient()
+  const { connection, liveEvent, activity } = usePipelineEvents()
+  // Issue #283: the end event arrives before the runner frees its slot, so the server may still
+  // report this run as running for a moment. Check every 0.5 s in that window only, else every 5 s.
   const { data, isLoading, error } = useQuery({
     queryKey: ['dashboard'],
     queryFn: getDashboard,
-    refetchInterval: 5000,
+    refetchInterval: query => (
+      liveEvent && liveEvent.status !== 'running' && query.state.data?.is_running
+      && query.state.data?.current_run_id === liveEvent.run_id
+    ) ? 500 : 5000,
   })
-  const { connection, liveEvent, activity } = usePipelineEvents()
+  const liveRunId = liveEvent?.run_id
+  const liveStatus = liveEvent?.status
+  useEffect(() => {
+    if (liveStatus === 'completed' || liveStatus === 'failed') {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+    }
+  }, [liveRunId, liveStatus, queryClient])
 
   // Runs the pipeline directly from the Dashboard — the SSE connection above
   // (usePipelineEvents) picks up its progress automatically, so there's no
