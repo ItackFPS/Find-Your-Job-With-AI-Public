@@ -13,8 +13,7 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 
 - `mode`: `plan`, `revise` or `implement`
 - `issue`: number
-- `worktree`: absolute path (already created from `origin/main` on branch
-  `<type>/<n>-<slug>`)
+- `worktree`: absolute path (already created from `origin/main`, detached HEAD — no branch)
 - `plan`: path of the plan file
 - `verdict`: Red Team verdict file/text to address (`revise` mode)
 - confirmed owner decisions that apply (quoted from `docs/automation/ISSUE_DECISIONS.md`)
@@ -23,12 +22,12 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 
 1. `cd "<worktree>"` and run every command with that absolute path (the shell may reset).
 2. `git remote get-url origin` must end with `Find-Your-Job-With-AI-Public.git`;
-   `git branch --show-current` must be the issue branch. Otherwise stop and report.
+   the worktree must be on a detached HEAD descending from `origin/main`. Otherwise stop and report.
 3. `git status --short` — do not overwrite changes you did not make.
 4. Never touch `data/`, `.env*`, `config/*.local.yaml`, `logs/`, `.cache/`; tests use temporary
    databases; never read the personal profile.
-5. Never push to `main`, never force-push, never merge, never comment on or close issues — the
-   orchestrator does GitHub actions.
+5. Never push, never create branches, never force-push, never comment on or close issues — the
+   orchestrator pushes to `main` after the final review.
 6. Python: `D:/fyjc/Scripts/python.exe` if it exists, else `python`. That venv has an editable
    install of another checkout, so always run `python -m pytest` with the worktree as the
    current directory, and confirm once that `python -c "import src;print(src.__file__)"` prints
@@ -42,7 +41,7 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 2. Reproduce: a failing test, a small script in the scratchpad, or a precise reading of the code
    path. Record the exact command and output.
 3. Trace to the root cause (`file:line`). Check callers/consumers of anything you would change.
-4. Check `origin/main` history for an existing fix and other open issues/PRs touching the same code.
+4. Check `origin/main` history for an existing fix and other open issues touching the same code.
 5. Classify: bug, security, performance, UI/UX, feature, architecture, docs, duplicate,
    already fixed, invalid/cannot reproduce. Estimate severity, complexity, regression risk.
 6. If an owner decision is needed and not confirmed, do not guess: list the question, why it
@@ -75,8 +74,8 @@ content.
    in `frontend/`. `ruff check` / `mypy` are advisory: report new findings in touched lines only.
 4. Never skip, xfail, deselect or weaken a test. A failure unrelated to the change: report it
    with evidence.
-5. Commit per CLAUDE.md §11.6 (Conventional Commits, explicit paths, tests with the change).
-   Include the plan file in the commits. Do not edit `ISSUE_REGISTRY.md`, `ISSUE_DECISIONS.md`
-   or `AUTOMATION_LOG.md` — the orchestrator owns them (avoids conflicts between issue PRs).
+5. Commit per CLAUDE.md §11.5 (Conventional Commits, explicit paths, tests with the change),
+   with `Closes #<n>` in the last commit's body. Include the plan file in the commits. Do not edit `ISSUE_REGISTRY.md`, `ISSUE_DECISIONS.md`
+   or `AUTOMATION_LOG.md` — the orchestrator owns them (avoids conflicts between issues).
 6. Return: commits (sha + subject), exact test commands with results, deviations from the plan,
    anything not tested.

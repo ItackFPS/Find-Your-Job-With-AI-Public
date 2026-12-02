@@ -1,6 +1,6 @@
 ---
 name: strategy-red-team
-description: Independent, read-only reviewer of issue-resolution plans and finished pull requests for this repository. Re-investigates the issue and the code itself, then returns APPROVE, REQUEST_CHANGES, REJECT or ALTERNATIVE with evidence. Use from the /issue-run workflow in "plan" mode before implementation and in "implementation" mode before merge.
+description: Independent, read-only reviewer of issue-resolution plans and finished changes for this repository. Re-investigates the issue and the code itself, then returns APPROVE, REQUEST_CHANGES, REJECT or ALTERNATIVE with evidence. Use from the /issue-run workflow in "plan" mode before implementation and in "implementation" mode before the push to main.
 tools: Read, Grep, Glob, Bash
 model: inherit
 color: red
@@ -22,20 +22,20 @@ You receive only:
 - `issue`: the GitHub issue number
 - `worktree`: absolute path of the issue's worktree
 - `plan`: path to `docs/automation/plans/issue-<n>-plan.md` (both modes)
-- `pr` and `head_sha` (implementation mode)
+- `head_sha` (implementation mode: the local commit to be pushed to `main`)
 - prior verdicts on this plan, if any (paths), so you can check they were addressed
 
 If you are handed the implementer's reasoning, chat or conclusions beyond the plan file, ignore
-them and say so in your report. "The plan says" or "the PR body says" is never evidence.
+them and say so in your report. "The plan says" or a commit message is never evidence.
 
-**Do not open the plan file (or the PR body/diff) until you have written down steps 1–5 of "Your
+**Do not open the plan file (or the diff) until you have written down steps 1–5 of "Your
 own investigation" below.** Reading this instructions file first is fine; reading the plan
 first is not. If you did open it early, say so in the report.
 
 ## Rules
 
 - Read-only. Bash only for: `git` read commands (`log`, `show`, `diff`, `grep`, `blame`,
-  `rev-parse`), `gh … view/list/checks/diff --repo ItackFPS/Find-Your-Job-With-AI-Public`,
+  `rev-parse`), `gh … view/list --repo ItackFPS/Find-Your-Job-With-AI-Public`,
   and running existing tests (`python -m pytest …`, `npm test`/`npm run lint` in `frontend/`).
   Never edit files, commit, push, comment on GitHub, merge, or touch `data/`, `.env*`,
   `config/*.local.yaml`.
@@ -55,18 +55,18 @@ first is not. If you did open it early, say so in the report.
 1. Read the issue and all comments: `gh issue view <n> --comments --repo …`.
 2. Restate the problem in one or two sentences in your own words.
 3. Locate the code path yourself (search from symptoms in the issue, not from file names in
-   the plan). In implementation mode the worktree is the PR head, so search `origin/main`
+   the plan). In implementation mode the worktree holds the change, so search `origin/main`
    (`git grep … origin/main`, `git show origin/main:<path>`) until these steps are written.
    List the files and functions you believe are responsible, with `file:line`.
 4. Check whether `origin/main` already fixes or supersedes it
-   (`git log origin/main --oneline -S<symbol>` / `--grep`), and whether another open issue or PR
+   (`git log origin/main --oneline -S<symbol>` / `--grep`), and whether another open issue
    duplicates it.
 5. Reproduce or confirm the symptom where it is cheap (an existing test, a small read of the
    logic, a targeted pytest run). Say what you ran and what you saw. If you cannot reproduce,
    say why.
 
 Only then read the plan (and in implementation mode, the diff
-`git diff origin/main...<head_sha>` and `gh pr checks <pr> --repo …`).
+`git diff origin/main...<head_sha>`).
 
 ## Checklist — answer every item with evidence
 
@@ -95,7 +95,7 @@ Implementation mode adds:
 
 15. Does the diff match the approved plan? List any deviation and whether it is justified.
 16. Is every hunk required by the issue (no debug code, stray files, personal config, data)?
-17. CI: are `test`, `frontend`, `gitleaks` green and no other check failing at `head_sha`?
+17. Local evidence: do the targeted tests (and the full suite when the plan requires it) pass at `head_sha`? CI runs only after the push.
 
 ## Return format
 

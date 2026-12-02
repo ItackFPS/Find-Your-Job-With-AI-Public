@@ -1,12 +1,13 @@
 # Issue automation — design
 
 Status: approved by the owner 2026-12-01 with five conditions (C1–C5), folded in below.
+Amended 2026-12-02: the owner moved the project to direct work on `main` (no branches, no PRs).
 
 ## Intent
 
 Turn GitHub issue resolution on `ItackFPS/Find-Your-Job-With-AI-Public` into a repeatable,
 largely autonomous workflow: triage → investigate → plan → independent Red Team review →
-implement → verify → PR → CI → final Red Team review → merge. The owner is the decision-maker
+implement → verify → final Red Team review → push to `main` → CI. The owner is the decision-maker
 only when a decision is genuinely theirs; every such question is recorded with a recommended
 answer in an editable file.
 
@@ -17,13 +18,13 @@ answer in an editable file.
   re-investigates from the repository, not from the implementer's narrative.
 - Persistent state in the repo: issue registry, decision registry, approved plans, log.
 - Never silently drop an issue; every open issue has a status.
-- Merge automatically only when every gate in "Merge gate" holds.
+- Push to `main` automatically only when every gate in "Push gate" holds.
 
 ## Non-goals
 
 - No GitHub Actions bot running Claude: it needs a paid cloud key, which CLAUDE.md §8 forbids
   without explicit approval. The loop runs only while a Claude Code session runs it.
-- No change to CI, the `Protect main` ruleset, or repo settings.
+- No change to CI or repo settings.
 - No new runtime dependency; nothing under `src/` or `frontend/` changes for this system.
 
 ## Anti-goals (failure even if it "works")
@@ -42,8 +43,8 @@ answer in an editable file.
   `FYJ-workspace/public-repo-worktrees/` (`fyj-<issue>` per issue).
 - `gh` must always get `--repo ItackFPS/Find-Your-Job-With-AI-Public` (PR numbers overlap with
   the private repo).
-- `Protect main` ruleset: PR required (0 approvals), required checks `test`, `frontend`,
-  `gitleaks`; no force-push, no deletion. `allow_auto_merge=false` → merge by hand, squash.
+- No ruleset on `main` (owner's choice, 2026-12-02): work is pushed directly, so the push gate
+  below is the only guard. CI (`test`, `frontend`, `gitleaks`) runs on every push to `main`.
 - `.claude/` is gitignored; Claude Code loads subagents only from `.claude/agents/`. Skills are
   tracked in `.agents/skills/` and symlinked into `.claude/skills/` (see `skills-lock.json`).
 - `docs/README.md` says dated plans are not kept in the tree. The owner explicitly asked for
@@ -58,7 +59,7 @@ answer in an editable file.
    Cost: bookkeeping commits, decisions are public.
 2. GitHub-native state (status labels + decision comments). No files, but no single readable
    registry and harder to keep plan history. Rejected by owner.
-3. Local-only state in `FYJ-workspace/`. No PR churn, but unversioned and machine-bound.
+3. Local-only state in `FYJ-workspace/`. No commit churn, but unversioned and machine-bound.
    Rejected by owner.
 
 ## Components
@@ -79,7 +80,7 @@ definitions are tracked.
 
 ## Red Team independence
 
-- It receives only: issue number, plan path (or PR number/diff range), worktree path. Never the
+- It receives only: issue number, plan path (or head SHA/diff range), worktree path. Never the
   implementer's chat or reasoning.
 - It has its own investigation checklist (C1), run before it reads the plan's conclusions:
   re-read the issue and comments, locate the code path itself, reproduce where cheap, then
@@ -99,46 +100,44 @@ definitions are tracked.
 
 Statuses (registry column): Pending investigation, Investigating, Awaiting user decision,
 Plan preparation, Red Team review, Approved for implementation, Implementing, Testing,
-Awaiting CI, Ready to merge, Merged, Blocked, Rejected / Won't fix.
+Ready to push, Done, Blocked, Rejected / Won't fix.
 
-1. **Triage** (orchestrator): read issue + comments + linked PRs; classify; check duplicates
+1. **Triage** (orchestrator): read issue + comments; classify; check duplicates
    and "already fixed" against `origin/main`; set priority (title `[P0]`–`[P3]` prefix, then the
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
 2. **Decision check**: if the issue needs an owner decision not already in
    `ISSUE_DECISIONS.md`, write the question with a recommended answer, set `Awaiting user
    decision`, move to the next issue.
-3. **Investigate + plan** (implementer, in `fyj-<n>` worktree): reproduce, root cause, plan
+3. **Investigate + plan** (implementer, in a detached `fyj-<n>` worktree from `origin/main`): reproduce, root cause, plan
    (template in the skill). Trivial changes get a short plan, still reviewed.
 4. **Plan review** (Red Team) → revise loop.
-5. **Implement + verify** (implementer): branch `<type>/<n>-<slug>`, regression test first for
+5. **Implement + verify** (implementer): local commits (no branch), regression test first for
    bugs, targeted tests, then `pytest -m "not network"` when risk warrants, frontend checks if
-   `frontend/` changed. Commits per CLAUDE.md §11.6.
-6. **Draft PR** with the template + Red Team plan verdict; wait for CI.
-7. **Implementation review** (Red Team) on the PR diff and CI result.
-8. **Merge gate** → squash merge → verify merge commit on `main` and issue closed → registry,
-   plan archived (status line), log.
-9. Refresh issue list; next issue.
+   `frontend/` changed. Commits per CLAUDE.md §11.5, `Closes #<n>` in the last one.
+6. **Implementation review** (Red Team) on `origin/main...HEAD` at a recorded SHA.
+7. **Push gate** → `git push origin HEAD:main` → CI on `main` (fix forward or revert if red)
+   → verify issue closed → registry, plan archived (status line), log.
+8. Refresh issue list; next issue.
 
-An issue's approved plan travels in that issue's PR, so it merges with the fix. The registry,
-decision registry and log are edited only by the orchestrator, in one
-`chore(automation): update issue registry` PR per session (kept open during the session and
-merged at its end through the same gate), so issue PRs never conflict on shared files.
+An issue's approved plan is committed with its fix. The registry, decision registry and log
+are edited only by the orchestrator, in one `chore(automation): update issue registry` commit
+per session pushed to `main`, so issue commits never conflict on shared files.
 
-## Merge gate (all must hold)
+## Push gate (all must hold)
 
 Issue resolved with evidence; acceptance criteria met; targeted + relevant suite green locally;
-required checks `test`, `frontend`, `gitleaks` green and no other failing check;
-`python-audit` green; final Red Team `APPROVE`; no open owner decision on the issue; PR
-`MERGEABLE`/`CLEAN`; PR does not need owner-only actions (live credentials, releases,
-signing, real data). Otherwise the PR stays open and the registry says what blocks it.
-Squash merge via `gh pr merge --squash --repo … --match-head-commit <sha>`; never `--admin`.
+final Red Team `APPROVE`; no open owner decision on the issue; the change needs no owner-only
+action (live credentials, releases, signing, real data). Otherwise nothing is pushed and the
+registry says what blocks it.
 
-Immediately before merging (C4): verify the PR's base repository is
-`ItackFPS/Find-Your-Job-With-AI-Public`, its base branch is `main`, and its head commit equals
-the SHA recorded in the final Red Team verdict. If the head moved, the final review is repeated
-on the new SHA. `--match-head-commit` makes GitHub refuse the merge if the head changes between
-the check and the merge.
+Immediately before pushing (C4): verify `origin` is `ItackFPS/Find-Your-Job-With-AI-Public`,
+`HEAD` equals the SHA recorded in the final Red Team verdict, and `origin/main` is an ancestor
+of `HEAD`. Push with `git push origin HEAD:main`, never `--force` (a non-fast-forward push is
+refused, which plays the role `--match-head-commit` played for PRs). If `main` moved, rebase,
+re-test, and repeat the final review when the diff changed. After the push, CI must go green
+on `main` (`test`, `frontend`, `gitleaks`, `python-audit`); a red `main` is fixed forward or
+reverted immediately.
 
 ## Owner-only items
 
@@ -146,12 +145,11 @@ Issues needing real data, personal credentials, a clean VM, release publication,
 purchase, or labelling are marked `Blocked (owner action)` with the exact step needed; they
 are never "worked around".
 
-## Existing open PRs (#327–#332)
+## Leftover branches or PRs
 
-Each is reviewed independently (C2); existing does not mean ready. Per PR: re-check that its
-issue is still valid on current `origin/main` (not fixed elsewhere, not superseded, owner
-answers still current), then a full Red Team implementation review including regression risk,
-then the merge gate. A PR that fails goes back to the implementer or stays open with the reason.
+The open PRs that existed when this system was designed were merged or closed on 2026-12-02.
+Any branch or PR that appears later is re-checked against current `origin/main` and, if still
+wanted, brought onto `main` through the same review and push gate; never merged blindly.
 
 ## Registry completeness (C3)
 
@@ -159,7 +157,7 @@ Every open issue on GitHub appears in `ISSUE_REGISTRY.md` — including awaiting
 blocked, owner-only and duplicate issues. Each `/issue-run` session starts and ends with a
 refresh against `gh issue list --state open` (new issues added as `Pending investigation`,
 issues closed on GitHub moved to the closed section with how they closed), and refreshes again
-after every merge.
+after every push to `main`.
 
 ## Decision registry rule (C5)
 
@@ -174,7 +172,7 @@ recorded earlier (memory/PR history) are imported only with their source quoted.
 
 First run on one suitable issue must exercise: a real plan, at least one Red Team
 `REQUEST_CHANGES`/`REJECT` (if the first plan is approved honestly, the validation records that
-instead of faking a rejection), revision, implementation, tests, PR, CI, final review.
+instead of faking a rejection), revision, implementation, tests, final review, push, CI.
 
 ## Left to the builder
 
