@@ -68,9 +68,7 @@ gh api -X PATCH repos/{owner}/{repo} \
 **Repository protections on this public repository** (Settings → Rules, Code
 security, Actions):
 
-- Direct pushes to `main` are the workflow, so the ruleset *Protect main* must not
-  require pull requests or status checks (Settings → Rules → Rulesets). Force pushes
-  and deletion of `main` stay blocked.
+- No ruleset on `main`: direct pushes are the workflow. Never force-push `main`.
 - Secret scanning with push protection, Dependabot alerts and private vulnerability
   reporting (the channel [`SECURITY.md`](../SECURITY.md) points to) are on.
 - Actions may use GitHub-owned actions only, need approval for first-time
