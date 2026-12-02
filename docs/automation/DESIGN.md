@@ -92,6 +92,13 @@ definitions are tracked.
 - It cannot approve while any of its questions is open. Open questions go to the implementer
   (answered in the plan) or the owner (asked in chat), and the review repeats until none
   remain.
+- Loop mechanics modelled on claudex-loop (owner choice 2026-12-02, Claude reviewer only):
+  the same reviewer is resumed every round; each finding has a stable id, kind, severity
+  (high/medium/low), location, evidence and fix; the author answers each one (accepted + where,
+  or rejected + evidence) in a dispositions section; resolved items are not relitigated without
+  new evidence; approval needs no open question or high/medium finding and is bound to the
+  plan's SHA-256 (or the change's head SHA), so any edit means a new round; at most 5 rounds,
+  then the owner sees the unresolved findings. Verdicts are appended to the plan as the log.
 - It is never told to produce rejections or meet a quota; approval is expected when the
   evidence supports it.
 - Verdict: `APPROVE` / `REQUEST_CHANGES` / `REJECT` / `ALTERNATIVE`, plus a mandatory
@@ -99,7 +106,7 @@ definitions are tracked.
   REQUEST_CHANGES by the orchestrator.
 - Read-only tools; it cannot edit the plan or code it judges.
 - Two modes: `plan` (before implementation) and `implementation` (diff `origin/main...HEAD`
-  + test evidence + CI). A question still open after 3 rounds makes the issue `Blocked`
+  + test evidence + CI). After 5 rounds without approval the issue is `Blocked`
   with the disagreement written to the plan and asked to the owner in chat.
 
 ## Lifecycle per issue

@@ -97,31 +97,47 @@ section per issue (the plan headings from the agent file), plus a shared part �
 implementation, files touched by more than one issue, and how the issues interact. Registry
 status `Red Team review` for each.
 
-## 6. Red Team plan review (fresh eyes, until every question is answered)
+## 6. Red Team plan review (fresh eyes, one reviewer, until nothing is open)
 
-Dispatch `strategy-red-team` with **only**: `mode: plan`, the issue list, worktrees, the
-integration plan path, base commit, and paths of previous verdicts. Do not paste the
-implementer's report or your own opinion into the prompt (C1): the reviewer reads the plan as a
-newcomer, so anything not written in the plan does not count.
+Modelled on claudex-loop, with a fresh Claude reviewer (owner choice, 2026-12-02: Claude only,
+no second provider).
 
-Save the verdict verbatim under `## Red Team verdict — round N (plan)` in the integration plan.
+Round 1: compute `PLAN_SHA=$(sha256sum <plan> | cut -d' ' -f1)` and dispatch
+`strategy-red-team` with **only**: `mode: plan`, the issue list, worktrees, the integration plan
+path, `plan_sha256`, base commit. Do not paste the implementer's report or your own opinion
+into the prompt (C1): the reviewer reads the plan as a newcomer, so anything not written in the
+plan does not count. Keep the reviewer's agent id: **the same reviewer is resumed every round**
+(SendMessage to that id). Start a fresh one only if it is gone; then pass the previous verdicts.
 
-The loop runs **until the reviewer has no open question**:
+Save every verdict verbatim, append-only, under `## Red Team verdict — round N (plan)` in the
+integration plan (this is the review log).
 
-- Questions **for the plan author** and the reviewer's **completions** and **bugs** → implementer
-  `revise`: answer each question in an `## Answers to the Red Team — round N` section (and fix
-  the plan text so a newcomer would not need to ask), apply or rebut each completion and bug
-  with evidence. Then review again.
-- Questions **for the owner** → ask them in chat (AskUserQuestion, plain words, recommendation
-  first), quote the answers in the plan, then review again.
-- `APPROVE` (no open question, every checklist item evidenced) → `Approved for implementation`.
-  An approval that still lists an open question is invalid → treat as `REQUEST_CHANGES`.
+Each round:
+
+1. Findings for the **plan author** (questions, bugs, completions, required changes) →
+   implementer `revise`: it fixes the plan and writes `## Dispositions — round N`, one line per
+   finding id: `accepted — fixed in <section>` or `rejected — <reason + evidence>`.
+2. Questions for the **owner** → ask them in chat (AskUserQuestion, plain words, recommendation
+   first); quote the answers in the dispositions.
+3. Check the dispositions yourself: every finding id has one; no silent drops.
+4. New `PLAN_SHA`, then resume the same reviewer with: round number, new `plan_sha256`, and the
+   dispositions section. It checks each earlier finding, does not relitigate resolved ones
+   without new evidence, and may add new findings.
+
+Stop when:
+
+- `APPROVE` with no open question, no open high/medium finding, every checklist item evidenced,
+  and `PLAN_SHA256` equal to the current file's hash → `Approved for implementation`. Record
+  the approved hash; **any later edit to the plan invalidates the approval** (new round).
+  An APPROVE that breaks these rules → treat as `REQUEST_CHANGES`.
 - A verdict may approve some issues and not others; only the approved ones go on.
 - `REJECT` for an issue → it is revised fundamentally or leaves the batch (`Rejected`).
-- If the same question stays open after 3 rounds → `Blocked`; write the disagreement into the
-  plan and ask the owner.
+- **5 rounds** without approval → stop the loop; do not force agreement and do not retry
+  blindly. Show the owner the unresolved findings (plain words, each with the reviewer's and
+  the author's position) and ask how to proceed. Meanwhile the issue is `Blocked`.
 
-There is no rejection quota; an honest first-round approval is fine.
+A failed or malformed reviewer reply never counts as approval. There is no rejection quota; an
+honest first-round approval is fine.
 
 ## 7. Implement and verify
 
@@ -138,9 +154,10 @@ names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on cha
 ## 8. Red Team implementation review
 
 Record `HEAD_SHA=$(git -C <wt> rev-parse HEAD)`. Dispatch `strategy-red-team`,
-`mode: implementation`, with issue, worktree, plan path, `head_sha`. Same fresh-eyes loop as
-step 6: understand the change, ask, challenge, complete; open questions go back to the implementer
-(or the owner) until none remain. Save the verdict verbatim in
+`mode: implementation`, with issue, worktree, plan path, `head_sha`. Same loop as step 6 (same
+reviewer resumed each round, findings with ids and severity, a disposition per finding, no
+high/medium finding or question left open); the approval is bound to `head_sha`, so any new
+commit means a new round. At most 5 rounds, then ask the owner. Save the verdict verbatim in
 `AUTOMATION_LOG.md` (copied into the plan file under `## Red Team verdict — round N
 (implementation)` with the bookkeeping commit), never as a commit on the change itself (that
 would move the head). Non-approval → back to step 7.

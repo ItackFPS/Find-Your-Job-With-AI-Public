@@ -66,14 +66,17 @@ plan path, and per issue its classification.
 
 ## Mode `revise`
 
-Address the Red Team verdict item by item. The reviewer reads the plan as a newcomer:
-- **Questions for the plan author**: answer each one in an `## Answers to the Red Team — round N`
-  section with evidence, and rewrite the plan text so a newcomer would not need to ask.
-- **Bugs / failure scenarios**: fix the plan, or show with evidence why the scenario cannot happen.
-- **Completions**: add them, or explain with evidence why one is wrong.
-- **Questions for the owner**: do not answer them; list them for the orchestrator.
+Address the Red Team verdict finding by finding (ids `F1`, `F2`, …). The reviewer reads the plan
+as a newcomer, so fix the plan text itself, not only the answer:
 
-Do not delete earlier content.
+- **question (for the plan author)**: answer it in the plan where a newcomer needs it.
+- **bug**: fix the plan, or show with evidence why the scenario cannot happen.
+- **completion / required-change**: add it, or show with evidence why it is wrong.
+- **question for the owner**: do not answer it; list it for the orchestrator.
+
+Then append `## Dispositions — round N` with exactly one line per finding id:
+`F<n>: accepted — fixed in <section>` or `F<n>: rejected — <reason + evidence>`. Rejecting is
+fine when the evidence supports it; never drop a finding silently. Do not delete earlier content.
 
 ## Mode `implement`
 

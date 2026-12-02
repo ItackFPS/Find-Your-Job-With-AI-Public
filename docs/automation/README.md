@@ -49,8 +49,9 @@ Done (pushed to `main`, CI green). Side exits: Blocked (with reason), Rejected /
 5. Implementer writes **one integration plan** for the whole batch.
 6. Red Team reviews that plan with fresh eyes, as a newcomer: understands the problem and the
    plan, asks every question it has, challenges it to find bugs, adds what is missing. The plan
-   is revised (or the owner asked) until it has no open question; no quota; a question still
-   open after 3 rounds → Blocked.
+   is revised (or the owner asked) until it has no open question; no quota. Same reviewer every
+   round, findings with ids and severity, an accept/reject reply per finding, approval tied to
+   the plan's hash; after 5 rounds the owner decides (claudex-loop style, Claude reviewer).
 7. Implementer implements each issue test-first, one at a time; orchestrator re-checks the evidence.
 8. Red Team reviews the local commits at a recorded head SHA; verdict saved in the log.
 9. Push gate (below), `git push origin HEAD:main` with `Closes #<n>` in the commit.
