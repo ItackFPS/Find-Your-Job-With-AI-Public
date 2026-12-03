@@ -6,7 +6,10 @@ points at are kept. All databases are temporary."""
 from __future__ import annotations
 
 import sqlite3
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+import pytest
 
 from src.decisions.storage import DecisionStorage
 from src.feedback.storage import FeedbackStorage
@@ -37,12 +40,12 @@ def _init(db: Path, journal: bool = True) -> None:
 
 
 def _decide(conn: sqlite3.Connection, job: str, content_hash: str, outcome: str = "accepted",
-            run_id: str = "R1") -> None:
+            run_id: str = "R1", source: str = "greenhouse", decision_id: str | None = None) -> None:
     conn.execute(
         "INSERT INTO job_decisions (decision_id, schema_version, run_id, job_id, decided_at, outcome, "
         "deciding_stage, strategy_version, evidence_json, conflicts_json, signals_json, stage_trace_json, "
-        "source, content_hash) VALUES (?,1,?,?,?,?,'scoring','s','[]','[]','{}','[]','greenhouse',?)",
-        (f"d-{job}-{outcome}", run_id, job, NOW, outcome, content_hash))
+        "source, content_hash) VALUES (?,1,?,?,?,?,'scoring','s','[]','[]','{}','[]',?,?)",
+        (decision_id or f"d-{job}-{outcome}", run_id, job, NOW, outcome, source, content_hash))
     conn.execute("INSERT INTO job_scores (id, run_id, job_id, final_score) VALUES (?,?,?,0.9)",
                  (f"s-{job}-{run_id}", run_id, job))
 
@@ -207,3 +210,98 @@ def test_app_start_repairs(isolated_app):
     assert "B" not in _decision_jobs(db)
     assert len(_backups(db)) == 1
 
+
+
+def _block_decision_deletes(db: Path) -> None:
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TRIGGER no_delete BEFORE DELETE ON job_decisions "
+                 "BEGIN SELECT RAISE(ABORT, 'delete refused'); END")
+    conn.commit()
+    conn.close()
+
+
+def test_same_hash_from_another_source_is_kept(tmp_path):
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    conn = sqlite3.connect(db)
+    _decide(conn, "E", "h1", source="lever")  # A has h1 too, but from greenhouse
+    conn.commit()
+    conn.close()
+
+    assert repair_duplicate_orphans(str(db)) == {"decisions": 1, "scores": 1}
+    assert _decision_jobs(db) == ["C", "E"]
+    assert _score_jobs(db) == ["C", "E"]
+
+
+def test_every_run_of_a_duplicate_is_deleted_but_unprovable_scores_stay(tmp_path):
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    conn = sqlite3.connect(db)
+    _decide(conn, "B", "h1", run_id="R2", decision_id="d-B-R2")
+    conn.execute("INSERT INTO job_scores (id, run_id, job_id, final_score) VALUES ('s-B-R3','R3','B',0.9)")
+    conn.commit()
+    conn.close()
+
+    assert repair_duplicate_orphans(str(db)) == {"decisions": 2, "scores": 2}
+    assert _decision_jobs(db) == ["C"]
+    assert sorted(_rows(db, "SELECT job_id, run_id FROM job_scores")) == [("B", "R3"), ("C", "R1")]
+
+
+def test_a_failed_delete_changes_nothing(tmp_path):
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    _block_decision_deletes(db)
+
+    with pytest.raises(sqlite3.Error):
+        repair_duplicate_orphans(str(db))
+
+    assert _decision_jobs(db) == ["B", "C"]
+    assert _score_jobs(db) == ["B", "C"]
+    assert not _marked(db)
+
+
+def test_a_jobs_row_appearing_before_the_delete_keeps_the_decision(tmp_path, monkeypatch):
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    real = orphan_repair.backup_database
+
+    def backup_then_store_b(conn, *args, **kwargs):
+        conn.execute(
+            "INSERT INTO jobs (id, source, company, title, description, discovered_at, content_hash, "
+            "first_seen_at, last_seen_at, status) VALUES ('B','greenhouse','Acme','Dev','x',?,'h9',?,?,'active')",
+            (NOW, NOW, NOW))
+        return real(conn, *args, **kwargs)
+
+    monkeypatch.setattr(orphan_repair, "backup_database", backup_then_store_b)
+
+    assert repair_duplicate_orphans(str(db)) is None
+    assert _decision_jobs(db) == ["B", "C"]
+    assert _score_jobs(db) == ["B", "C"]
+    assert _marked(db)
+
+
+def test_a_retry_after_a_failed_delete_reuses_the_copy(tmp_path, monkeypatch):
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    _block_decision_deletes(db)
+    real = orphan_repair.backup_database
+    calls: list[int] = []
+
+    def backup_later_each_time(*args, **kwargs):  # distinct names: one per second of start-up
+        calls.append(1)
+        return real(*args, now=datetime(2026, 11, 1, tzinfo=UTC) + timedelta(seconds=len(calls)), **kwargs)
+
+    monkeypatch.setattr(orphan_repair, "backup_database", backup_later_each_time)
+
+    for _ in range(2):
+        with pytest.raises(sqlite3.Error):
+            repair_duplicate_orphans(str(db))
+    assert len(_backups(db)) == 1
+
+    conn = sqlite3.connect(db)
+    conn.execute("DROP TRIGGER no_delete")
+    conn.commit()
+    conn.close()
+    assert repair_duplicate_orphans(str(db)) == {"decisions": 1, "scores": 1}
+    assert len(_backups(db)) == 1
+    assert _rows(_backups(db)[0], "SELECT job_id FROM job_decisions WHERE job_id = 'B'") == [("B",)]

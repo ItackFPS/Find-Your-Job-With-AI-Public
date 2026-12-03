@@ -98,7 +98,9 @@ with their scores (`src/storage/orphan_repair.py`, recorded as `delete_duplicate
 `db_migrations`). Rejected decisions, decisions of offers removed by Settings › Data cleanup and decisions the
 user's feedback points at are kept. Before deleting, `jobs.db` is copied to
 `data/backups/jobs-orphan-repair-<UTC time>.db`, whatever its size; if the copy cannot be made, nothing is
-deleted and the repair is tried again at the next start. No copy is made when there is nothing to delete. Like
+deleted and the repair is tried again at the next start. If a delete fails (rolled back, tried again at the next
+start), the next attempt reuses the existing `orphan-repair` copy that still holds every decision to delete
+instead of making another. No copy is made when there is nothing to delete. Like
 the retention copy, it is full-size, permanent (its own series), counted by Settings › Data and deleted by hand.
 Not journaling an unchanged rejection again is the other lever; it changes what can be audited later and is
 a decision of its own.

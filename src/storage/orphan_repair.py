@@ -44,6 +44,26 @@ def _mark(conn: sqlite3.Connection) -> None:
     conn.execute("INSERT OR IGNORE INTO db_migrations (name) VALUES (?)", (MARKER,))
 
 
+def _earlier_copy(db_path: Path, decision_ids: list[str]) -> Path | None:
+    """The newest ``orphan-repair`` copy of this database that still holds every decision to
+    delete, or None. A failed delete is rolled back, so the copy made before it is still a full
+    backup of what the next attempt deletes; reusing it keeps failed starts from piling up copies."""
+    if (db_path.parent / "ERASURE_PENDING").exists():
+        return None  # backup_database refuses then; so does the reuse
+    for copy in sorted((db_path.parent / "backups").glob(f"{db_path.stem}-orphan-repair-*.db"), reverse=True):
+        try:
+            conn = sqlite3.connect(f"{copy.resolve().as_uri()}?mode=ro", uri=True)
+            try:
+                held = {row[0] for row in conn.execute("SELECT decision_id FROM job_decisions")}
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            continue
+        if held.issuperset(decision_ids):
+            return copy
+    return None
+
+
 def repair_duplicate_orphans(db_path: str) -> dict[str, int] | None:
     """Delete the duplicate orphan decisions and their scores, once, after a backup.
 
@@ -67,12 +87,17 @@ def repair_duplicate_orphans(db_path: str) -> dict[str, int] | None:
             _mark(conn)
             conn.commit()
             return None
-        backup = backup_database(conn, Path(db_path), "deleting duplicate orphan decisions (#268)",
-                                 label="orphan-repair")
+        backup = _earlier_copy(Path(db_path), [row[0] for row in candidates])
+        if backup is not None:
+            logger.info("Duplicate orphan repair: reusing the backup %s made before an earlier failed attempt.",
+                        backup)
+        else:
+            backup = backup_database(conn, Path(db_path), "deleting duplicate orphan decisions (#268)",
+                                     label="orphan-repair")
         if backup is None:
             logger.warning("Duplicate orphan decisions kept: no backup could be made; retried at the next start.")
             return None
-        scores = 0
+        decisions = scores = 0
         has_scores = _has_table(conn, "job_scores")
         with conn:
             for decision_id, run_id, job_id in candidates:
@@ -81,9 +106,15 @@ def repair_duplicate_orphans(db_path: str) -> dict[str, int] | None:
                         "DELETE FROM job_scores WHERE run_id = ? AND job_id = ? "
                         "AND NOT EXISTS (SELECT 1 FROM jobs WHERE id = ?)",
                         (run_id, job_id, job_id)).rowcount
-                conn.execute("DELETE FROM job_decisions WHERE decision_id = ?", (decision_id,))
+                # Re-checked here: a jobs row may have appeared for the id since the selection.
+                decisions += conn.execute(
+                    "DELETE FROM job_decisions WHERE decision_id = ? "
+                    "AND NOT EXISTS (SELECT 1 FROM jobs WHERE id = ?)",
+                    (decision_id, job_id)).rowcount
             _mark(conn)
-        result = {"decisions": len(candidates), "scores": scores}
+        if not decisions and not scores:
+            return None
+        result = {"decisions": decisions, "scores": scores}
         logger.warning("Deleted %d duplicate orphan decision(s) and %d score(s) (#268); backup: %s",
                        result["decisions"], result["scores"], backup)
         return result
