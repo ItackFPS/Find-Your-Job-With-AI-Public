@@ -312,3 +312,4 @@ The word-list move changes no gate decision. The golden file is the same whether
   `src/esco/loader.py`, `src/pipeline/scoring.py`, `src/pipeline/filter.py`; small corroboration lists
   in code; presets missing from the strategy manifest hash; `presets/*.local.yaml` loaded as presets;
   hash-seed order dependence in `_extract_skill_importance`.
+- Owner, 2026-12-03, on the proposed follow-ups: "the 1,2" → created #337 (common-word tags) and #338 (HelloWork staging drops skills).

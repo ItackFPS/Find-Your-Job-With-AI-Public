@@ -49,6 +49,8 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#300](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/300) | [P3] Proposal: check for application updates | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | [P3] France Travail credentials in the UI when API access reopens | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
+| [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
+| [#338](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/338) | [P3] HelloWork staging drops the skills field | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
 
 ## Recently closed
 
