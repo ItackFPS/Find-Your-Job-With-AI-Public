@@ -58,6 +58,9 @@ and the shipped LinkedIn and HelloWork configurations.
   counts only when the title contains a role word from the list (`_ROLE_NOUNS_PATTERN` + "lead",
   e.g. "Développeur Java", "Tech Lead Java / React"); titles whose job word is outside that list
   (e.g. "Team Leader Java", "Chef de projet SAP") are no longer checked on their title language.
-  The word list itself still lives in `src/requirements`; moving it into the IT preset is a
-  separate follow-up issue. The AI prompt examples now mix lines of work (Excel, SAP, CACES,
+  The word list itself now lives in the IT preset, `config/presets/it.yaml` under
+  `requirements.technologies` (#266 follow-up). The move changed no decision; the results are pinned
+  by `tests/test_technology_vocabulary_equivalence.py`. A preset that enables the gate without a
+  usable list uses the app's shipped list and logs a warning. `tests/test_preset_vocabulary.py`
+  fails if technology words come back into `src/requirements`. The AI prompt examples now mix lines of work (Excel, SAP, CACES,
   Python…).
