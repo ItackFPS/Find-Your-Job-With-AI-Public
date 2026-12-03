@@ -99,3 +99,14 @@ head SHA, max 5 rounds; Claude reviewer only); from now on one bug issue at a ti
 - Proposed follow-up issues (owner to decide): move the IT word list to `config/presets/it.yaml`
   (#266 AC2); IT skill tags on non-IT offers (normalize fallback); #268 F18–F20; #266 F22/F24 and
   #260 wording; optionally more role words ("leader", "chef de projet").
+
+## 2026-12-03 — /issue-run for #258
+
+- Triage: every acceptance criterion already met on `main` — `VALIDATED_COLLECTORS` =
+  france_travail, france_travail_web, indeed, hellowork with validation records in
+  `docs/collector-validation.md` (#326 `5c219b2`, #330 `0ba80b7`); Settings reactivation via
+  `POST /api/collection/reactivate` with tests (#327 `1118225`). No worktree, plan or review needed.
+- Owner, 2026-12-03, "Should I close #258?": "Close it (Recommended)". Closed with a comment
+  listing the delivering commits.
+- Follow-up issues question: owner answered "i don't know fix everything …" — clarification given
+  in chat; pending.

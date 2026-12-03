@@ -13,7 +13,6 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 
 | Issue | Title | Class | Prio | Status | Plan | Red Team | Commit on main | Updated |
 |---|---|---|---|---|---|---|---|---|
-| [#258](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/258) | [P0] Validate and reactivate the first collectors (official sources first) | Validation | P0 | Pending investigation | — | — | — | 2026-12-01 |
 | [#261](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/261) | [P1] Validate non-IT job recall end to end | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
 | [#262](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/262) | [P1] Full end-to-end validation on a clean Windows account or VM | Enhancement | P1 | Blocked (owner action): needs a clean Windows account/VM | — | — | — | 2026-12-01 |
 | [#263](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/263) | [P1] 2.0 release checklist | Enhancement | P1 | Blocked (owner action): release publication checklist | — | — | — | 2026-12-01 |
@@ -56,6 +55,7 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#258](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/258) | [P0] Validate and reactivate the first collectors (official sources first) | Closed by owner decision 2026-12-03: all criteria already met on main (#326 5c219b2, #327 1118225, #330 0ba80b7); no code change | — | — | 2026-12-03 |
 | [#324](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/324) | Sources page shows 'Collectée' and an English reason while collection is paused | Pushed to main (batch 2026-12-02, plan [integration-2026-12-02](plans/integration-2026-12-02.md)): plan R1 REQUEST_CHANGES, R2 APPROVE; implementation APPROVE | — | 8ca39e1 | 2026-12-02 |
 | [#274](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/274) | Translate the circuit-breaker pause reason | Pushed to main (batch 2026-12-02, plan [integration-2026-12-02](plans/integration-2026-12-02.md)): plan R1 REQUEST_CHANGES, R2 APPROVE; implementation APPROVE | — | 38d97d3 | 2026-12-02 |
 | [#268](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/268) | Repair pre-existing orphan offers (data migration) | Pushed to main (batch 2026-12-02, plan [integration-2026-12-02](plans/integration-2026-12-02.md)): plan R1 REQUEST_CHANGES, R2 APPROVE; implementation APPROVE | — | c3ccac6 | 2026-12-02 |
