@@ -456,7 +456,8 @@ class DecisionStorage:
         return purged, scrubbed
 
     def backup_before_record_purge(self, older_than_days: int, now: datetime | None = None) -> bool:
-        """Copy ``jobs.db`` once before the first purge at this retention bound (#260).
+        """Copy ``jobs.db`` once before the first purge at this bound if older rows exist;
+        otherwise record the bound (#260).
 
         The first time this bound is checked, if ``job_decisions`` holds rows older than it (kept
         under a longer retention), the database is copied to ``backups/``

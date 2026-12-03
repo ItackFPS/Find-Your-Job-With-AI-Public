@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+# v2 = the mixed-example schema of `build_job_understanding_prompt` (#266);
+# unrelated to `build_prompt_v2`.
 PROMPT_VERSION = "job_understanding_v2"
 PERSONALIZED_PROMPT_VERSION = "personalized_matching_v1"
 ELIGIBILITY_PROMPT_VERSION = "eligibility_gate_v1"

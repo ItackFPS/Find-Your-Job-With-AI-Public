@@ -176,9 +176,11 @@ def _extract_tech_tokens_from_title(
 
     Returns a list of (canonical_name, variants) tuples for each tech found.
     A language (or a framework implying one) counts only when the title also
-    contains a title role word; the role-adjacent rules (short tokens) and the
-    attached-suffix rules (a token glued to a role word) already require one
-    next to the token.
+    contains a title role word. The role-adjacent rules (short tokens such as
+    R) do not need one elsewhere in the title: they match a role word right
+    next to the token or a slash pairing with a partner technology
+    ("R / Python" counts without any role word). The attached-suffix rules
+    (a token glued to a role word, e.g. "Développeur.net") need that role word.
     """
     v = vocabulary
     found: list[tuple[str, frozenset[str]]] = []
