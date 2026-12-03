@@ -110,3 +110,19 @@ head SHA, max 5 rounds; Claude reviewer only); from now on one bug issue at a ti
   listing the delivering commits.
 - Follow-up issues question: owner answered "i don't know fix everything …" — clarification given
   in chat; pending.
+
+## 2026-12-03 — Follow-ups, item 1: move the IT word list to `config/presets/it.yaml` (#266 AC2)
+
+- Owner, 2026-12-03: "then yes do the change" for the four follow-ups (1 word list, 2 IT skill tags on
+  non-IT offers, 3 #268 F18–F20, 4 wording + F25 test), one at a time. No GitHub issues created.
+- Owner, 2026-12-03: "don't go though red team for small task like moving word list". The
+  investigation showed ~250–400 lines over ~10 files; asked again:
+  - Review: "Full review".
+  - Scope: "Main list only (Recommended)" — the smaller IT-leaning lists (`_GENERIC_NON_TECH_TOKENS`,
+    `_DOMAIN_FAMILY_SYNONYMS`, `_TECHNICAL_CONTEXT_CUES`) stay in code for a later task.
+  - Older preset copies without the list: "Use the app's list (Recommended)" (fallback to the shipped
+    presets, with a warning).
+  - #266: "Yes, close #266 (Recommended)".
+- Orchestrator technical choices (behaviour-preserving, not owner questions): AI "known" check keeps
+  families/aliases for every profile as today; R/.NET rules moved exactly (no widening); presets hash
+  in the strategy manifest left for a follow-up.
