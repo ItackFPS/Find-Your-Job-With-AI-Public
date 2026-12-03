@@ -101,4 +101,18 @@ describe('Dashboard — end of a run (#283)', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
     expect(dashboardCalls()).toBe(2)
   })
+
+  it('keeps the 5 s poll while another run holds the slot', async () => {
+    routes = { 'GET /dashboard': { ...running, current_run_id: 'r2' } }
+    const { rerender } = render(page())
+    expect(await screen.findByRole('button', { name: 'Running…' })).toBeDisabled()
+    expect(dashboardCalls()).toBe(1)
+
+    // r1's end event arrives while r2 is the run in progress: no quick checks for r1.
+    liveEvent = ended
+    rerender(page())
+    await waitFor(() => expect(dashboardCalls()).toBe(2))  // the immediate check on the event
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    expect(dashboardCalls()).toBe(2)
+  })
 })
