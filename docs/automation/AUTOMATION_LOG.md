@@ -282,3 +282,16 @@ The word-list move changes no gate decision. The golden file is the same whether
 - The CRLF behaviour of `golden.json` on Windows is not tested here. The test parses JSON, so line endings should not matter.
 - F14's identity check could fail in a symlinked or differently-cased checkout. It is a low-severity test-robustness issue only.
 - Performance was not measured. The vocabulary is cached and built once per run, so I expect no cost.
+
+## 2026-12-03 — Follow-ups, item 2: IT skill tags on non-IT offers
+
+- Cause: `src/pipeline/normalize.py:145-146` tags description words from the IT technology list on
+  every offer without source skills, whatever the profile (repro: nurse offer mentioning SAP → `['sap']`).
+- Owner answers, 2026-12-03:
+  - Who decides: "By your profile (Recommended)" — tag only when `technology_vocabulary(profile)` applies.
+  - Saved offers: "Let them fade (Recommended)" — no cleanup, no display filter.
+  - No profile loaded: "No tags (Recommended)".
+  - Common-word false positives (Express, Shell, Spring…): "Later, separately (Recommended)".
+- Small task (one package, ~30 lines, no contract change): no Red Team, per the owner's 2026-12-03 rule.
+- Proposed separate issues: HelloWork staging drops `skills` (`src/hellowork/staging.py:574-630`);
+  common-word false positives in free-text tagging.
