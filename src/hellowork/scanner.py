@@ -323,7 +323,9 @@ class HelloWorkScanner:
                 nonlocal jobs_found, jobs_new
                 for raw in raw_jobs:
                     try:
-                        job = normalize_job("hellowork", raw)
+                        # No profile here, so no description tags (the staging row
+                        # keeps no skills anyway).
+                        job = normalize_job("hellowork", raw, technology_vocabulary=None)
                     except (ValueError, TypeError, KeyError) as exc:
                         logger.warning("HelloWork: failed to normalize a job during scan %s: %s", scan_id, exc)
                         continue

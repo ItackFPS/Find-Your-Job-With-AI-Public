@@ -11,12 +11,19 @@ import html as _html_module
 import logging
 import re
 from html.parser import HTMLParser
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.models.job import Job, http_url
 from src.requirements.principal_skill import extract_known_technologies
 
+if TYPE_CHECKING:
+    from src.requirements.vocabulary import TechnologyVocabulary
+
 logger = logging.getLogger(__name__)
+
+# Default of ``technology_vocabulary``: tag descriptions with the app's own technology list
+# (the behaviour before the profile-aware fallback). ``None`` means "no description tags".
+APP_VOCABULARY: Any = object()
 
 
 class _HTMLStripper(HTMLParser):
@@ -75,12 +82,20 @@ def _strip_html(text: str) -> str:
         return text
 
 
-def normalize_job(source_name: str, raw_data: dict[str, Any]) -> Job:
+def normalize_job(
+    source_name: str,
+    raw_data: dict[str, Any],
+    *,
+    technology_vocabulary: "TechnologyVocabulary | None" = APP_VOCABULARY,
+) -> Job:
     """Normalize a single job from any source into the unified model.
 
     Args:
         source_name: Name of the source (e.g., "greenhouse", "ashby").
         raw_data: Source-specific dictionary containing job fields.
+        technology_vocabulary: Word list for the skills fallback when the offer has no
+            structured skills: ``None`` tags nothing (the profile has no technology list,
+            or no profile is loaded); left out, the app's own list is used.
 
     Returns:
         A normalized Job instance.
@@ -139,11 +154,14 @@ def normalize_job(source_name: str, raw_data: dict[str, Any]) -> Job:
     ]
 
     # Sources with no structured skills field (Indeed, Hellowork,
-    # Greenhouse, Lever) leave `skills` empty —
-    # fall back to scanning title+description for known technology mentions
-    # rather than storing no skill data at all for the majority of jobs.
-    if not skills:
-        skills = extract_known_technologies(f"{title} {description}")
+    # Greenhouse, Lever) leave `skills` empty — fall back to scanning
+    # title+description for the technologies of the given word list. The
+    # pipeline passes the profile's list (src.discovery.presets.technology_vocabulary),
+    # which is None for a profile whose preset has no technology list (e.g. healthcare):
+    # then no tags, so a nurse offer mentioning "SAP" is not tagged as an IT skill.
+    if not skills and technology_vocabulary is not None:
+        vocabulary = None if technology_vocabulary is APP_VOCABULARY else technology_vocabulary
+        skills = extract_known_technologies(f"{title} {description}", vocabulary)
 
 
     # Publication date — collectors may surface this as 'published_at'
@@ -224,17 +242,23 @@ def normalize_job(source_name: str, raw_data: dict[str, Any]) -> Job:
     return job
 
 
-def normalize_jobs(source_name: str, raw_jobs: list[Any]) -> list[Job]:
+def normalize_jobs(
+    source_name: str,
+    raw_jobs: list[Any],
+    *,
+    technology_vocabulary: "TechnologyVocabulary | None" = APP_VOCABULARY,
+) -> list[Job]:
     """Normalize a batch of jobs from a single source.
 
     Accepts either dicts (from collectors) or already-normalized Job objects.
     If a job is already a Job instance, it's returned as-is (no double-normalization).
+    ``technology_vocabulary``: see :func:`normalize_job`.
     """
     results = []
     for raw in raw_jobs:
         try:
             if isinstance(raw, dict):
-                job = normalize_job(source_name, raw)
+                job = normalize_job(source_name, raw, technology_vocabulary=technology_vocabulary)
             else:
                 # Already normalized - return as-is to avoid double-processing
                 job = raw

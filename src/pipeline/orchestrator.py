@@ -469,6 +469,17 @@ def run_pipeline(
 
         all_jobs: list[Job] = []
 
+        # Skills fallback of normalization: tag descriptions only with the profile's technology
+        # list; None (no technology preset, no profile, or an error) tags nothing.
+        description_vocabulary = None
+        if early_profile is not None:
+            try:
+                from src.discovery.presets import technology_vocabulary
+
+                description_vocabulary = technology_vocabulary(early_profile, config_dir)
+            except Exception as exc:
+                logger.warning("Technology list for description tags unavailable — no tags: %s", exc)
+
         def _run_source(source_cfg: dict[str, Any]) -> tuple[str, list[Job], dict[str, Any], list[str]]:
             """Collect and normalize jobs from one source; safe to run in a thread."""
             name = source_cfg["name"]
@@ -544,7 +555,7 @@ def run_pipeline(
                 _t_source = time.perf_counter()
                 result = collector.collect()
                 source_seconds = round(time.perf_counter() - _t_source, 3)
-                normalized = normalize_jobs(name, result.jobs)
+                normalized = normalize_jobs(name, result.jobs, technology_vocabulary=description_vocabulary)
                 source_stats: dict[str, Any] = {
                     "collected": len(normalized),
                     "accepted": 0,

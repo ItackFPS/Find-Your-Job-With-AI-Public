@@ -151,6 +151,26 @@ class TestSkillsAndDates:
         assert "Python" in job.skills
         assert "Django" in job.skills
 
+    def test_no_technology_list_gives_no_description_tags(self):
+        # A non-IT profile (no technology preset) passes None: a nurse offer that mentions
+        # SAP must not get an IT skill tag.
+        raw = {"title": "Infirmier de nuit", "description": "Saisie des soins dans SAP."}
+        assert normalize_job("test", raw, technology_vocabulary=None).skills == []
+        assert normalize_jobs("test", [raw], technology_vocabulary=None)[0].skills == []
+
+    def test_it_technology_list_still_tags_the_description(self):
+        from src.discovery.presets import app_technology_vocabulary
+
+        raw = {"title": "Infirmier de nuit", "description": "Saisie des soins dans SAP."}
+        vocab = app_technology_vocabulary()
+        assert normalize_job("test", raw, technology_vocabulary=vocab).skills == ["sap"]
+        assert normalize_jobs("test", [raw], technology_vocabulary=vocab)[0].skills == ["sap"]
+        assert normalize_job("test", raw).skills == ["sap"]   # default: the app's list
+
+    def test_structured_skills_kept_without_a_technology_list(self):
+        raw = {"title": "Infirmier", "skills": ["Soins"], "description": "SAP"}
+        assert normalize_job("test", raw, technology_vocabulary=None).skills == ["Soins"]
+
     def test_published_at_isoformat_parsed(self):
         raw = {"title": "Dev", "published_at": "2025-06-01T12:00:00"}
         job = normalize_job("test", raw)
