@@ -863,13 +863,15 @@ def run_pipeline(
                 # or if construction fails — the gate always works heuristic-only).
                 _gate_llm_provider = build_requirements_llm_provider(profile.matching)
 
-                from src.discovery.presets import technology_gate_applies
+                from src.discovery.presets import technology_vocabulary
 
+                tech_vocab = technology_vocabulary(profile, config_dir)
                 extractor = RequirementExtractor(
                     user_skills=list(profile.target_skills),
                     llm_provider=_gate_llm_provider,
                     target_domains=list(profile.target_domains),
-                    technology_gate=technology_gate_applies(profile, config_dir),
+                    technology_gate=tech_vocab is not None,
+                    vocabulary=tech_vocab,
                 )
                 user_max_years_exp: int | None = None
                 if profile.experience is not None:

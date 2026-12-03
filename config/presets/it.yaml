@@ -24,6 +24,29 @@
 #                               Profiles no preset with this flag applies to are never rejected
 #                               for such a word. A preset copied from an older it.yaml, or a
 #                               custom one, must add it to keep these checks (default: false).
+# requirements.technologies     the technology word list those checks use (moved out of the code,
+#                               #266). A preset with technology_gate: true but no usable
+#                               technologies.languages uses the app's own list (the presets shipped
+#                               in config/presets) and logs a warning. Keys:
+#   languages                   canonical name: spelling variants. A title naming one of them (with
+#                               a title role word) rejects a profile that lacks it. Order matters:
+#                               rejection reasons follow it.
+#   families                    a profile skill: technologies it covers (Python covers Django...).
+#   platforms                   tools that count as known technologies (Stats page, skill tags) but
+#                               never reject an offer.
+#   framework_languages         a framework in the title implies its language (Spring -> Java).
+#   title_role_words            a title language counts only if the title contains one of these
+#                               whole words (accent-free, lower case).
+#   role_adjacent_languages     tokens too short to match alone (R): counted only right next to one
+#                               of their role_words or slash-paired with a slash_partner. They are
+#                               matched with \b, so each token, role word and partner must start
+#                               and end with a letter or digit (an entry like c# never matches).
+#   attached_suffix_languages   tokens also matched glued to one of their role_words
+#                               ("Développeur.net").
+#   skill_aliases               a profile skill also counts as these spellings.
+#   free_text_excluded          technologies that are also ordinary words: never tagged as a job's
+#                               skill from its description. Affects only that tagging, not the gate.
+#   An empty word list never matches anything (no role words: no title language counts).
 name: it
 description: Discovery vocabulary for information-technology profiles. Applied when the profile selects
   one of applies_to_domains.
@@ -274,6 +297,78 @@ scoring:
   - technicien
 requirements:
   technology_gate: true
+  technologies:
+    languages:
+      rust: [rust]
+      go: [go, golang]
+      kotlin: [kotlin]
+      swift: [swift]
+      java: [java]
+      scala: [scala]
+      elixir: [elixir]
+      erlang: [erlang]
+      haskell: [haskell]
+      ocaml: [ocaml]
+      clojure: [clojure]
+      c++: [c++, cpp, c/c++]
+      "c#": ["c#", csharp, c sharp]
+      .net: [.net, dotnet, dot net, asp.net, .net core, .net framework]
+      ruby: [ruby]
+      dart: [dart]
+      cobol: [cobol]
+      perl: [perl]
+      lua: [lua]
+      groovy: [groovy]
+      assembly: [assembly, asm]
+      vba: [vba]
+      fortran: [fortran]
+      abap: [abap]
+      sap: [sap]
+      r: [r]
+    families:
+      python: [django, flask, fastapi, celery, sqlalchemy, pytorch, tensorflow, keras, sklearn, scipy,
+        pandas, numpy, jupyter, airflow, mlflow]
+      javascript: [react, react.js, reactjs, angular, angularjs, vue, vue.js, vuejs, nuxt, nuxt.js,
+        nuxtjs, svelte, jquery, next.js, nextjs, next, express, express.js, electron, typescript, ts]
+      node.js: [express, fastify, nestjs, nest.js, next.js, nextjs]
+      php: [laravel, symfony, wordpress, drupal, magento, prestashop, yii, codeigniter, zend]
+      typescript: [react, angular, vue, next.js, nextjs, nuxt]
+      java: [spring, spring boot, springboot, hibernate, jakarta, quarkus, micronaut, maven, gradle]
+      ruby: [rails, ruby on rails, sinatra]
+      scala: [spark, akka, play]
+      kotlin: [spring, ktor, android]
+      swift: [ios, swiftui, uikit, xcode]
+      dart: [flutter]
+      go: [gin, echo, fiber]
+      rust: [actix, tokio, wasm]
+    platforms: [docker, kubernetes, k8s, terraform, ansible, helm, git, linux, bash, shell, aws, azure,
+      gcp, cloud, elasticsearch, redis, kafka, rabbitmq, postgresql, mysql, mongodb, sqlite, nginx,
+      apache, graphql, rest, api, ci/cd, cicd, jenkins, gitlab, github, n8n, airflow]
+    framework_languages:
+      spring: java
+      spring boot: java
+      springboot: java
+      rails: ruby
+      flutter: dart
+    title_role_words: [developpeur, developpeus, developpeuse, developper, developer, ingenieur,
+      ingenieure, engineer, programmeur, programmeus, programmeuse, programmer, architecte, architect,
+      technicien, technicienne, expert, specialiste, specialist, consultant, dev, lead]
+    role_adjacent_languages:
+      r:
+        role_words: [develope, developer, ingenieur, engineer, developpeur]
+        slash_partners: [python]
+    attached_suffix_languages:
+      .net:
+        role_words: [developpeur, developer, ingenieur, engineer, expert, specialiste, specialist, lead,
+          architect, architecte, programmeur, programmer, consultant, technicien]
+    skill_aliases:
+      javascript: [js]
+      typescript: [ts]
+      node.js: [nodejs, node]
+      vue.js: [vue, vuejs]
+      "c#": [csharp]
+      .net: [dotnet]
+    free_text_excluded: [go, r, swift, dart]
 stats:
   technologies_only: true
   tool_keywords:

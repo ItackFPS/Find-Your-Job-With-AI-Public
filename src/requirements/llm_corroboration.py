@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from src.requirements.models import EvidenceSpan
 from src.requirements.principal_skill import _norm as _norm_skill
 from src.requirements.principal_skill import _user_knows_tech
+from src.requirements.vocabulary import TechnologyVocabulary
 
 # ---------------------------------------------------------------------------
 # Guard 1 — generic role/duty/technology-CATEGORY words
@@ -218,6 +219,7 @@ def evaluate_llm_tech_claim(
     corroboration_text: str,
     corroboration_text_norm: str,
     extractor_id: str,
+    vocabulary: TechnologyVocabulary | None = None,
 ) -> LLMClaimVerdict:
     """Run the shared four-step guard chain for one LLM-claimed technology.
 
@@ -233,7 +235,7 @@ def evaluate_llm_tech_claim(
         return LLMClaimVerdict("target_domain")
 
     name_norm = _norm_skill(name)
-    if _user_knows_tech(name_norm, {name_norm}, user_skills_norm):
+    if _user_knows_tech(name_norm, {name_norm}, user_skills_norm, vocabulary):
         return LLMClaimVerdict("known")
 
     span = _find_phrase_evidence(

@@ -93,7 +93,7 @@ def _aggregate_tech_facets(
     are French task/activity descriptions ("Configurer le poste de travail
     aux besoins de l'utilisateur"), not skills. Only values that normalize to
     a known technology token — the same vocabulary the requirements gate uses
-    to detect principal skills (``src/requirements/principal_skill.py``) —
+    to detect principal skills (``requirements.technologies`` in ``config/presets/``) —
     are kept; everything else (task descriptions, generic phrases like
     "customer support") is dropped rather than presented as a "skill".
 

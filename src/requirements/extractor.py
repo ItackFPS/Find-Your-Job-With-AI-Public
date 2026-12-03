@@ -58,17 +58,18 @@ from src.requirements.models import (
     SkillRequirement,
 )
 from src.requirements.principal_skill import (
-    _CORE_LANGUAGES,
     _user_knows_tech,
     _normalize_user_skills,
     _norm as _norm_skill,
     detect_missing_principal_skills_with_or,
+    resolve_vocabulary,
 )
 
 if TYPE_CHECKING:
     # Type-only: the provider is constructed lazily in
     # build_requirements_llm_provider().
     from src.ai.interfaces import LLMProvider
+    from src.requirements.vocabulary import TechnologyVocabulary
 
 logger = logging.getLogger(__name__)
 
@@ -217,13 +218,17 @@ class RequirementExtractor:
         user_skills:  The candidate's skills from their profile (plain strings).
         llm_provider: Optional LocalLLMProvider instance for LLM enrichment.
                       When None, only heuristic extraction runs.
-        technology_gate: Whether the technology word list (``_CORE_LANGUAGES``)
-                      may reject offers: True for profiles a line-of-work preset
-                      with ``requirements.technology_gate`` applies to (IT today,
-                      see ``src.discovery.presets.technology_gate_applies``).
+        technology_gate: Whether the technology word list may reject offers:
+                      True for profiles a line-of-work preset with
+                      ``requirements.technology_gate`` applies to (IT today,
+                      see ``src.discovery.presets.technology_vocabulary``).
                       When False the title and description paths find no
                       technology, and AI-claimed principal technologies go to
                       ``principal_skill_out_of_scope`` (flags only).
+        vocabulary:   The technology word list (``requirements.technologies`` of
+                      the profile's preset). None: the app's own list (shipped
+                      presets), also used for the skill-alias and language-family
+                      "known" checks of profiles without technology checks.
     """
 
     def __init__(
@@ -232,10 +237,12 @@ class RequirementExtractor:
         llm_provider: LLMProvider | None = None,
         target_domains: list[str] | None = None,
         technology_gate: bool = True,
+        vocabulary: TechnologyVocabulary | None = None,
     ):
         self._user_skills = user_skills
         self._llm = llm_provider
         self._technology_gate = technology_gate
+        self._vocab = resolve_vocabulary(vocabulary)
         # Used only by the LLM-enrichment corroboration step (_parse_llm_response)
         # to recognize when a claimed "unknown principal technology" is actually
         # one of the candidate's OWN target domains — see _is_target_domain_term.
@@ -247,12 +254,12 @@ class RequirementExtractor:
         # identical values to what _normalize_user_skills()/_user_knows_tech()
         # would recompute from scratch inside _extract_skill_importance() on every
         # single call otherwise.
-        self._user_skills_norm = _normalize_user_skills(user_skills)
-        self._effective_core_languages: list[tuple[str, set[str]]] = [
+        self._user_skills_norm = _normalize_user_skills(user_skills, self._vocab)
+        self._effective_core_languages: list[tuple[str, frozenset[str]]] = [
             (canonical, variants)
-            for canonical, variants in _CORE_LANGUAGES.items()
-            if canonical != "r"
-            and not _user_knows_tech(canonical, variants, self._user_skills_norm)
+            for canonical, variants in self._vocab.languages
+            if canonical not in self._vocab.role_adjacent_names
+            and not _user_knows_tech(canonical, variants, self._user_skills_norm, self._vocab)
         ] if technology_gate else []
 
     def extract(self, job: Job) -> JobRequirements:
@@ -292,7 +299,7 @@ class RequirementExtractor:
         or_alternatives: list[str] = []
         if self._technology_gate:
             principal_mismatches, or_alternatives = detect_missing_principal_skills_with_or(
-                job.title or "", self._user_skills
+                job.title or "", self._user_skills, vocabulary=self._vocab
             )
 
         # Extract skill importance signals from description (first 3000 chars)
@@ -533,7 +540,7 @@ class RequirementExtractor:
 
         corroboration_text = f"{job.title or ''}\n{(job.description or '')[:_CORROBORATION_WINDOW]}"
         corroboration_text_norm = _norm_skill(corroboration_text)
-        user_norm = _normalize_user_skills(self._user_skills)
+        user_norm = _normalize_user_skills(self._user_skills, self._vocab)
 
         # ------------------------------------------------------------------
         # Education
@@ -605,6 +612,7 @@ class RequirementExtractor:
                     corroboration_text=corroboration_text,
                     corroboration_text_norm=corroboration_text_norm,
                     extractor_id="llm.principal_technology.corroboration.v1",
+                    vocabulary=self._vocab,
                 )
                 # "generic"/"target_domain"/"known" — never valid rejection
                 # evidence to begin with (see the module-level "LLM claim
@@ -673,6 +681,7 @@ class RequirementExtractor:
             corroboration_text=corroboration_text,
             corroboration_text_norm=corroboration_text_norm,
             extractor_id="llm.skill.corroboration.v1",
+            vocabulary=self._vocab,
         )
         if verdict.outcome in ("generic", "target_domain", "known"):
             return None

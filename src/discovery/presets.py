@@ -8,7 +8,9 @@ Two kinds of files under ``config/``:
   applies to a profile when the profile's ``target_domains`` contains one of the
   preset's ``applies_to_domains``. Used by discovery (``src/discovery``), scoring
   (``src/pipeline/scoring.py``), the Stats API (``src/api/routes/jobs.py``) and the
-  requirements gate (``technology_gate_applies``).
+  requirements gate (``technology_vocabulary``: the technology word list of
+  ``requirements.technologies``, for profiles a preset with ``requirements.technology_gate``
+  applies to).
 
 A missing or malformed file never raises: discovery degrades to the profile's own
 terms and the problem is logged (collectors must not crash the pipeline).
@@ -20,9 +22,12 @@ import logging
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
+
+if TYPE_CHECKING:
+    from src.requirements.vocabulary import TechnologyVocabulary
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +84,9 @@ class DiscoveryPreset:
     # description and AI-claimed principal technologies) may reject offers only for
     # profiles a preset with this flag applies to.
     technology_gate: bool = False
+    # Requirements gate: the technology word list (``requirements.technologies``); None when the
+    # preset has no usable list (a gate preset then uses the app's list, see technology_vocabulary).
+    technologies: "TechnologyVocabulary | None" = None
 
     def owns(self, domain: str) -> bool:
         return normalize_domain(domain) in self.domains
@@ -125,8 +133,11 @@ def _parse_preset(path: Path, raw: dict[str, Any]) -> DiscoveryPreset | None:
     d = raw.get("discovery") if isinstance(raw.get("discovery"), dict) else {}
     scoring = raw.get("scoring") if isinstance(raw.get("scoring"), dict) else {}
     stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
+    from src.requirements.vocabulary import parse_technologies  # lazy: keeps discovery imports light
+
     requirements = raw.get("requirements")
     technology_gate = isinstance(requirements, dict) and requirements.get("technology_gate") is True
+    technologies = parse_technologies(requirements.get("technologies")) if isinstance(requirements, dict) else None
     noisy_raw = d.get("noisy_replacements")
     noisy: dict[str, str | None] = {}
     if isinstance(noisy_raw, dict):
@@ -147,6 +158,7 @@ def _parse_preset(path: Path, raw: dict[str, Any]) -> DiscoveryPreset | None:
         tool_keywords=frozenset(k.casefold() for k in _str_list(stats.get("tool_keywords"))),
         technologies_only=bool(stats.get("technologies_only", False)),
         technology_gate=technology_gate,
+        technologies=technologies,
     )
 
 
@@ -208,18 +220,55 @@ def matching_presets(
     return [p for p in presets if any(p.owns(d) for d in target_domains)]
 
 
-def technology_gate_applies(profile: Any, config_dir: str | Path | None = None) -> bool:
-    """True when a preset that enables ``requirements.technology_gate`` applies to the profile.
+@lru_cache(maxsize=1)
+def app_technology_vocabulary() -> "TechnologyVocabulary":
+    """The app's own technology word list: every list of the shipped presets
+    (``DEFAULT_CONFIG_DIR/presets``), merged. Used where no profile is known (normalization's
+    skill tags, the Stats and Skills pages), for the AI "known" check of profiles without
+    technology checks, and as the fallback of a gate preset that carries no list."""
+    from src.requirements.vocabulary import EMPTY_VOCABULARY, merge
+
+    vocabs = [p.technologies for p in load_presets(DEFAULT_CONFIG_DIR) if p.technologies is not None]
+    if not vocabs:
+        logger.warning("No preset in %s carries requirements.technologies — no technology word list",
+                       DEFAULT_CONFIG_DIR / "presets")
+        return EMPTY_VOCABULARY
+    return merge(vocabs)
+
+
+def technology_vocabulary(profile: Any, config_dir: str | Path | None = None) -> "TechnologyVocabulary | None":
+    """The technology word list for the profile's requirements gate, or None when no preset that
+    enables ``requirements.technology_gate`` applies to it (no technology checks).
 
     The profile's domains are resolved with the ``domain_keywords`` of
     ``<config_dir>/filters.yaml``. Presets come from ``<config_dir>/presets`` when that folder
     exists, else from the app's own ``config/``: a strategy bundle folder (evaluation, lab
     replays) holds only ``filters.yaml`` and ``scoring.yaml``, and presets are not part of a
-    strategy.
+    strategy. A gate preset without a usable list uses the app's list (logged).
     """
     from src.pipeline.domain_vocabulary import effective_domains  # src.pipeline imports discovery
+    from src.requirements.vocabulary import merge
 
     root = Path(config_dir or DEFAULT_CONFIG_DIR)
     presets_root = root if (root / "presets").is_dir() else DEFAULT_CONFIG_DIR
     domains = effective_domains(profile, load_domain_keywords(root))
-    return any(p.technology_gate for p in matching_presets(load_presets(presets_root), domains))
+    gate_presets = [p for p in matching_presets(load_presets(presets_root), domains) if p.technology_gate]
+    if not gate_presets:
+        return None
+    vocabs = []
+    for preset in gate_presets:
+        if preset.technologies is None:
+            logger.warning(
+                "Preset %s enables requirements.technology_gate but has no usable "
+                "requirements.technologies.languages — using the app's list", preset.name,
+            )
+            vocabs.append(app_technology_vocabulary())
+        else:
+            vocabs.append(preset.technologies)
+    return merge(vocabs)
+
+
+def technology_gate_applies(profile: Any, config_dir: str | Path | None = None) -> bool:
+    """True when a preset that enables ``requirements.technology_gate`` applies to the profile
+    (see ``technology_vocabulary``)."""
+    return technology_vocabulary(profile, config_dir) is not None
