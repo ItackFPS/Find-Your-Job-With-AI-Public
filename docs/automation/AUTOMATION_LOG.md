@@ -295,3 +295,20 @@ The word-list move changes no gate decision. The golden file is the same whether
 - Small task (one package, ~30 lines, no contract change): no Red Team, per the owner's 2026-12-03 rule.
 - Proposed separate issues: HelloWork staging drops `skills` (`src/hellowork/staging.py:574-630`);
   common-word false positives in free-text tagging.
+- Item 2 pushed: `a429a9d` fix(pipeline) — description tags only with the profile's technology list
+  (none for a non-IT profile or no profile). Small task, no Red Team; orchestrator read the diff,
+  89 targeted tests passed; implementer's full suite: same 46 pre-existing failures.
+
+## 2026-12-03 — Follow-ups, items 3 and 4 (small tasks, no Red Team)
+
+- Item 3 (#268 F18–F20): `19c4ecb` fix(storage) — decision delete re-checks the `jobs` row; a retry
+  after a failed delete reuses the existing `orphan-repair` copy that still holds every decision to
+  delete (never while an erasure is pending); 5 tests (F18/F19 failed before). `Refs #268`.
+- Item 4: `e771d1e` docs (#260 F2/F3, #266 F22/F24 wording), `e73ad9a` test (#260 F1 marker check,
+  #266 F14 content instead of identity), `1d4d647` test(frontend) (#283 F25 run-id guard; fails with
+  the guard mutated). `Refs #260/#266/#283`.
+- Proposed separate issues (not created): common-word false positives in free-text tagging
+  (Express, Shell, Spring, Rest, Cloud, API); HelloWork staging drops `skills`; remaining IT words in
+  `src/esco/loader.py`, `src/pipeline/scoring.py`, `src/pipeline/filter.py`; small corroboration lists
+  in code; presets missing from the strategy manifest hash; `presets/*.local.yaml` loaded as presets;
+  hash-seed order dependence in `_extract_skill_importance`.
