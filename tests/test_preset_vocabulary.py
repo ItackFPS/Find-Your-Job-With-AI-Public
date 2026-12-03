@@ -256,7 +256,11 @@ def test_non_gate_profile_gets_no_vocabulary() -> None:
     nurse = JobSearchProfile(target_domains=["infirmier"])
     assert technology_vocabulary(nurse, CONFIG) is None
     assert technology_gate_applies(nurse, CONFIG) is False
-    assert technology_vocabulary(_DEVOPS, CONFIG) is IT.technologies
+    # Content, not identity: the preset cache key is the config path as given.
+    vocab = technology_vocabulary(_DEVOPS, CONFIG)
+    assert vocab is not None and IT.technologies is not None
+    assert vocab.known_technologies == IT.technologies.known_technologies
+    assert vocab.languages == IT.technologies.languages
 
 
 def test_vocabulary_without_r_or_dotnet_rules_does_not_crash() -> None:

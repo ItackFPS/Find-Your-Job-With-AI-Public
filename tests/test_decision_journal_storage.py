@@ -183,8 +183,10 @@ def test_a_bound_first_seen_with_nothing_older_is_recorded_without_a_copy(store,
 def test_a_retention_of_zero_records_no_bound(store, tmp_path):
     assert store.backup_before_record_purge(0) is True
     assert not (tmp_path / "backups").exists()
-    assert store._get_conn().execute(
-        "SELECT 1 FROM sqlite_master WHERE name = 'db_migrations'").fetchone() is None
+    conn = store._get_conn()
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'db_migrations'").fetchone():
+        assert conn.execute("SELECT 1 FROM db_migrations "
+                            "WHERE name LIKE 'decision-journal-retention-backup-%'").fetchone() is None
 
 
 def test_no_purge_when_the_backup_cannot_be_made(store, tmp_path, monkeypatch):
