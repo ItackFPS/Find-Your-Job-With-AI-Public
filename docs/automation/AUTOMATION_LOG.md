@@ -126,3 +126,159 @@ head SHA, max 5 rounds; Claude reviewer only); from now on one bug issue at a ti
 - Orchestrator technical choices (behaviour-preserving, not owner questions): AI "known" check keeps
   families/aliases for every profile as today; R/.NET rules moved exactly (no widening); presets hash
   in the strategy manifest left for a follow-up.
+- Plan `docs/automation/plans/issue-266-ac2-plan.md`: R1 REQUEST_CHANGES (F1–F12: 4 medium, 8 low, all
+  accepted), R2 REQUEST_CHANGES (F13 medium, accepted), R3 APPROVE at sha256 77b75ba2….
+- Implementation: `cdb45cf` (golden + generator), `39e735f` (move), `b6f89cf` (docs, `Closes #266`);
+  golden byte-identical before/after under PYTHONHASHSEED 0/1/2; full suite 46 failed (pre-existing
+  baseline), none new. Rebased onto ac8fbbc (log-only), range-diff identical, pushed 2026-12-03.
+  #266 closed by the push. Open low F14 (identity assert in `test_non_gate_profile_gets_no_vocabulary`
+  depends on path string equality) → item 4.
+
+### Red Team verdict — round 1 (implementation), reviewed 212c2c6 (= b6f89cf after rebase)
+
+VERDICT: APPROVE
+MODE: implementation
+ISSUE: #266
+ROUND: 1
+PLAN_SHA256: b744f8b7d29e02550ae582fdbc1379cc82e8925e8e7061dfa40dce38a4260ea0. This is the plan as committed in 212c2c6; it is the approved plan 77b75ba… plus the appended round-2/3 verdicts and dispositions.
+REVIEWED_SHA: 212c2c6d9b29183a3bd02856e6404605bc0ee68d. The worktree is at this commit, the remote is `ItackFPS/Find-Your-Job-With-AI-Public`, there are no uncommitted changes, and `import src` resolves inside the worktree.
+
+The word-list move changes no gate decision. The golden file is the same whether built before or after the move, under three hash seeds, and the full suite shows no new failure.
+
+## What I understood
+**Problem:** the requirements gate's IT technology word list was hard-coded in `src/requirements/principal_skill.py`. The task is to move it into `config/presets/it.yaml` without changing any decision (#266 AC2 and AC3).
+
+**Implementation:**
+- **b31783a** adds the golden file, the equivalence test and the committed generator.
+- **c38bcb3** does the move:
+  - the list goes into `it.yaml` under `requirements.technologies`;
+  - new `vocabulary.py`;
+  - per-preset loading plus the app-list fallback in `presets.py`;
+  - the vocabulary is passed through `principal_skill`, `extractor`, `llm_corroboration`, the orchestrator and the evaluation runner;
+  - the AC3 test and the loader tests are added.
+- **212c2c6** updates ADR 0029 and `docs/architecture.md`, adds the plan, and closes #266.
+
+## Earlier findings
+- F1–F13 (plan rounds): all were resolved in the plan. I checked each one again in the code:
+  - **F1:** `vocabulary.py:74-97` builds no pattern from an empty list, and every word goes through `re.escape`. `test_empty_role_word_lists_match_nothing` covers it.
+  - **F2:** variants are stored as `frozenset` (`vocabulary.py:37-38`).
+  - **F3:** the generator is committed in commit 1, with the regeneration rule in its docstring.
+  - **F6:** `variants_of` is at `vocabulary.py:104-106`. The merge rules are at `:220-252`.
+  - **F7:** every call site passes the vocabulary. See item 17.
+  - **F8:** the AC3 test handles both `Assign` and `AnnAssign`, explains why role words and aliases are not scanned, and gives a clear failure message.
+  - **F9:** done (docs diff and the comment at `principal_skill.py:47-48`).
+  - **F10:** done (`it.yaml` header).
+  - **F11/F13:** the negative probes are js, node, nodejs and three role words.
+  - **F12:** the warning text matches the plan.
+
+## Findings
+- **F14** · kind: completion · severity: low · issue: #266 · where: `tests/test_preset_vocabulary.py`, `test_non_gate_profile_gets_no_vocabulary`, the last line.
+  - **What:** `technology_vocabulary(_DEVOPS, CONFIG) is IT.technologies` only holds when `str(CONFIG)` and `str(DEFAULT_CONFIG_DIR)` are the same string. The preset cache is keyed by that string.
+  - **Why it matters:** `CONFIG` is `Path(__file__).parent.parent / "config"`, which is not resolved, while `DEFAULT_CONFIG_DIR` is resolved (`presets.py:29`). With a symlinked checkout, or a Windows drive letter in a different case, the two strings differ. Each path then gets its own cache entry and object, and the identity check fails even though the content is the same.
+  - **Evidence:** reasoning from `presets.py:29` and `:185`. The test passes here.
+  - **Fix (optional):** compare content instead, e.g. `assert technology_vocabulary(_DEVOPS, CONFIG).known_technologies == IT.technologies.known_technologies`.
+
+## Questions I answered myself
+- **Is the golden file unchanged after commit 1?** Yes. `git diff --quiet b31783a HEAD -- tests/test_technology_vocabulary_equivalence.py tests/fixtures/technology_vocabulary/golden.json scripts/build_technology_vocabulary_golden.py` reports no difference.
+- **Does the fixture match the old code under several hash seeds?** Yes:
+  - I exported 8985d0f with `git archive` and added commit 1's generator.
+  - I ran the generator with `PYTHONHASHSEED` 0, 1 and 2.
+  - All three outputs are byte-equal (`cmp`) to the committed `golden.json`.
+- **Does the new code give the same output under several hash seeds?** Yes. Running the generator at HEAD with seeds 0, 1 and 2 also gives output byte-equal to `golden.json`.
+- **Was commit 1 green on its own tree?** Yes. I exported b31783a; `test_technology_vocabulary_equivalence.py` gives 16 passed under seeds 0 and 1.
+- **Do the new tests fail on the commit-1 tree?** Yes. HEAD's `test_preset_vocabulary.py` errors at collection there, because `app_technology_vocabulary` and `vocabulary` do not exist yet.
+- **Does any code outside the word list still use `KNOWN_TECHNOLOGIES`, `_CORE_LANGUAGES` or `_LANGUAGE_FAMILIES`?** No, grep of `src/`, the ADR and `docs/architecture.md` finds none. `technology_gate_applies` is kept, and only tests call it now.
+- **Do the title results match for a few spot checks?** Yes, at HEAD:
+  - "Développeur Rust" with a python profile → `['rust']`
+  - "Ingénieur R&D Java" → `['java']`
+  - "commercial planet.net" → `[]`
+  - "Développeur.net" → `['.net']`
+
+## Checklist
+0. **Can a newcomer follow it?** Yes. The code follows the approved plan; naming differences are listed in item 15.
+1. **Problem understood?** Yes, and it matches the plan.
+2. **Root cause backed by the code?** Yes: the tables are deleted from `principal_skill.py` and are now in `it.yaml` (diff).
+3. **Fixes the cause, not a symptom?** Yes. The algorithm only reads `TechnologyVocabulary`; no IT words remain in `src/requirements`, which the AC3 test enforces and which passes.
+4. **Simpler option?** No simpler design meets AC2; this follows the approved plan.
+5. **Regressions; which callers were checked?** All fine. The callers that pass no vocabulary resolve to the app list:
+   - `normalize.py`
+   - the `jobs.py` and `skills.py` API routes
+   - `skillgraph/graph.py`
+   - `extractor_agreement.py`
+   - the scripts
+   - about 80 test constructors
+
+   The orchestrator and the runner pass the profile's vocabulary.
+6. **Contracts:**
+   - `DiscoveryPreset.technologies` is a new field with a default of None.
+   - The new parameters (`vocabulary=None`) are optional.
+   - `KNOWN_TECHNOLOGIES` is removed; nothing imported it.
+   - No change to the database, API, or scoring output.
+7. **Security:**
+   - The YAML is read with `safe_load` through the existing `_read_yaml`.
+   - Every word is passed through `re.escape` (`vocabulary.py:26,80,87,94,99`).
+   - Wrong value types are dropped (`_words`), never raised.
+8. **Edge cases:**
+   - Empty lists build no pattern (tested).
+   - A vocabulary without the R or .NET rules does not crash (tested).
+   - Bad types in the YAML are dropped.
+   - A gate preset without a list falls back to the app's list with a warning (tested with caplog).
+   - Order does not depend on the hash seed (3 seeds identical).
+9. **Migration:** a preset copied from an older `it.yaml` falls back to the app list with a warning. No database change.
+10. **Tests:**
+    - **Targeted run at HEAD:** 474 passed, 1 warning (pre-existing pytest deprecation). The run covered `test_technology_vocabulary_equivalence`, `test_preset_vocabulary`, `test_principal_skill_profession_scope`, `test_requirement_benchmark`, `test_hard_filter_profile_adaptability`, `test_requirements_gate_llm_upgrade`, `test_g_mo_t_gate`, `test_api_jobs_stats`, `test_skill_graph` and every `test_hard_filter_*`.
+    - **Full `-m "not network"` suite at HEAD:** 46 failed, 5765 passed, 51 skipped.
+    - **Full suite at base 8985d0f** (a `git archive` copy): 49 failed.
+    - **Comparison:** HEAD's failures are a subset of base's. The 3 extra base failures (`test_config_files::test_local_config_files_are_gitignored`, `test_secret_temp_files` ×2) come from the copy having no `.git`. HEAD's 46 failures are all pre-existing:
+      - `test_phase3_semantic_matching` (24) and `test_multilingual_semantic` (13): model download blocked;
+      - `test_e2e_controlled_pipeline` (3), `test_decision_audit_query_plan` (2) and `test_pipeline_stage_progress` (2);
+      - `test_api_peer_guard` (1) and `test_lab_promotion_authority` (1).
+    - **Lint and types:**
+      - `ruff check` on the changed Python files passes.
+      - `mypy` on `vocabulary.py`, `principal_skill.py` and `presets.py` reports 11 errors in `presets.py`. The same 11 occur at base, so there are none new.
+11. **Stage boundaries:** loading stays in discovery/presets and matching stays in requirements. `vocabulary.py` uses only the standard library, and the cross-package imports are lazy.
+12. **Scope:** 16 files (configuration, source, scripts, tests, docs).
+    - The non-test source change is about 400 lines, as the plan stated up front.
+    - The data moves into `it.yaml` (+95 lines).
+    - Nothing outside the plan's file list is touched, apart from the `jobs.py` docstring, which the plan allowed.
+13. **Other issues:** origin/main is ac8fbbc, which only changes the automation log, so there is no conflict. Follow-ups are listed in the plan.
+14. **Hides problems?** No.
+    - No test was skipped or weakened.
+    - The existing tests are unmodified, except `test_preset_vocabulary.py`, which only gained new tests.
+    - The pre-existing hash-seed dependence is reported in the plan.
+15. **Diff vs plan — deviations, all justified:**
+    - Names: `_vocab` became `resolve_vocabulary`, and `EMPTY` became `EMPTY_VOCABULARY`.
+    - `_words` also accepts a bare string as a one-word list, which is more tolerant.
+    - The free-text patterns are stored sorted; the output was already sorted.
+    - `merge` of a single vocabulary returns the same object, which is the identity the plan specified.
+    - The commit-1 golden imports `KNOWN_TECHNOLOGIES` inside a try/except so the same script runs before and after the move.
+
+    No behaviour deviation.
+16. **Every hunk required?** Yes. There is no debug code, data, or personal config. The `jobs.py` change is a docstring only.
+17. **Local evidence at head_sha:** the targeted tests pass, the full suite has no new failure versus base, and the §5 call-site grep shows the vocabulary passed at every call:
+    - `extractor.py:257, 262, 301-302, 543, 608-615, 677-684`
+    - `llm_corroboration.py:238`
+    - `principal_skill.py:248, 273, 282, 284`
+
+## What I tried that did not break it
+- Rebuilt the golden file on the old tree and the new tree under three hash seeds: all byte-identical.
+- Compared the framework dedupe (by name) with the old tuple comparison: equivalent with the shipped data, because java, ruby and dart each have exactly one spelling.
+- Compared the R and .NET rule order (language loop → role-adjacent → framework → attached suffix): the same order as the old code.
+- Checked that the alias map gives the same result as the old `elif` chain, since the keys are distinct.
+- Checked that both `technology_gate=False` and the default constructor still get the app list for the AI "known" check.
+- Ran the AC3 scan rules against the real top-level names in `src/requirements`.
+
+## Coverage
+- **Diffs (8985d0f..212c2c6)** of `config/presets/it.yaml`, `src/discovery/presets.py`, `src/evaluation/runner.py`, `src/pipeline/orchestrator.py`, `src/requirements/extractor.py`, `src/requirements/llm_corroboration.py`, `src/api/routes/jobs.py`, `tests/test_preset_vocabulary.py`, `docs/adr/0029…` and `docs/architecture.md`.
+- **Read in full:** `src/requirements/vocabulary.py`, `src/requirements/principal_skill.py` (lines 20-316), `scripts/build_technology_vocabulary_golden.py` and `tests/test_technology_vocabulary_equivalence.py`.
+- **Commit messages** of all 3 commits.
+- **Scratch work** under `/tmp/claude-0/-home-user-Find-Your-Job-With-AI-Public/55aef51b-7fd4-55b9-8792-9c7376ece459/scratchpad/`:
+  - golden copies: `rt/g/{base,head}-{0,1,2}.json`
+  - full-suite results: `rt/head_full.txt` and `rt/base_full.txt`
+  - exported trees: `base/` (8985d0f) and `c1/` (b31783a)
+
+## Residual risks / not verified
+- CI has not run; it runs after the push.
+- The CRLF behaviour of `golden.json` on Windows is not tested here. The test parses JSON, so line endings should not matter.
+- F14's identity check could fail in a symlinked or differently-cased checkout. It is a low-severity test-robustness issue only.
+- Performance was not measured. The vocabulary is cached and built once per run, so I expect no cost.

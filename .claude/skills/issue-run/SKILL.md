@@ -17,6 +17,13 @@ whole cycle (investigate → all questions → one plan → review loop → impl
 one issue before the next one starts; and for that issue, **all questions first, then one plan**.
 A "batch" below is that single issue; group several only if the owner asks for it.
 
+**Small tasks skip the Red Team** (owner, 2026-12-03: "don't go though red team for small task").
+Small = CLAUDE.md §11.3 "Small" or a bug fix that needs no plan under §11.4 (one package, no
+contract change, roughly under 100 changed non-test lines). For those: investigate → owner
+questions → implement test-first → you read the whole diff and rerun the targeted tests → push
+gate without the Red Team items → CI. When the investigation shows the task is bigger than it
+looked, tell the owner and ask which review level to use.
+
 Constants:
 
 ```
