@@ -9,7 +9,8 @@ are listed once in ``docs/automation/known-failures/<env>.txt``.
     python scripts/compare_failures.py --run --update   # (re)write the list
 
 Prints exactly one line. Exit 0 = no new failure, 1 = new failures,
-2 = no list for this environment or no pytest result.
+2 = no list for this environment or no usable pytest result (pytest exit code
+other than 0/1, no junit file, or no test case in it).
 """
 
 from __future__ import annotations
@@ -29,9 +30,20 @@ def parse_junit(path: Path) -> set[str]:
     """Ids ``<classname>::<name>`` of every test case with a failure or an error."""
     failed = set()
     for case in ET.parse(path).getroot().iter("testcase"):
-        if case.find("failure") is not None or case.find("error") is not None:
-            failed.add(f"{case.get('classname', '')}::{case.get('name', '')}")
+        problem = case.find("failure")
+        if problem is None:
+            problem = case.find("error")
+        if problem is None:
+            continue
+        classname, name = case.get("classname", ""), case.get("name", "")
+        if not classname and not name:  # e.g. a collection error outside the rootdir
+            name = problem.get("message", "")
+        failed.add(f"{classname}::{name}")
     return failed
+
+
+def count_cases(path: Path) -> int:
+    return sum(1 for _ in ET.parse(path).getroot().iter("testcase"))
 
 
 def load_known(path: Path) -> set[str]:
@@ -48,10 +60,11 @@ def default_env() -> str:
     return "windows" if sys.platform.startswith("win") else "linux"
 
 
-def _run_pytest(junit: Path, extra: list[str]) -> None:
+def _run_pytest(junit: Path, extra: list[str]) -> int:
+    """Run pytest; return its exit code (0 = all passed, 1 = some failed, else no usable result)."""
     argv = [sys.executable, "-m", "pytest", "-m", "not network", "-q",
             f"--junitxml={junit}", *extra]
-    subprocess.run(argv, check=False)
+    return subprocess.run(argv, check=False).returncode
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -74,9 +87,15 @@ def main(argv: list[str] | None = None) -> int:
         junit = args.junit
         if args.run:
             junit = Path(tmp) / "result.xml"
-            _run_pytest(junit, args.pytest_args)
+            code = _run_pytest(junit, args.pytest_args)
+            if code not in (0, 1):  # interrupted, internal error, usage error, nothing collected
+                print(f"NO RESULT: pytest exited with code {code}")
+                return 2
         if not junit.is_file():
             print("NO RESULT: pytest wrote no junit file")
+            return 2
+        if count_cases(junit) == 0:
+            print("NO RESULT: no test case in the junit file")
             return 2
         failed = parse_junit(junit)
 

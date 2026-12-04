@@ -27,6 +27,7 @@ DEFAULT_REGISTRY = Path("docs/automation/ISSUE_REGISTRY.md")
 OPEN_HEADING = "## Open issues"
 CLOSED_HEADING = "## Recently closed"
 COMMIT_CELL = 7  # "Commit on main" column of the open table
+GH_LIMIT = 300  # gh issue list --limit; a full page means the list may be truncated
 _NUMBER = re.compile(r"\[#(\d+)\]")
 _PRIO = re.compile(r"^\[(P[0-3])\]")
 _CELL_SPLIT = re.compile(r"(?<!\\)\|")
@@ -118,7 +119,7 @@ def refresh(text: str, open_issues: list[dict], today: str, repo: str) -> tuple[
 
 def _gh_open_issues(repo: str) -> list[dict]:
     result = subprocess.run(
-        ["gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", "300",
+        ["gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", str(GH_LIMIT),
          "--json", "number,title,labels"],
         check=True, capture_output=True, text=True, encoding="utf-8",
     )
@@ -138,6 +139,9 @@ def main(argv: list[str] | None = None) -> int:
             issues = json.loads(args.input.read_text(encoding="utf-8"))
         else:
             issues = _gh_open_issues(args.repo)
+        if len(issues) >= GH_LIMIT:
+            raise ValueError(f"{len(issues)} open issues reach the gh limit {GH_LIMIT}; "
+                             "the list may be truncated — raise GH_LIMIT")
         text = args.registry.read_text(encoding="utf-8")
         new_text, summary = refresh(text, issues, args.today, args.repo)
     except (subprocess.CalledProcessError, OSError, ValueError) as exc:

@@ -112,6 +112,16 @@ def test_main_reads_input_json_and_reports(tmp_path, capsys):
     assert len(_open_rows(registry.read_text(encoding="utf-8"))) == 4
 
 
+def test_main_refuses_truncated_issue_list(tmp_path, monkeypatch):
+    registry = tmp_path / "reg.md"
+    registry.write_text(REGISTRY, encoding="utf-8")
+    monkeypatch.setattr(rr, "GH_LIMIT", 3)
+    data = tmp_path / "open.json"
+    data.write_text(json.dumps([_issue(1), _issue(2), _issue(3)]), encoding="utf-8")
+    assert rr.main(["--registry", str(registry), "--input", str(data)]) == 1
+    assert registry.read_text(encoding="utf-8") == REGISTRY
+
+
 def test_main_gh_failure_exit_1(tmp_path, monkeypatch):
     registry = tmp_path / "reg.md"
     registry.write_text(REGISTRY, encoding="utf-8")

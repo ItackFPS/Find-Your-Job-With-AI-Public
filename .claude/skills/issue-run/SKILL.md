@@ -110,7 +110,7 @@ with all batch issues, their worktrees, their investigation findings, and the ow
 (quoted). It writes **one** file, `docs/automation/plans/issue-<n>-plan.md` (or `integration-<YYYY-MM-DD>.md` when the owner asked for a group): one
 section per issue (the plan headings from the agent file), plus a shared part — order of
 implementation, files touched by more than one issue, and how the issues interact. Registry
-status `Red Team review` for each.
+status `Red Team review` for each (Medium and Big).
 
 ## 6. Red Team plan review (fresh eyes, one reviewer, until nothing is open)
 
@@ -167,12 +167,13 @@ run `--run --update` once in a clean `origin/main` worktree and commit
 `docs/automation/known-failures/<env>.txt` with the session-end bookkeeping commit.
 
 Per issue (Small: in batch order; Medium/Big: in the plan's order): dispatch `issue-implementer`, mode `implement`, with
-that issue's worktree and section of the integration plan (include the plan file in the first
-issue's commit). If it returns `PLAN_INVALID`, go back to step 6
-with the updated plan. Otherwise check its evidence yourself: rerun the targeted tests it
+that issue's worktree and its brief: Small — investigation findings and quoted owner answers;
+Medium/Big — its section of the plan (include the plan file in the first issue's commit).
+`PLAN_INVALID` → back to step 6 with the updated plan. `SIZE_EXCEEDED` (a Small fix outgrew
+Small) → stop and ask the owner which level to use. Otherwise check its evidence yourself: rerun the targeted tests it
 names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on changed files.
 Small and Medium: also read the whole diff (`git -C <wt> diff origin/main...HEAD`) — it replaces
-step 8.
+step 8 — and record `HEAD_SHA=$(git -C <wt> rev-parse HEAD)` once you have read it.
 
 ## 8. Red Team implementation review (Big only)
 
@@ -234,7 +235,7 @@ quick. Failures unrelated to the change: report with evidence, propose an issue.
 
 Any open PR or extra remote branch is old work: re-read its issue on current `origin/main`
 (still valid? fixed elsewhere? superseded?). If still wanted, bring it onto `main` through
-steps 6–10 (combined Red Team review, push gate). Otherwise report it to the owner; do not
+steps 5–10 at its size (Big: combined Red Team review; push gate). Otherwise report it to the owner; do not
 merge it blindly.
 
 ## 13. End of session

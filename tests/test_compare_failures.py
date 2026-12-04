@@ -85,6 +85,49 @@ def test_main_update_writes_sorted_list(tmp_path, capsys):
     assert capsys.readouterr().out.strip() == "OK: no new failures (2 known, 0 now passing)"
 
 
+def _fake_pytest(monkeypatch, code, junit_text=JUNIT):
+    def fake_run(argv, **kwargs):
+        junit = next(a for a in argv if a.startswith("--junitxml=")).split("=", 1)[1]
+        with open(junit, "w", encoding="utf-8") as fh:
+            fh.write(junit_text)
+        return subprocess.CompletedProcess(argv, code)
+
+    monkeypatch.setattr(cf.subprocess, "run", fake_run)
+
+
+def test_run_usage_or_internal_error_is_no_result(tmp_path, monkeypatch, capsys):
+    _known(tmp_path, sorted(FAILED))
+    _fake_pytest(monkeypatch, 4)
+    assert cf.main(["--run", "--env", "t", "--known-dir", str(tmp_path)]) == 2
+    assert capsys.readouterr().out.strip() == "NO RESULT: pytest exited with code 4"
+
+
+def test_run_nothing_collected_is_no_result(tmp_path, monkeypatch, capsys):
+    _known(tmp_path, [])
+    _fake_pytest(monkeypatch, 5, "<testsuites><testsuite name='pytest'/></testsuites>")
+    assert cf.main(["--run", "--env", "t", "--known-dir", str(tmp_path)]) == 2
+    assert capsys.readouterr().out.strip() == "NO RESULT: pytest exited with code 5"
+
+
+def test_junit_without_test_cases_is_no_result(tmp_path, capsys):
+    _junit(tmp_path, "<testsuites><testsuite name='pytest'/></testsuites>")
+    _known(tmp_path, [])
+    assert _run(tmp_path) == 2
+    assert capsys.readouterr().out.strip() == "NO RESULT: no test case in the junit file"
+
+
+def test_update_refuses_bad_run(tmp_path, monkeypatch):
+    _fake_pytest(monkeypatch, 4)
+    assert cf.main(["--run", "--update", "--env", "t", "--known-dir", str(tmp_path)]) == 2
+    assert not (tmp_path / "t.txt").exists()
+
+
+def test_parse_junit_error_without_names_uses_message(tmp_path):
+    path = _junit(tmp_path, "<testsuites><testsuite><testcase classname='' name=''>"
+                            "<error message='ERROR collecting /x/y.py'/></testcase></testsuite></testsuites>")
+    assert cf.parse_junit(path) == {"::ERROR collecting /x/y.py"}
+
+
 def test_run_builds_pytest_command(tmp_path, monkeypatch, capsys):
     _known(tmp_path, sorted(FAILED))
     seen = {}
