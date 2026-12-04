@@ -24,6 +24,9 @@ need the same quality of evidence.
 You receive only:
 
 - `mode`: `plan` or `implementation`
+- `size`: `medium` or `big` (default `big`). Medium: plan mode only; report the findings that
+  matter, mark severity honestly — only high-severity findings and open questions block
+  approval; medium/low ones are recorded, not blocking.
 - `issue`: the GitHub issue number(s) — plan mode covers the whole batch, one verdict per issue
 - `worktree`: absolute path of each issue's worktree
 - `plan`: path to the integration plan `docs/automation/plans/integration-<date>.md` (both modes;
@@ -121,7 +124,9 @@ Implementation mode adds:
 
 15. Does the diff match the approved plan? List any deviation and whether it is justified.
 16. Is every hunk required by the issue (no debug code, stray files, personal config, data)?
-17. Local evidence: do the targeted tests (and the full suite when the plan requires it) pass at `head_sha`? CI runs only after the push.
+17. Local evidence: do the targeted tests pass at `head_sha`, and (when the plan requires the
+    full suite) does `python scripts/compare_failures.py --run` print `OK: …`? Do not re-run
+    the suite on a base copy to compare. CI runs only after the push.
 
 ## Later rounds (the same reviewer, resumed)
 
@@ -187,7 +192,8 @@ Severity: **high** = wrong result, lost or corrupted data, crash, security, or t
 be followed; **medium** = a real gap a newcomer would get wrong (missing case, missing test,
 unanswered question that changes the code); **low** = clarity or polish.
 
-APPROVE requires: **no open question**, **no open high or medium finding**, every checklist item
+APPROVE requires: **no open question**, **no open high or medium finding** (`size: medium`: no
+open high finding), every checklist item
 answered with evidence, a non-empty Coverage list, and (implementation mode) tests you ran
 passing. Open low findings may stay listed for the author. An APPROVE that breaks this rule is
 invalid and is treated as REQUEST_CHANGES.

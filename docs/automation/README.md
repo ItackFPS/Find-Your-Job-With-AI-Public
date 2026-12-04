@@ -42,8 +42,8 @@ Red Team review → Approved for implementation → Implementing → Testing →
 Done (pushed to `main`, CI green). Side exits: Blocked (with reason), Rejected / Won't fix.
 
 1. Refresh the registry against GitHub (every open issue gets a row).
-2. Pick the next issue by severity and `[P0]`–`[P3]` — **one bug issue at a time**, full cycle
-   (steps 3–10) before the next one (owner preference, 2026-12-02).
+2. Pick the next issue by severity and `[P0]`–`[P3]` — Small issues as one batch
+   (one question round), Medium and Big one at a time; review scales with size (2026-12-04).
 3. Investigate each one (detached worktree `fyj-<n>` from `origin/main`): triage, reproduce,
    root cause, and the owner questions it depends on. No plan yet.
 4. Ask the owner **all** the questions together in chat (and any follow-ups) before planning.

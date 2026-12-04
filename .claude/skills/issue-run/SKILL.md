@@ -1,6 +1,6 @@
 ---
 name: issue-run
-description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, takes ONE eligible open issue at a time, investigates it, asks the owner every question up front, writes one plan, drives it through independent Strategy Red Team review, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
+description: Issue Manager for ItackFPS/Find-Your-Job-With-AI-Public. Refreshes the issue registry against GitHub, batches small issues and takes medium or big ones one at a time, investigates, asks the owner every question up front, sizes each issue, plans and drives it through Strategy Red Team review scaled to its size, implementation, verification, final review, gated push to main and CI, and records decisions and status in docs/automation/. Use when the owner says /issue-run, "process the issues", "continue the issue loop", or asks for the status of the issue automation.
 ---
 
 # Issue Manager (`/issue-run`)
@@ -12,17 +12,24 @@ files. Work lands **directly on `main`**: no branches on GitHub, no pull request
 - `strategy-red-team` — independent read-only reviewer.
 
 Design and the owner's conditions C1–C5: `docs/automation/DESIGN.md`. Project rules:
-`CLAUDE.md` (wins on conflict). Owner preferences (2026-12-02): **one bug issue at a time** — the
-whole cycle (investigate → all questions → one plan → review loop → implement → push → CI) for
-one issue before the next one starts; and for that issue, **all questions first, then one plan**.
-A "batch" below is that single issue; group several only if the owner asks for it.
+`CLAUDE.md` (wins on conflict). Always **all questions first, then the plan**.
 
-**Small tasks skip the Red Team** (owner, 2026-12-03: "don't go though red team for small task").
-Small = CLAUDE.md §11.3 "Small" or a bug fix that needs no plan under §11.4 (one package, no
-contract change, roughly under 100 changed non-test lines). For those: investigate → owner
-questions → implement test-first → you read the whole diff and rerun the targeted tests → push
-gate without the Red Team items → CI. When the investigation shows the task is bigger than it
-looked, tell the owner and ask which review level to use.
+**Review scales with size** (owner, 2026-12-03 and 2026-12-04; design
+`docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`):
+
+| Size | Definition | Plan + Red Team plan review | Red Team implementation review |
+|---|---|---|---|
+| Small | CLAUDE.md §11.3 "Small", or one package, no contract change, < ~100 changed non-test lines | no plan file, no review | none |
+| Medium | 1–2 packages, no contract change, ~100–300 lines | plan; 1 round, at most 2; only high severity blocks | none |
+| Big | any §11.4 trigger: contract change, several pipeline stages, > ~300 lines | plan; full loop, at most 5 rounds | full loop, at most 5 rounds |
+
+Without an implementation review, you read the whole diff and rerun the targeted tests yourself.
+State each issue's size (with the reason) in the question round; the owner may change it. Work
+that outgrows its size → stop, tell the owner, ask which level to use.
+
+**Batching** (owner, 2026-12-04): all eligible Small issues form one batch — investigated
+together, their questions asked in one round, then implemented and pushed one at a time (each
+through steps 7, 9, 10). Medium and Big issues: one issue per batch.
 
 Constants:
 
@@ -46,16 +53,13 @@ private history and holds personal config edits).
 4. `ISSUE_DECISIONS.md` holds only past confirmed answers (read-only history); new questions go
    to the owner in chat (step 4).
 
-## 1. Registry refresh (C3) — session start, after every push, session end
+## 1. Registry refresh (C3) — session start and session end
 
-```
-gh issue list --repo $REPO --state open --limit 300 --json number,title,labels,updatedAt
-```
-
-- Every open issue gets a row. New ones: `Pending investigation`.
-- Rows whose issue closed on GitHub move to "Recently closed" with how (commit sha on `main`
-  or "closed by owner").
-- Verify: number of rows in the open table == number of open issues. Fix before continuing.
+In `$OPS`: `$PY scripts/registry_refresh.py`. It adds new open issues (`Pending investigation`),
+moves closed ones to "Recently closed", keeps every other row as written, and refuses to write if
+the open-table rows would not equal the open issues. Read its one summary line; on exit 1 fix the
+cause before continuing. Afterwards, edit "How it closed" for moved rows (commit sha or "closed
+by owner") and the status cells of issues you worked on.
 
 ## 2. Pick the batch
 
@@ -63,7 +67,8 @@ Order: issues by priority:
 security > critical bug > high-impact bug > regression > bug > performance/reliability >
 feature > docs; ties by title prefix `[P0]`…`[P3]`, then dependencies, then oldest.
 
-Take the top eligible issue as the batch (**one issue**; more only if the owner asks). Skip (but keep listed with a reason) anything `Blocked` or needing owner-only action
+Take the top eligible issue. If it looks Small, the batch is every eligible issue that looks
+Small (resized after investigation); otherwise the batch is that one issue. Skip (but keep listed with a reason) anything `Blocked` or needing owner-only action
 (real data, personal credentials, clean VM, release publication, signing purchase, labelling,
 live third-party accounts). Low priority is not "never": when the higher tiers are all blocked,
 continue down the list.
@@ -77,7 +82,8 @@ For each issue in the batch:
    step 4; never close an issue yourself.
 2. Worktree, detached (no branch): `git -C $OPS worktree add --detach $WT_ROOT/fyj-<n> origin/main`.
 3. Dispatch `issue-implementer`, mode `investigate`: reproduce, root cause, options, and the
-   **owner questions** the fix depends on. It writes no plan file.
+   **owner questions** the fix depends on, and its **size** (Small / Medium / Big, with the
+   reason). It writes no plan file. Investigations of a Small batch may run in parallel.
 
 Collect every finding and every question. Do not plan anything until step 4 is finished.
 
@@ -96,9 +102,10 @@ Collect every finding and every question. Do not plan anything until step 4 is f
 
 A recommendation is never treated as confirmed: only the owner's own answer counts.
 
-## 5. One integration plan
+## 5. One integration plan (Medium and Big)
 
-Only when every question of the batch is answered. Dispatch `issue-implementer`, mode `plan`,
+Small issues skip steps 5–6 and 8: go to step 7 with the investigation findings and the quoted
+owner answers as the brief. For Medium and Big, only when every question is answered. Dispatch `issue-implementer`, mode `plan`,
 with all batch issues, their worktrees, their investigation findings, and the owner answers
 (quoted). It writes **one** file, `docs/automation/plans/issue-<n>-plan.md` (or `integration-<YYYY-MM-DD>.md` when the owner asked for a group): one
 section per issue (the plan headings from the agent file), plus a shared part — order of
@@ -108,7 +115,9 @@ status `Red Team review` for each.
 ## 6. Red Team plan review (fresh eyes, one reviewer, until nothing is open)
 
 Modelled on claudex-loop, with a fresh Claude reviewer (owner choice, 2026-12-02: Claude only,
-no second provider).
+no second provider). **Medium:** pass `size: medium`; 1 round, a 2nd only if a high-severity
+finding or a question is open; medium/low findings are recorded and fixed if cheap but do not
+block approval. **Big:** the loop below, at most 5 rounds.
 
 Round 1: compute `PLAN_SHA=$(sha256sum <plan> | cut -d' ' -f1)` and dispatch
 `strategy-red-team` with **only**: `mode: plan`, the issue list, worktrees, the integration plan
@@ -117,8 +126,9 @@ into the prompt (C1): the reviewer reads the plan as a newcomer, so anything not
 plan does not count. Keep the reviewer's agent id: **the same reviewer is resumed every round**
 (SendMessage to that id). Start a fresh one only if it is gone; then pass the previous verdicts.
 
-Save every verdict verbatim, append-only, under `## Red Team verdict — round N (plan)` in the
-integration plan (this is the review log).
+Record each round, append-only, under `## Red Team verdict — round N (plan)` in the plan: the
+verdict line, `PLAN_SHA256`, and each finding as one line (id, severity, summary) — not the
+verdict verbatim. The dispositions answer them line by line.
 
 Each round:
 
@@ -134,7 +144,8 @@ Each round:
 
 Stop when:
 
-- `APPROVE` with no open question, no open high/medium finding, every checklist item evidenced,
+- `APPROVE` with no open question, no open high/medium finding (Medium size: no open high
+  finding), every checklist item evidenced,
   and `PLAN_SHA256` equal to the current file's hash → `Approved for implementation`. Record
   the approved hash; **any later edit to the plan invalidates the approval** (new round).
   An APPROVE that breaks these rules → treat as `REQUEST_CHANGES`.
@@ -149,32 +160,37 @@ honest first-round approval is fine.
 
 ## 7. Implement and verify
 
-The full local suite takes ~30 min on this Windows machine (CI: ~6 min). Ask the implementer for
-it only when the change touches shared `src/` code or risk is not low; otherwise targeted tests
-locally plus the required CI `test` job are the evidence.
+Evidence is the targeted tests plus, only when the change touches shared `src/` code or risk is
+not low, `$PY scripts/compare_failures.py --run` (full suite ~30 min on Windows; CI ~6 min). Its
+one line must read `OK: …`; never re-run the suite on a base copy to compare. `NO BASELINE` →
+run `--run --update` once in a clean `origin/main` worktree and commit
+`docs/automation/known-failures/<env>.txt` with the session-end bookkeeping commit.
 
-Per approved issue, in the plan's order: dispatch `issue-implementer`, mode `implement`, with
+Per issue (Small: in batch order; Medium/Big: in the plan's order): dispatch `issue-implementer`, mode `implement`, with
 that issue's worktree and section of the integration plan (include the plan file in the first
 issue's commit). If it returns `PLAN_INVALID`, go back to step 6
 with the updated plan. Otherwise check its evidence yourself: rerun the targeted tests it
 names, `git -C <wt> diff origin/main...HEAD --stat`, `git ls-files --eol` on changed files.
+Small and Medium: also read the whole diff (`git -C <wt> diff origin/main...HEAD`) — it replaces
+step 8.
 
-## 8. Red Team implementation review
+## 8. Red Team implementation review (Big only)
 
 Record `HEAD_SHA=$(git -C <wt> rev-parse HEAD)`. Dispatch `strategy-red-team`,
 `mode: implementation`, with issue, worktree, plan path, `head_sha`. Same loop as step 6 (same
 reviewer resumed each round, findings with ids and severity, a disposition per finding, no
 high/medium finding or question left open); the approval is bound to `head_sha`, so any new
-commit means a new round. At most 5 rounds, then ask the owner. Save the verdict verbatim in
-`AUTOMATION_LOG.md` (copied into the plan file under `## Red Team verdict — round N
-(implementation)` with the bookkeeping commit), never as a commit on the change itself (that
-would move the head). Non-approval → back to step 7.
+commit means a new round. At most 5 rounds, then ask the owner. Record it as in step 6 (verdict
+line, `REVIEWED_SHA`, one line per finding) in `AUTOMATION_LOG.md` and, with the bookkeeping
+commit, in the plan file under `## Red Team verdict — round N (implementation)` — never as a
+commit on the change itself (that would move the head). Non-approval → back to step 7.
 
 ## 9. Push gate (all must hold; otherwise do not push and record why)
 
 - Issue resolved with evidence; acceptance criteria met.
-- Targeted and relevant suite green locally.
-- Final Red Team `APPROVE` with `REVIEWED_SHA == HEAD_SHA`.
+- Targeted tests green locally; `compare_failures` printed `OK` when it was required (step 7).
+- Big: final Red Team `APPROVE` with `REVIEWED_SHA == HEAD_SHA`. Medium: plan approved (step 6)
+  and you read the whole diff. Small: you read the whole diff.
 - No unanswered owner question on this issue.
 - Nothing in it needs an owner-only action.
 - The last commit's body contains `Closes #<n>` (GitHub closes the issue on push to `main`).
@@ -183,14 +199,15 @@ Immediately before pushing (C4):
 
 ```
 git -C <wt> remote get-url origin          # must end with Find-Your-Job-With-AI-Public (.git optional)
-git -C <wt> rev-parse HEAD                  # must equal REVIEWED_SHA
+git -C <wt> rev-parse HEAD                  # must equal the SHA you checked (Big: REVIEWED_SHA)
 git -C <wt> fetch origin
 git -C <wt> merge-base --is-ancestor origin/main HEAD   # main has not moved
 git -C <wt> push origin HEAD:main           # never --force
 ```
 
 If `origin/main` moved: `git -C <wt> rebase origin/main` (only these unpushed commits), rerun
-the targeted tests. A conflict or a changed diff means a new step 8 on the new SHA; a clean
+the targeted tests. A conflict or a changed diff means a new review on the new SHA (Big: step 8;
+otherwise your diff read); a clean
 rebase with identical `git range-diff` output may be pushed. A rejected push (main moved
 again) → repeat this step. Never force-push `main`.
 
@@ -208,10 +225,10 @@ quick. Failures unrelated to the change: report with evidence, propose an issue.
 1. Confirm the commit is on `origin/main` and the issue closed
    (`gh issue view <n> --repo $REPO --json state`); if not, note it (do not close manually
    without owner approval).
-2. Registry: `Done`, commit sha, date. Plan file status line → `Done <sha>` (with the
-   bookkeeping commit). Log entry.
+2. Note for the session-end commit: registry row `Done`, commit sha, date; plan status line
+   `Done <sha>`; one log entry. No registry refresh or bookkeeping commit per push.
 3. Remove the issue worktree if clean: `git worktree remove $WT_ROOT/fyj-<n>`.
-4. Registry refresh (step 1), then step 2.
+4. Next issue of the batch (step 7); when the batch is done, step 2.
 
 ## 12. Leftover branches or PRs
 

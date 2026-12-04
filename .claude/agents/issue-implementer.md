@@ -43,7 +43,9 @@ worktree; it overrides anything here that conflicts. Do the work yourself; do no
 3. Trace to the root cause (`file:line`). Check callers/consumers of anything you would change.
 4. Check `origin/main` history for an existing fix and other open issues touching the same code.
 5. Classify: bug, security, performance, UI/UX, feature, architecture, docs, duplicate,
-   already fixed, invalid/cannot reproduce. Estimate severity, complexity, regression risk.
+   already fixed, invalid/cannot reproduce. Estimate severity, complexity, regression risk, and
+   the size (Small / Medium / Big, per the table in `.claude/skills/issue-run/SKILL.md`) with
+   the reason: packages touched, contract change or not, estimated changed non-test lines.
 6. List every **owner question** the fix depends on (product or architecture choices, closures):
    why it matters, options with trade-offs, your recommendation. Do not guess an answer.
 7. Write no plan file and change nothing in the worktree. Return the findings and questions.
@@ -80,18 +82,21 @@ fine when the evidence supports it; never drop a finding silently. Do not delete
 
 ## Mode `implement`
 
-1. Implement only the approved plan. If the code proves the plan wrong, stop, write a
+1. Implement only the approved plan (Small issues: the brief — investigation findings plus the
+   quoted owner answers; if the fix outgrows Small, stop and return `SIZE_EXCEEDED`). If the
+   code proves the plan wrong, stop, write a
    "Findings during implementation" section in the plan, and return `PLAN_INVALID` — do not
    continue on an outdated plan.
 2. Bugs: write the regression test first and show it fails; then the minimal fix; then show it
    passes.
-3. Run the targeted tests, then `python -m pytest -m "not network" -q` when the change touches
-   shared code or risk is not low; frontend changes: `npm run lint`, `npx tsc -b`, `npm test`
+3. Run the targeted tests, then `python scripts/compare_failures.py --run` when the change
+   touches shared code or risk is not low, and report its one line (`OK: …` required; never
+   re-run the suite on a base copy to compare); frontend changes: `npm run lint`, `npx tsc -b`, `npm test`
    in `frontend/`. `ruff check` / `mypy` are advisory: report new findings in touched lines only.
 4. Never skip, xfail, deselect or weaken a test. A failure unrelated to the change: report it
    with evidence.
 5. Commit per CLAUDE.md §11.5 (Conventional Commits, explicit paths, tests with the change),
-   with `Closes #<n>` in the last commit's body. Include the plan file in the commits. Do not edit `ISSUE_REGISTRY.md`, `ISSUE_DECISIONS.md`
+   with `Closes #<n>` in the last commit's body. Include the plan file, if any, in the commits. Do not edit `ISSUE_REGISTRY.md`, `ISSUE_DECISIONS.md`
    or `AUTOMATION_LOG.md` — the orchestrator owns them (avoids conflicts between issues).
 6. Return: commits (sha + subject), exact test commands with results, deviations from the plan,
    anything not tested.

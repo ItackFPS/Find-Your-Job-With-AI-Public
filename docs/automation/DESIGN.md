@@ -119,7 +119,8 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    and "already fixed" against `origin/main`; set priority (title `[P0]`–`[P3]` prefix, then the
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
-2. **One issue at a time** (owner preference 2026-12-02; grouping only on request).
+2. **Small issues batched, Medium/Big one at a time**, review scaled by size (owner, 2026-12-04;
+   `docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`).
    **Investigate** it (implementer, in a detached `fyj-<n>`
    worktree from `origin/main`): reproduce, root cause, owner questions. No plan yet.
 3. **Ask everything once** (amended 2026-12-02 at the owner's request): all owner questions of
@@ -171,8 +172,8 @@ wanted, brought onto `main` through the same review and push gate; never merged 
 Every open issue on GitHub appears in `ISSUE_REGISTRY.md` — including awaiting-decision,
 blocked, owner-only and duplicate issues. Each `/issue-run` session starts and ends with a
 refresh against `gh issue list --state open` (new issues added as `Pending investigation`,
-issues closed on GitHub moved to the closed section with how they closed), and refreshes again
-after every push to `main`.
+issues closed on GitHub moved to the closed section with how they closed), via
+`scripts/registry_refresh.py`.
 
 ## Owner decisions (C5)
 
