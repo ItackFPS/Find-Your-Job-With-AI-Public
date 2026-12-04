@@ -1,0 +1,6 @@
+# known failures, windows, 2026-12-04
+# Both: core.autocrlf=true checks the v1 fixtures out with CRLF, so their hashes differ.
+# Not listed (timing-sensitive, passes alone, failed once under full-suite load):
+#   tests.test_scanner_routes_event_loop::test_a_slow_staging_read_does_not_hold_up_other_requests[/api/hellowork/status]
+tests.test_upgrade_config_migration::test_crlf_copies_of_a_released_file_still_count_as_unedited
+tests.test_upgrade_config_migration::test_v1_fixtures_are_the_released_files
