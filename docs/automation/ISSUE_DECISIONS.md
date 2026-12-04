@@ -100,6 +100,54 @@ LinkedIn removed; Jooble not added; keyed or unofficial channels off by default.
 
 ---
 
+# Decisions confirmed on 2026-12-04
+
+## Issue #265 — Question 1: does a preflight-skipped source carry its stored offers?
+
+**Context:** France Travail API is enabled in `sources.yaml`. It is skipped when no credentials
+are set (preflight) and, since #304, also when the login fails. In both cases its stored offers are
+carried until they turn stale (1,510 stored / 703 listed in a replay; 3,486 kept in
+failure-injection run `0758e848`).
+**Question:** Should a skipped source carry its stored offers, with "no credentials" and "failed
+login" decided together?
+**Recommended answer:** Split by cause: no credentials means off (offers leave the list), failed
+login means incomplete (offers carried until stale).
+**Reasoning:** Without credentials the source cannot run at all, so it is effectively off (ADR 0035
+exit reason 2). A failed login is a temporary outage, and ADR 0035 exists so that a bad day does
+not shrink the list.
+**Alternatives:** Always carry (today): old API offers stay on upgraded installs for 30 days.
+Never carry: one login outage empties that part of the list.
+**Status:** Confirmed
+**Owner answer:** Split by cause.
+**Source of owner answer:** owner in chat, 2026-12-04 (choice "Split by cause"); issue #265 comment.
+**Last updated:** 2026-12-04
+
+## Issue #285 — Question 1: code-sign the Windows installer for 2.0?
+
+**Context:** The installer and executables are unsigned; SmartScreen warns. A certificate costs money.
+**Question:** Sign or not sign for 2.0?
+**Recommended answer:** Do not sign for 2.0; users verify the published SHA-256; track signing later.
+**Reasoning:** The README already documents the SHA-256 check and the unsigned limitation; a
+certificate is a recurring cost.
+**Alternatives:** Buy a certificate and sign in `build.ps1`; apply to a free OSS signing program.
+**Status:** Confirmed
+**Owner answer:** Don't sign; SHA-256.
+**Source of owner answer:** owner in chat, 2026-12-04; issue #285 closed, follow-up #339.
+**Last updated:** 2026-12-04
+
+## Issue #264 — Question 1: owner labelling (auditor spot-check, real-v3)
+
+**Context:** Evaluation of ranking changes needs the owner to spot-check the auditor sample and
+label 500 real-v3 offers.
+**Question:** Keep, split, defer or drop the labelling task?
+**Recommended answer:** none given (owner's own time).
+**Status:** Confirmed
+**Owner answer:** Close (won't do).
+**Source of owner answer:** owner in chat, 2026-12-04; issue #264 closed as not planned.
+**Last updated:** 2026-12-04
+
+---
+
 # Open questions
 
 ## Issue #323 — Question 4: may the automation merge PR #330?

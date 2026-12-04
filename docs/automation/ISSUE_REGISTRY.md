@@ -4,7 +4,7 @@ Every open issue of `ItackFPS/Find-Your-Job-With-AI-Public` has a row (owner con
 Maintained by the `/issue-run` orchestrator only; refreshed against GitHub at session start,
 after every push to `main` and at session end. Statuses and lifecycle: [`README.md`](README.md).
 
-Last refresh: 2026-12-02 — open issues on GitHub: 38, rows below: 38.
+Last refresh: 2026-12-04 — open issues on GitHub: 37, rows below: 37.
 
 Classification and priority are preliminary (from labels and the `[P0]`–`[P3]` title prefix)
 until an issue is investigated. Work is pushed directly to `main` (no PRs since 2026-12-02).
@@ -16,8 +16,7 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#261](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/261) | [P1] Validate non-IT job recall end to end | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
 | [#262](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/262) | [P1] Full end-to-end validation on a clean Windows account or VM | Enhancement | P1 | Blocked (owner action): needs a clean Windows account/VM | — | — | — | 2026-12-01 |
 | [#263](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/263) | [P1] 2.0 release checklist | Enhancement | P1 | Blocked (owner action): release publication checklist | — | — | — | 2026-12-01 |
-| [#264](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/264) | [P1] Labelling: auditor-sample spot-check and real-v3 labels | Decision | P1 | Blocked (owner action): labelling by the owner | — | — | — | 2026-12-01 |
-| [#265](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/265) | [P2] Decide whether a preflight-skipped source carries its stored offers | Decision | P2 | Pending investigation | — | — | — | 2026-12-01 |
+| [#265](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/265) | [P2] Decide whether a preflight-skipped source carries its stored offers | Decision | P2 | Decided 2026-12-04 (split by cause, ISSUE_DECISIONS.md); implementation pending | — | — | — | 2026-12-04 |
 | [#267](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/267) | [P2] Search the profile's own terms before preset terms (B8-B) | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#269](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/269) | [P2] Refactor plan for run_pipeline (P-034) | Tech debt | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#271](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/271) | [P2] Proposal: ROME domain and job suggestions with in-app setup | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
@@ -31,7 +30,6 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#281](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/281) | [P1] Validate ranking relevance of the final list across profiles | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
 | [#282](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/282) | [P2] Verify that profile changes propagate to discovery, filters and the list | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#284](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/284) | [P2] Proposal: keep user data outside the installation folder | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#285](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/285) | [P2] Decide on code signing for the Windows installer | Decision | P2 | Pending investigation (owner decision expected: code-signing purchase) | — | — | — | 2026-12-01 |
 | [#286](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/286) | [P2] Verify lab isolation and the approve / rollback / deactivate workflow | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#287](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/287) | [P3] Expiry counts an offer missing after its query or board was removed | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#288](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/288) | [P3] A startup catch-up run can be followed within the hour by the next period's run | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
@@ -51,11 +49,14 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
 | [#338](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/338) | [P3] HelloWork staging drops the skills field | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
+| [#339](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/339) | [P3] Code-sign the Windows installer after 2.0 | Enhancement | P3 | Pending investigation (needs a certificate) | — | — | — | 2026-12-04 |
 
 ## Recently closed
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#264](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/264) | [P1] Labelling: auditor-sample spot-check and real-v3 labels | Closed as not planned: owner decision 2026-12-04 | — | — | 2026-12-04 |
+| [#285](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/285) | [P2] Decide on code signing for the Windows installer | Closed on GitHub: owner decided not to sign for 2.0 (README already documents SHA-256); follow-up #339 | — | — | 2026-12-04 |
 | [#266](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/266) | [P2] Remove remaining IT-specific vocabulary from src/ (#179 follow-up) | Pushed to main: batch 2026-12-02 (6fd9eb7, 79419a2, b260b9b) + AC2/AC3 word-list move ([issue-266-ac2-plan](plans/issue-266-ac2-plan.md)): plan R1–R2 REQUEST_CHANGES, R3 APPROVE; implementation R1 APPROVE | — | cdb45cf, 39e735f, b6f89cf | 2026-12-03 |
 | [#258](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/258) | [P0] Validate and reactivate the first collectors (official sources first) | Closed by owner decision 2026-12-03: all criteria already met on main (#326 5c219b2, #327 1118225, #330 0ba80b7); no code change | — | — | 2026-12-03 |
 | [#324](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/324) | Sources page shows 'Collectée' and an English reason while collection is paused | Pushed to main (batch 2026-12-02, plan [integration-2026-12-02](plans/integration-2026-12-02.md)): plan R1 REQUEST_CHANGES, R2 APPROVE; implementation APPROVE | — | 8ca39e1 | 2026-12-02 |
