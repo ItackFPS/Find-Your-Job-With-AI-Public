@@ -49,8 +49,9 @@ Timezones and the day (issue #80)
   All timestamps are UTC. With a ``background`` settings reader (the app passes
   data/settings.json), a schedule's "day" is the period starting at the latest
   local ``daily_time`` (default 08:00, on the system clock's own DST rules): a run
-  is due when none completed since then, so it stays at the same wall-clock time
-  across a clock change, and days missed give one run. Retries are counted per
+  is due when none completed since then (or within COMPLETED_RUN_GRACE, 12 h, before
+  it: a catch-up at 07:30 covers the 08:00 run, issue #288), so it stays at the same
+  wall-clock time across a clock change, and days missed give one run. Retries are counted per
   period. ``enabled: false`` stops every automatic run (manual ones still work).
   Without a reader (tests, older callers) the day is the UTC day.
 
@@ -89,6 +90,12 @@ logger = logging.getLogger(__name__)
 POLL_INTERVAL = 60  # seconds between scheduler loop ticks
 # Upper bound on the wait between two automatic attempts of the same day.
 MAX_RETRY_BACKOFF_SECONDS = 6 * 3600
+# A completed run that started at most this long before a period's start counts for that
+# period (issue #288, owner decision 2026-12-04): a startup catch-up at 07:30 is not followed
+# by the 08:00 run, nor is a manual run finished just before daily_time. Failed runs never
+# count, and retries are still counted from the period's start. A fixed rule, not a setting;
+# it applies to the local daily_time period only (not the UTC day used without settings).
+COMPLETED_RUN_GRACE = timedelta(hours=12)
 # The handler key of the main pipeline (PipelineHandler); every other handler is a scan.
 PIPELINE_SOURCE_ID = "pipeline"
 
@@ -246,7 +253,17 @@ class SchedulerService:
                     defn.enabled and handler is not None and background_on
                     and self._policy(defn) == "run_once_per_day"
                 )
-                done = daily and storage.get_last_completed_execution(defn.id, since=period) is not None
+                completed = (
+                    storage.get_last_completed_execution(defn.id, since=self._completed_since(period))
+                    if daily else None
+                )
+                done = completed is not None
+                next_run_at: datetime | None = None
+                if completed is not None:
+                    next_run_at = self._next_period_start(period)
+                    # A run within the grace before the next period covers it too (#288).
+                    if datetime.fromisoformat(completed["started_at"]) >= self._completed_since(next_run_at):
+                        next_run_at = self._next_period_start(next_run_at)
                 result.append({
                     "id": defn.id,
                     "source_id": defn.source_id,
@@ -257,7 +274,7 @@ class SchedulerService:
                     # Today's run is still to come ("due") or done; the next one starts the
                     # next period. None when nothing runs on its own.
                     "due": daily and not done,
-                    "next_run_at": self._next_period_start(period).isoformat() if done else None,
+                    "next_run_at": next_run_at.isoformat() if next_run_at is not None else None,
                     "is_running": handler.is_running() if handler else False,
                     "last_execution": last,
                 })
@@ -402,7 +419,8 @@ class SchedulerService:
         trigger = "startup" if is_startup else "scheduled"
         today_start = self._period_start(self._now())
         no_completed_since: datetime | None = (
-            today_start if self._policy(defn) == "run_once_per_day" else None
+            self._completed_since(today_start)
+            if self._policy(defn) == "run_once_per_day" else None
         )
 
         # Evaluate the startup policy and the retry state machine.
@@ -520,6 +538,14 @@ class SchedulerService:
         so 26 h later always falls in the next one."""
         return self._period_start(period + timedelta(hours=26))
 
+    def _completed_since(self, period: datetime) -> datetime:
+        """Earliest start of a completed run that counts for the period starting at ``period``:
+        COMPLETED_RUN_GRACE before it with a local ``daily_time`` (issue #288); the period's
+        own start for the UTC day used without background settings."""
+        if self._background is None:
+            return period
+        return period - COMPLETED_RUN_GRACE
+
     def _period_start(self, now: datetime) -> datetime:
         """Start (UTC) of the period containing ``now``: the latest local ``daily_time``, or
         UTC midnight without background settings (issue #80)."""
@@ -551,7 +577,8 @@ class SchedulerService:
         """The attempt number to dispatch now, or None if nothing is due.
 
         run_once_per_day, per UTC day (issue #68):
-          * completed today                      → None (done for the day)
+          * completed today, or within COMPLETED_RUN_GRACE before the
+            period's start (issue #288)          → None (done for the day)
           * no failed attempt today              → 1 (interrupted/skipped
                                                    executions are not failures)
           * failed_today > retry_max             → None (terminal until the
@@ -563,7 +590,9 @@ class SchedulerService:
             return None  # unknown / disabled policy, or a source the user has not chosen
         now = self._now()
         today_start = self._period_start(now)
-        if storage.get_last_completed_execution(defn.id, since=today_start) is not None:
+        if storage.get_last_completed_execution(
+            defn.id, since=self._completed_since(today_start),
+        ) is not None:
             return None
         failed_today, last_failed_at = storage.get_failed_attempts_since(defn.id, today_start)
         if failed_today == 0:

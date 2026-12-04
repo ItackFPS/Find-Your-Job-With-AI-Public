@@ -165,6 +165,74 @@ def test_an_unreadable_settings_reader_keeps_the_defaults(tmp_path: Path) -> Non
 
 
 # ---------------------------------------------------------------------------
+# Issue #288: a recent catch-up run counts for the period that starts just after it
+# ---------------------------------------------------------------------------
+
+def _scan_status(svc: SchedulerService) -> dict:
+    return next(s for s in svc.get_status()["schedules"] if s["id"] == "scan_daily")
+
+
+def test_a_catch_up_just_before_the_daily_time_counts_for_the_new_period(tmp_path: Path) -> None:
+    clock = _Clock(datetime(2026, 11, 2, 8, 0, tzinfo=UTC))       # Mon 09:00 local
+    svc, handler = _service(tmp_path, clock, {"enabled": True, "daily_time": "08:00"})
+    _tick(svc, is_startup=True)
+    assert handler.dispatch_calls == 1
+
+    clock.now = datetime(2026, 11, 4, 6, 30, tzinfo=UTC)          # Wed 07:30 local: app reopened
+    _tick(svc, is_startup=True)
+    assert handler.dispatch_calls == 2                            # catch-up for Tue's period
+
+    status = _scan_status(svc)
+    assert status["due"] is False
+    # Wed 08:00's run is covered by the catch-up: the next one is Thu 08:00 local.
+    assert status["next_run_at"] == datetime(2026, 11, 5, 7, 0, tzinfo=UTC).isoformat()
+
+    clock.now = datetime(2026, 11, 4, 7, 1, tzinfo=UTC)           # Wed 08:01 local
+    _tick(svc)
+    assert handler.dispatch_calls == 2                            # no second run
+    status = _scan_status(svc)
+    assert status["due"] is False
+    assert status["next_run_at"] == datetime(2026, 11, 5, 7, 0, tzinfo=UTC).isoformat()
+
+    clock.now = datetime(2026, 11, 5, 7, 0, tzinfo=UTC)           # Thu 08:00 local
+    _tick(svc)
+    assert handler.dispatch_calls == 3
+
+
+def test_a_catch_up_more_than_12_hours_before_the_daily_time_does_not_count(tmp_path: Path) -> None:
+    clock = _Clock(datetime(2026, 11, 2, 8, 0, tzinfo=UTC))       # Mon 09:00 local
+    svc, handler = _service(tmp_path, clock, {"enabled": True, "daily_time": "08:00"})
+    _tick(svc, is_startup=True)
+
+    clock.now = datetime(2026, 11, 3, 18, 0, tzinfo=UTC)          # Tue 19:00 local
+    _tick(svc, is_startup=True)
+    assert handler.dispatch_calls == 2
+    assert _scan_status(svc)["next_run_at"] == datetime(2026, 11, 4, 7, 0, tzinfo=UTC).isoformat()
+
+    clock.now = datetime(2026, 11, 4, 7, 0, tzinfo=UTC)           # Wed 08:00 local
+    _tick(svc)
+    assert handler.dispatch_calls == 3
+
+
+def test_a_failed_catch_up_does_not_cover_the_new_period(tmp_path: Path) -> None:
+    clock = _Clock(datetime(2026, 11, 4, 6, 30, tzinfo=UTC))      # Wed 07:30 local
+    svc, handler = _service(tmp_path, clock, {"enabled": True, "daily_time": "08:00"})
+    outcomes = iter([False, True])
+
+    def dispatch() -> DispatchResult:
+        handler.dispatch_calls += 1
+        return DispatchResult(run_ref=str(uuid.uuid4()), completed=next(outcomes))
+
+    handler.dispatch = dispatch  # type: ignore[method-assign]
+    _tick(svc, is_startup=True)
+    assert handler.dispatch_calls == 1                            # failed; retry_max 0
+
+    clock.now = datetime(2026, 11, 4, 7, 1, tzinfo=UTC)           # Wed 08:01 local
+    _tick(svc)
+    assert handler.dispatch_calls == 2
+
+
+# ---------------------------------------------------------------------------
 # Settings storage and API
 # ---------------------------------------------------------------------------
 

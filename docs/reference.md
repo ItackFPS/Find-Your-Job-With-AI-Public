@@ -226,7 +226,9 @@ not use the local LLM (`use_ai` false).
 
 Every schedule's "day" (issue #80) is the period starting at the latest local
 `background.daily_time` from `data/settings.json` (default 08:00, system clock and its DST
-rules; `period_start` in `src/scheduler/service.py`), and retries count per period.
+rules; `period_start` in `src/scheduler/service.py`), and retries count per period. A run
+that completed up to 12 hours before a period starts (`COMPLETED_RUN_GRACE`, issue #288) counts
+for that period: a catch-up at 07:30 is not followed by the 08:00 run. Failed runs never count.
 `background.enabled: false` stops every automatic run; manual ones still work.
 `GET/PUT /api/settings/background` read and change both.
 
