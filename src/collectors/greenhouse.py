@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from src.collectors.base import BaseCollector, CollectorResult
+from src.collectors.base import LISTING_SCOPES_KEY, BaseCollector, CollectorResult, listing_scope
 
 logger = logging.getLogger(__name__)
 
@@ -81,23 +81,28 @@ class GreenhouseCollector(BaseCollector):
             return CollectorResult(source_name="greenhouse", jobs=jobs, errors=errors,
                                    duration_seconds=duration)
 
+        complete: list[str] = []  # boards read to their end (issue #287)
         for token in self.board_identifiers:
             if self.max_jobs is not None and len(jobs) >= self.max_jobs:
                 break
             self._enforce_rate_limit()
-            self._collect_board(token, jobs, errors)
+            if self._collect_board(token, jobs, errors):
+                complete.append(listing_scope(token))
 
         duration = time.time() - start_time
         self._log_collection("greenhouse", len(jobs), errors, duration)
         return CollectorResult(source_name="greenhouse", jobs=jobs, errors=errors,
                                duration_seconds=duration,
-                               listing_complete=not errors and self.max_jobs is None)
+                               listing_complete=not errors and self.max_jobs is None,
+                               complete_scopes=sorted(set(complete)) if self.max_jobs is None else [])
 
     def _collect_board(
         self, token: str, jobs: list[dict[str, Any]], errors: list[str]
-    ) -> None:
-        """Fetch all published jobs for one Greenhouse board token."""
+    ) -> bool:
+        """Fetch all published jobs for one Greenhouse board token. Each offer lists the board
+        as its scope (issue #287). True when the whole board was read (no error)."""
         url = f"{_API_BASE}/{token}/jobs"
+        scope = listing_scope(token)
         try:
             response = self._fetch_with_retry(url, headers=_HEADERS,
                                                params={"content": "true"})
@@ -109,6 +114,7 @@ class GreenhouseCollector(BaseCollector):
                     continue
                 mapped = _map_job(raw, token)
                 if mapped.get("title"):
+                    mapped[LISTING_SCOPES_KEY] = [scope]
                     jobs.append(mapped)
                 if self.max_jobs is not None and len(jobs) >= self.max_jobs:
                     break
@@ -116,6 +122,7 @@ class GreenhouseCollector(BaseCollector):
                 "Greenhouse: board=%s fetched=%d",
                 token, len(jobs) - before,
             )
+            return True
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 errors.append(
@@ -126,6 +133,7 @@ class GreenhouseCollector(BaseCollector):
                 errors.append(f"Greenhouse: board '{token}' HTTP error: {exc}")
         except (httpx.HTTPError, RuntimeError, json.JSONDecodeError) as exc:
             errors.append(f"Greenhouse: board '{token}' failed: {exc}")
+        return False
 
 
 # ---------------------------------------------------------------------------

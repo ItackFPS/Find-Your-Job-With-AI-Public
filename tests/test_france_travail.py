@@ -2133,3 +2133,73 @@ class TestFranceTravailRequestCounting:
 
         assert result.errors
         assert collector.health()["network_errors"] >= 1
+
+
+class TestFranceTravailListingScopes:
+    """#287: each offer records every query work key that returned it; complete scopes are the
+    work keys read to their end."""
+
+    @staticmethod
+    def _collector(queries: list[str], **cfg: Any) -> FranceTravailCollector:
+        return FranceTravailCollector(config={
+            "client_id": "id", "client_secret": "secret", "discovery_queries": queries,
+            "rate_limit_rps": 0.0, "max_workers": 1, **cfg})
+
+    @staticmethod
+    def _run(collector: FranceTravailCollector, fake_get: Any) -> CollectorResult:
+        with (
+            patch.object(httpx.Client, "post", return_value=_mock_httpx_response(_SAMPLE_TOKEN_RESPONSE)),
+            patch.object(httpx.Client, "get", side_effect=fake_get),
+        ):
+            return collector.collect()
+
+    def test_an_offer_found_by_two_queries_records_both(self) -> None:
+        from src.collectors.base import LISTING_SCOPES_KEY
+
+        def fake_get(*_a: Any, **kw: Any) -> MagicMock:
+            q = kw["params"]["motsCles"]
+            batch = _make_jobs(1, "SHARED") + _make_jobs(1, f"{q.upper()}-")
+            return _mock_httpx_response({"resultats": batch}, headers={"Content-Range": "offres 0-1/2"})
+
+        result = self._run(self._collector(["Informatique", "logiciel"]), fake_get)
+        by_id = {job["source_job_id"]: job.get(LISTING_SCOPES_KEY) for job in result.jobs}
+        assert len(result.jobs) == 3                                  # the shared offer once
+        assert sorted(by_id["SHARED0000"]) == ["informatique", "logiciel"]
+        assert by_id["LOGICIEL-0000"] == ["logiciel"]
+        assert sorted(result.complete_scopes or []) == ["informatique", "logiciel"]
+
+    def test_department_partition_offers_record_their_parent_query(self) -> None:
+        from src.collectors.base import LISTING_SCOPES_KEY
+
+        collector = FranceTravailCollector(config={
+            "client_id": "id", "client_secret": "secret", "discovery_queries": ["infirmier"],
+            "rate_limit_rps": 0.0, "max_workers": 1, "departments": ["63", "03"]}, _page_size=150)
+        national = _make_pages_up_to_limit(page_size=150, total=15570)
+
+        def fake_get(*_a: Any, **kw: Any) -> MagicMock:
+            params = kw["params"]
+            if "departement" not in params:
+                return national.pop(0)
+            code = params["departement"]
+            return _mock_httpx_response({"resultats": _make_jobs(3, f"D{code}-")},
+                                        headers={"Content-Range": "offres 0-2/3"})
+
+        result = self._run(collector, fake_get)
+        by_id = {job["source_job_id"]: job.get(LISTING_SCOPES_KEY) for job in result.jobs}
+        assert sorted(by_id["D63-0000"]) == ["infirmier", "infirmier [dép. 63]"]
+        assert by_id["SAT00000000"] == ["infirmier"]
+        assert sorted(result.complete_scopes or []) == ["infirmier [dép. 03]", "infirmier [dép. 63]"]
+        assert result.listing_complete is False                      # unchanged: saturated
+
+    def test_failed_or_capped_queries_are_not_complete_scopes(self) -> None:
+        def fake_get(*_a: Any, **kw: Any) -> MagicMock:
+            if kw["params"]["motsCles"] == "broken":
+                return _mock_httpx_error_response(400)
+            return _mock_httpx_response({"resultats": _make_jobs(2, "OK")},
+                                        headers={"Content-Range": "offres 0-1/2"})
+
+        result = self._run(self._collector(["data", "broken"]), fake_get)
+        assert result.metadata["per_query_status"]["broken"]["status"] == "failed"
+        assert result.complete_scopes == ["data"]
+        capped = self._run(self._collector(["data"], max_jobs=10), fake_get)
+        assert capped.complete_scopes == []

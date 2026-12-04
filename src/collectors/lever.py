@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx
 
-from src.collectors.base import BaseCollector, CollectorResult
+from src.collectors.base import LISTING_SCOPES_KEY, BaseCollector, CollectorResult, listing_scope
 
 logger = logging.getLogger(__name__)
 
@@ -85,23 +85,28 @@ class LeverCollector(BaseCollector):
             return CollectorResult(source_name="lever", jobs=jobs, errors=errors,
                                    duration_seconds=duration)
 
+        complete: list[str] = []  # sites read to their end (issue #287)
         for site in self.sites:
             if self.max_jobs is not None and len(jobs) >= self.max_jobs:
                 break
             self._enforce_rate_limit()
-            self._collect_site(site, jobs, errors)
+            if self._collect_site(site, jobs, errors):
+                complete.append(listing_scope(site))
 
         duration = time.time() - start_time
         self._log_collection("lever", len(jobs), errors, duration)
         return CollectorResult(source_name="lever", jobs=jobs, errors=errors,
                                duration_seconds=duration,
-                               listing_complete=not errors and self.max_jobs is None)
+                               listing_complete=not errors and self.max_jobs is None,
+                               complete_scopes=sorted(set(complete)) if self.max_jobs is None else [])
 
     def _collect_site(
         self, site: str, jobs: list[dict[str, Any]], errors: list[str]
-    ) -> None:
-        """Fetch all open postings for one Lever site slug."""
+    ) -> bool:
+        """Fetch all open postings for one Lever site slug. Each offer lists the site as its
+        scope (issue #287). True when the whole site was read (no error)."""
         url = f"{_API_BASE}/{site}"
+        scope = listing_scope(site)
         try:
             response = self._fetch_with_retry(url, headers=_HEADERS,
                                                params={"mode": "json"})
@@ -110,7 +115,7 @@ class LeverCollector(BaseCollector):
                 errors.append(
                     f"Lever: site '{site}' returned unexpected format: {type(raw_list)}"
                 )
-                return
+                return False
             before = len(jobs)
             company_name = site.replace("-", " ").title()
             for raw in raw_list:
@@ -118,10 +123,12 @@ class LeverCollector(BaseCollector):
                     continue
                 mapped = _map_job(raw, site, company_name)
                 if mapped.get("title"):
+                    mapped[LISTING_SCOPES_KEY] = [scope]
                     jobs.append(mapped)
                 if self.max_jobs is not None and len(jobs) >= self.max_jobs:
                     break
             logger.info("Lever: site=%s fetched=%d", site, len(jobs) - before)
+            return True
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 errors.append(
@@ -132,6 +139,7 @@ class LeverCollector(BaseCollector):
                 errors.append(f"Lever: site '{site}' HTTP error: {exc}")
         except (httpx.HTTPError, RuntimeError, json.JSONDecodeError) as exc:
             errors.append(f"Lever: site '{site}' failed: {exc}")
+        return False
 
 
 # ---------------------------------------------------------------------------
