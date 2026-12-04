@@ -293,3 +293,40 @@ class TestSmartRecruitersCollector:
 
         mock_fetch.assert_called_once()
         assert "country" not in mock_fetch.call_args.kwargs["params"]
+
+
+# ---------------------------------------------------------------------------
+# SmartRecruiters listing scopes (issue #287)
+# ---------------------------------------------------------------------------
+
+@patch("src.collectors.smartrecruiters.SmartRecruitersCollector._fetch_with_retry")
+def test_smartrecruiters_reports_company_and_country_scopes(mock_fetch: MagicMock) -> None:
+    """The unfiltered feed is the company scope; a country pass is its own scope and its offers
+    also record the company (the pass is a subset of the company feed). An error on a later
+    country keeps the countries already read completely."""
+    from src.collectors.base import LISTING_SCOPES_KEY
+
+    one = {"content": [SAMPLE_SMARTRECRUITERS_JOB], "totalFound": 1}
+    mock_fetch.return_value = _mock_response(one)
+    result = SmartRecruitersCollector(config={"board_identifier": "Acme"}).collect()
+    assert [job[LISTING_SCOPES_KEY] for job in result.jobs] == [["acme"]]
+    assert result.complete_scopes == ["acme"]
+
+    mock_fetch.return_value = None
+    mock_fetch.side_effect = [_mock_response(one), _mock_response(one)]
+    result = SmartRecruitersCollector(
+        config={"board_identifier": "Acme", "countries": ["France", "Germany"]}).collect()
+    assert [sorted(job[LISTING_SCOPES_KEY]) for job in result.jobs] == [
+        ["acme", "acme?country=fr"], ["acme", "acme?country=de"]]
+    assert sorted(result.complete_scopes or []) == ["acme?country=de", "acme?country=fr"]
+
+    mock_fetch.side_effect = [_mock_response(one), httpx.ConnectError("down")]
+    result = SmartRecruitersCollector(
+        config={"board_identifier": "Acme", "countries": ["France", "Germany"]}).collect()
+    assert result.complete_scopes == ["acme?country=fr"]
+    assert result.listing_complete is False
+
+    mock_fetch.side_effect = None
+    mock_fetch.return_value = _mock_response(one)
+    capped = SmartRecruitersCollector(config={"board_identifier": "Acme", "max_jobs": 5}).collect()
+    assert capped.complete_scopes == []

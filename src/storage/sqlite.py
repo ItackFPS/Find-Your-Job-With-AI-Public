@@ -6,6 +6,7 @@ import json
 import re
 import sqlite3
 from collections import defaultdict
+from collections.abc import Collection, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from typing import Any
 from src.models.job import Job
 from src.models.source import Source
 from src.storage.migrations import (
+    JOB_PROVENANCE_COLUMNS,
     JOB_PROVENANCE_DDL,
     JOBS_COLUMNS,
     JOBS_DATA_MIGRATIONS,
@@ -190,6 +192,7 @@ class Storage:
         # migrations recorded in db_migrations (src/storage/migrations.py).
         ensure_columns(conn, "jobs", JOBS_COLUMNS)
         conn.executescript(JOB_PROVENANCE_DDL)
+        ensure_columns(conn, "job_provenance", JOB_PROVENANCE_COLUMNS)
         # A large database is copied before its data migrations run (issue #86), unless the
         # version change above just did; without room for the copy they wait for a later start.
         if upgrade_backup != "failed" and (
@@ -366,7 +369,9 @@ class Storage:
         """Record where each stored offer was seen (issue #86): one ``job_provenance`` row
         per (offer, source in ``Job.sources``, its own source included), its first and
         latest sighting. The offer's own source keeps its id and URL; a source merged into
-        it by deduplication has neither. Returns the rows written."""
+        it by deduplication has neither. Each row's ``scopes`` (issue #287) become the listing
+        scopes that found the offer from that source this time (``Job.listing_scopes``); a
+        sighting without scopes keeps the stored ones. Returns the rows written."""
         conn = self._get_conn()
         when = seen_at.isoformat()
         rows = []
@@ -375,15 +380,18 @@ class Storage:
                 if not source:
                     continue
                 own = source == job.source
+                keys = sorted(set(job.listing_scopes.get(source) or ()))
                 rows.append((job.id, source, job.source_job_id if own else None,
-                             job.canonical_url if own else None, when, when))
+                             job.canonical_url if own else None, when, when,
+                             json.dumps(keys) if keys else None))
         conn.executemany(
-            """INSERT INTO job_provenance (job_id, source, source_job_id, url, first_seen_at, last_seen_at)
-               VALUES (?, ?, ?, ?, ?, ?)
+            """INSERT INTO job_provenance (job_id, source, source_job_id, url, first_seen_at, last_seen_at, scopes)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(job_id, source) DO UPDATE SET
                    last_seen_at = excluded.last_seen_at,
                    source_job_id = COALESCE(excluded.source_job_id, job_provenance.source_job_id),
-                   url = COALESCE(excluded.url, job_provenance.url)""",
+                   url = COALESCE(excluded.url, job_provenance.url),
+                   scopes = COALESCE(excluded.scopes, job_provenance.scopes)""",
             rows,
         )
         conn.commit()
@@ -415,6 +423,7 @@ class Storage:
     def apply_expiry(
         self, seen_ids: set[str], complete_sources: set[str], now: datetime, max_missed: int,
         stale_before: datetime | None = None,
+        complete_scopes: Mapping[str, Collection[str]] | None = None,
     ) -> dict[str, int]:
         """Mark offers expired after a run (issue #86), and active again when seen.
 
@@ -425,6 +434,13 @@ class Storage:
         ``expiry_reason``) once its end date (``valid_through``) has passed, or after
         ``max_missed`` missed runs in a row. An offer expired for either reason and seen
         again is active again; an offer the user reported stays expired.
+
+        ``complete_scopes`` (issue #287): per source of ``complete_sources``, the listing scopes
+        its collector read completely this run. For such a source, an offer counts a miss only
+        when one of the scopes recorded with its provenance (``job_provenance.scopes``) is among
+        them: an offer whose board or query was removed is not counted missing (it is carried and
+        turns stale). A provenance row without scopes (recorded before #287) and a source absent
+        from ``complete_scopes`` (its collector reports none) count per source, as before.
 
         ``stale_before`` (issue #253): an active offer not seen this run whose last collection
         (latest ``job_provenance.last_seen_at``, else ``discovered_at``) is older than this expires
@@ -447,7 +463,32 @@ class Storage:
                        OR (expiry_reason = 'valid_through' AND (valid_through IS NULL OR valid_through >= ?)))""",
             (when,),
         ).rowcount
-        if complete_sources:
+        scoped = {src: set(keys) for src, keys in (complete_scopes or {}).items() if src in complete_sources}
+        if complete_sources and scoped:
+            conn.execute("CREATE TEMP TABLE IF NOT EXISTS expiry_scope (source TEXT, scope TEXT, "
+                         "PRIMARY KEY (source, scope))")
+            conn.execute("CREATE TEMP TABLE IF NOT EXISTS expiry_scoped_source (source TEXT PRIMARY KEY)")
+            conn.execute("DELETE FROM expiry_scope")
+            conn.execute("DELETE FROM expiry_scoped_source")
+            conn.executemany("INSERT INTO expiry_scoped_source (source) VALUES (?)", [(s,) for s in scoped])
+            conn.executemany("INSERT OR IGNORE INTO expiry_scope (source, scope) VALUES (?, ?)",
+                             [(src, key) for src, keys in scoped.items() for key in keys])
+            marks = ",".join("?" * len(complete_sources))
+            out["missed"] = conn.execute(
+                f"""UPDATE jobs SET missed_runs = missed_runs + 1
+                    WHERE status = 'active' AND id NOT IN ({seen})
+                      AND EXISTS (SELECT 1 FROM job_provenance p
+                                  WHERE p.job_id = jobs.id AND p.source IN ({marks})
+                                    AND (p.scopes IS NULL OR NOT json_valid(p.scopes)
+                                         OR p.source NOT IN (SELECT source FROM expiry_scoped_source)
+                                         OR EXISTS (SELECT 1 FROM json_each(p.scopes) s
+                                                    JOIN expiry_scope e
+                                                      ON e.source = p.source AND e.scope = s.value)))""",
+                sorted(complete_sources),
+            ).rowcount
+            conn.execute("DELETE FROM expiry_scope")
+            conn.execute("DELETE FROM expiry_scoped_source")
+        elif complete_sources:
             marks = ",".join("?" * len(complete_sources))
             out["missed"] = conn.execute(
                 f"""UPDATE jobs SET missed_runs = missed_runs + 1

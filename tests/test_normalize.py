@@ -167,6 +167,19 @@ class TestSkillsAndDates:
         assert normalize_jobs("test", [raw], technology_vocabulary=vocab)[0].skills == ["sap"]
         assert normalize_job("test", raw).skills == ["sap"]   # default: the app's list
 
+    def test_ordinary_words_get_no_description_tags(self):
+        # Issue #337: "Shell" (a petrol station) and "Express" (a delivery) are not IT skills.
+        from src.discovery.presets import app_technology_vocabulary
+        from src.models.job import Job
+        from src.pipeline.normalize import tag_missing_skills
+
+        raw = {"title": "Caissier", "description": "Station Shell, livraison Express"}
+        vocab = app_technology_vocabulary()
+        assert normalize_job("test", raw, technology_vocabulary=vocab).skills == []
+        staged = Job(id="s", source="hellowork", title=raw["title"], description=raw["description"])
+        tag_missing_skills([staged], vocab)   # the staged HelloWork path (#338)
+        assert staged.skills == []
+
     def test_structured_skills_kept_without_a_technology_list(self):
         raw = {"title": "Infirmier", "skills": ["Soins"], "description": "SAP"}
         assert normalize_job("test", raw, technology_vocabulary=None).skills == ["Soins"]
@@ -284,3 +297,21 @@ class TestNormalizeJobsBatch:
         # None is not a dict so it causes a warning but should not crash
         # The batch returns what it can
         assert isinstance(jobs, list)
+
+
+def test_listing_scopes_move_to_the_job_not_the_payload() -> None:
+    """Issue #287: the scopes a collector lists under ``_listing_scopes`` become
+    ``Job.listing_scopes`` for that source and stay out of the stored raw payload."""
+    raw = {"title": "Développeur Python", "company": "Acme", "description": "Python",
+           "source_job_id": "1", "_listing_scopes": ["Beta", " beta ", "alpha"]}
+    job = normalize_job("greenhouse", raw)
+    assert job is not None
+    assert job.listing_scopes == {"greenhouse": ["alpha", "beta"]}
+    assert "_listing_scopes" not in job.raw_payload
+    assert job.raw_payload["title"] == "Développeur Python"
+
+    plain = {"title": "Développeur Python", "company": "Acme", "description": "Python", "source_job_id": "2"}
+    job = normalize_job("greenhouse", plain)
+    assert job is not None
+    assert job.listing_scopes == {}
+    assert job.raw_payload is plain

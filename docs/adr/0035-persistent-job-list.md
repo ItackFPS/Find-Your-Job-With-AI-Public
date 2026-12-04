@@ -20,14 +20,19 @@ the other hand, never expired.
 - A carried offer is not a sighting: it is not written back, does not reset its miss streak and does
   not refresh its provenance (`job_provenance.last_seen_at`).
 - An offer leaves the main list only because:
-  1. it expired: its end date passed (`valid_through`), it was missing from 3 complete listings
-     in a row (`not_seen`, issue #86), or no source collected it for `expire_after_days_unseen` days
+  1. it expired: its end date passed (`valid_through`), it was missing 3 runs in a row from a
+     listing that was read completely and had found it (`not_seen`, issues #86, #287), or no
+     source collected it for `expire_after_days_unseen` days
      (`stale`, default 30, `config/retention.yaml`), whatever its source;
   2. its source is off (inactive in `sources.yaml`, a removed type, or switched off by the user);
   3. the user hid it;
   4. the current profile rejects it;
   5. it is shown in the outside-criteria lane instead.
   Expiry is reversible when the offer is collected again. Nothing is deleted.
+- Expiry counts a miss per listing scope (#287): a Greenhouse board, a Lever site, a
+  SmartRecruiters company or country, a France Travail query. An offer whose board or query was
+  removed is carried and turns stale; offers recorded before #287 keep the per-source rule until
+  they are seen again.
 - A source that ran is incomplete when it failed, came back partial, reported a network outage,
   or is suspect: it completed with no offer although it returned offers the last time it ran
   (`suspect_empty`). Incomplete sources are named (`stats.incomplete_sources`); a run claims "nothing

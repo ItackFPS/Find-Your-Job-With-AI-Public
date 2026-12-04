@@ -566,3 +566,36 @@ class TestMultiLocationNotMerged:
         ]
         result = cross_source_deduplicate(jobs)
         assert len(result) == 3
+
+
+# ---------------------------------------------------------------------------
+# Listing scopes (issue #287)
+# ---------------------------------------------------------------------------
+
+def test_a_merged_duplicate_keeps_its_listing_scopes() -> None:
+    """A Greenhouse copy merged into a LinkedIn offer brings the scope that found it, so its
+    provenance row for greenhouse records it."""
+    kept = _job(source="linkedin", source_job_id="L1", canonical_url="https://acme.example/jobs/1",
+                content_hash="h-linkedin")
+    dup = _job(source="greenhouse", source_job_id="G1", canonical_url="https://acme.example/jobs/1",
+               content_hash="h-greenhouse", listing_scopes={"greenhouse": ["beta"]})
+    result = cross_source_deduplicate([kept, dup])
+    assert len(result) == 1
+    assert result[0].sources == ["linkedin", "greenhouse"]
+    assert result[0].listing_scopes == {"greenhouse": ["beta"]}
+
+
+def test_a_same_source_tier3_merge_does_not_lend_its_scopes() -> None:
+    """Tier 3 (company + title + location + type) can merge two different offers of the same
+    source (boards acme and acme-fr). The other offer's scope must not be lent to the kept one,
+    or a complete acme-fr would count misses for the acme offer."""
+    first = _job(source="greenhouse", source_job_id="A1", canonical_url="https://acme.example/a1",
+                 description="Python, FastAPI. Board acme.", content_hash="h-acme",
+                 listing_scopes={"greenhouse": ["acme"]})
+    second = _job(source="greenhouse", source_job_id="F1", canonical_url="https://acme.example/f1",
+                  description="Python, FastAPI. Board acme-fr.", content_hash="h-acme-fr",
+                  listing_scopes={"greenhouse": ["acme-fr"]})
+    result = cross_source_deduplicate([first, second])
+    assert len(result) == 1
+    assert result[0].source_job_id == "A1"
+    assert result[0].listing_scopes == {"greenhouse": ["acme"]}

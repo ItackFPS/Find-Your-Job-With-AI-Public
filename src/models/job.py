@@ -63,6 +63,9 @@ class Job(BaseModel):
     # All sources where this job was observed; populated by cross-source dedup.
     # The primary `source` field is always included here after deduplication.
     sources: list[str] = []
+    # In memory only (issue #287): per source, the listing scopes (board, site, query) that found
+    # the offer this run. Not a ``jobs`` column; stored as ``job_provenance.scopes``.
+    listing_scopes: dict[str, list[str]] = {}
     raw_payload: dict[str, Any] = {}
     content_hash: str = ""
     first_seen_at: datetime | None = None

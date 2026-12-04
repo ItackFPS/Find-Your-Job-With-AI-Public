@@ -222,6 +222,15 @@ def cross_source_deduplicate(
             kept = unique[keeper_idx]
             if job.source and job.source not in kept.sources:
                 kept.sources.append(job.source)
+            # The listing scopes that found the duplicate (issue #287), for its other sources only:
+            # tier 3 can merge a different offer of the kept offer's own source, whose scopes
+            # are not the kept offer's.
+            lent = {src: keys for src, keys in job.listing_scopes.items() if src != kept.source and keys}
+            if lent:
+                merged = dict(kept.listing_scopes)
+                for src, keys in lent.items():
+                    merged[src] = sorted(set(merged.get(src, [])) | set(keys))
+                kept.listing_scopes = merged
         else:
             # New unique job — record its index and initialize sources list.
             idx = len(unique)

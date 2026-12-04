@@ -511,3 +511,48 @@ class TestLeverPureHelpers:
     def test_company_name_derived_from_site(self) -> None:
         out = lv_map_job(LEVER_JOB, "my-startup", "My Startup")
         assert out["company"] == "My Startup"
+
+
+# ---------------------------------------------------------------------------
+# Listing scopes (issue #287)
+# ---------------------------------------------------------------------------
+
+def _not_found() -> httpx.HTTPStatusError:
+    err = MagicMock(spec=httpx.Response)
+    err.status_code = 404
+    return httpx.HTTPStatusError("Not Found", request=MagicMock(), response=err)
+
+
+@patch("src.collectors.greenhouse.GreenhouseCollector._enforce_rate_limit")
+def test_greenhouse_reports_board_scopes(_rl: MagicMock) -> None:
+    """Each offer carries the board that returned it; only the boards read to their end are
+    complete scopes; a capped collection reports none."""
+    from src.collectors.base import LISTING_SCOPES_KEY
+
+    ok = _mock_response(GREENHOUSE_RESPONSE)
+    with patch("src.collectors.greenhouse.GreenhouseCollector._fetch_with_retry",
+               side_effect=[ok, _not_found(), ok]):
+        result = GreenhouseCollector(config={"board_identifiers": [" Alpha ", "gone", "beta"]}).collect()
+    assert [job[LISTING_SCOPES_KEY] for job in result.jobs] == [["alpha"], ["beta"]]
+    assert sorted(result.complete_scopes or []) == ["alpha", "beta"]
+    assert result.listing_complete is False                      # unchanged: one board failed
+
+    with patch("src.collectors.greenhouse.GreenhouseCollector._fetch_with_retry", return_value=ok):
+        capped = GreenhouseCollector(config={"board_identifiers": ["alpha"], "max_jobs": 5}).collect()
+    assert capped.complete_scopes == []
+
+
+@patch("src.collectors.lever.LeverCollector._enforce_rate_limit")
+def test_lever_reports_site_scopes(_rl: MagicMock) -> None:
+    from src.collectors.base import LISTING_SCOPES_KEY
+
+    ok = _mock_response([LEVER_JOB])
+    with patch("src.collectors.lever.LeverCollector._fetch_with_retry",
+               side_effect=[ok, _not_found(), ok]):
+        result = LeverCollector(config={"sites": ["theodo", "gone", "Mistral"]}).collect()
+    assert [job[LISTING_SCOPES_KEY] for job in result.jobs] == [["theodo"], ["mistral"]]
+    assert sorted(result.complete_scopes or []) == ["mistral", "theodo"]
+
+    with patch("src.collectors.lever.LeverCollector._fetch_with_retry", return_value=ok):
+        capped = LeverCollector(config={"sites": ["theodo"], "max_jobs": 5}).collect()
+    assert capped.complete_scopes == []

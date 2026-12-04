@@ -23,7 +23,7 @@ from typing import Any
 
 import httpx
 
-from src.collectors.base import BaseCollector, CollectorResult
+from src.collectors.base import LISTING_SCOPES_KEY, BaseCollector, CollectorResult, listing_scope
 
 logger = logging.getLogger(__name__)
 
@@ -77,16 +77,22 @@ class SmartRecruitersCollector(BaseCollector):
             )
 
         url = _POSTINGS_URL_TEMPLATE.format(company=self.company_identifier)
+        # Listing scopes (issue #287): the company feed, or one scope per country pass. A country
+        # pass is a subset of the company feed, so its offers also list the company scope.
+        base = listing_scope(self.company_identifier)
+        complete: list[str] = []
 
         try:
             if self.countries:
                 codes = _country_names_to_codes(self.countries)
                 for code in codes:
-                    self._collect_pages(url, jobs, errors, extra_params={"country": code})
+                    scopes = [listing_scope(f"{base}?country={code}"), base]
+                    if self._collect_pages(url, jobs, errors, extra_params={"country": code}, scopes=scopes):
+                        complete.append(scopes[0])
                     if self.max_jobs is not None and len(jobs) >= self.max_jobs:
                         break
-            else:
-                self._collect_pages(url, jobs, errors, extra_params={})
+            elif self._collect_pages(url, jobs, errors, extra_params={}, scopes=[base]):
+                complete.append(base)
 
         except (httpx.HTTPError, RuntimeError, json.JSONDecodeError) as exc:
             errors.append(f"Collection failed: {exc}")
@@ -96,6 +102,7 @@ class SmartRecruitersCollector(BaseCollector):
         return CollectorResult(
             source_name="smartrecruiters", jobs=jobs, errors=errors, duration_seconds=duration,
             listing_complete=not errors and self.max_jobs is None,
+            complete_scopes=sorted(set(complete)) if self.max_jobs is None else [],
         )
 
     def _collect_pages(
@@ -104,8 +111,11 @@ class SmartRecruitersCollector(BaseCollector):
         jobs: list[dict[str, Any]],
         errors: list[str],
         extra_params: dict[str, str],
-    ) -> None:
-        """Paginate through one filtered postings feed, appending into ``jobs``."""
+        scopes: list[str] | None = None,
+    ) -> bool:
+        """Paginate through one filtered postings feed, appending into ``jobs``; each offer lists
+        ``scopes`` (issue #287). True when the feed was read to its end with no new error."""
+        errors_before = len(errors)
         limit = 100
         offset = 0
         while True:
@@ -118,21 +128,24 @@ class SmartRecruitersCollector(BaseCollector):
 
             if not isinstance(data, dict) or "content" not in data:
                 errors.append(f"Unexpected API response format: {type(data)}")
-                return
+                return False
 
             content = data.get("content") or []
             for raw in content:
                 if isinstance(raw, dict):
-                    jobs.append(self._normalize_fields(raw, self.company_identifier))
+                    out = self._normalize_fields(raw, self.company_identifier)
+                    if scopes:
+                        out[LISTING_SCOPES_KEY] = list(scopes)
+                    jobs.append(out)
                 else:
                     errors.append(f"Skipping non-dict job entry: {type(raw)}")
                 if self.max_jobs is not None and len(jobs) >= self.max_jobs:
-                    return
+                    return False
 
             total_found = data.get("totalFound", 0)
             offset += limit
             if len(content) < limit or offset >= total_found:
-                return
+                return len(errors) == errors_before
 
     @staticmethod
     def _normalize_fields(raw: dict[str, Any], company_identifier: str | None) -> dict[str, Any]:

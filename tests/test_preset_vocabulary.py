@@ -24,7 +24,7 @@ from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline.filter import load_filters
 from src.pipeline.scoring import _score_domain_relevance, build_scoring_config, load_scoring_config
-from src.requirements.principal_skill import detect_missing_principal_skills
+from src.requirements.principal_skill import detect_missing_principal_skills, extract_known_technologies
 from src.requirements.vocabulary import parse_technologies
 from src.storage.runs import RunStorage
 from src.storage.sqlite import Storage
@@ -187,6 +187,16 @@ def test_the_it_preset_carries_the_technology_word_list() -> None:
     assert ".net" in {name for name, _ in v.attached_suffix}
 
 
+def test_the_it_preset_gates_ambiguous_free_text_words() -> None:
+    v = IT.technologies
+    assert v is not None
+    gated = dict(v.free_text_context)
+    for token in ("spring", "express", "rails", "play", "helm", "shell", "rest", "spark"):
+        assert gated.get(token), token
+    noise = {"echo", "fiber", "gin", "tokio", "next", "ts", "assembly", "groovy", "electron", "jakarta"}
+    assert noise <= v.free_text_excluded
+
+
 def test_src_requirements_holds_no_technology_word_list() -> None:
     tokens = _technology_tokens()
     assert tokens, "the IT preset carries no technology word list"
@@ -250,6 +260,18 @@ def test_two_gate_presets_merge_their_lists(tmp_path: Path) -> None:
     assert vocab is not None
     assert [name for name, _ in vocab.languages] == ["zig", "nim"]
     assert detect_missing_principal_skills("Zig / Nim Developer", [], vocab) == ["zig", "nim"]
+
+
+def test_two_gate_presets_merge_their_free_text_context(tmp_path: Path) -> None:
+    preset = ("applies_to_domains: [devops]\nrequirements:\n  technology_gate: true\n"
+              "  technologies:\n    languages: {{java: [java]}}\n    platforms: [shell]\n"
+              "    free_text_context: {{shell: [{qualifier}]}}\n")
+    cfg = _preset_dir(tmp_path, {"a": preset.format(qualifier="bash"), "b": preset.format(qualifier="unix")})
+    vocab = technology_vocabulary(_DEVOPS, cfg)
+    assert vocab is not None
+    assert extract_known_technologies("Station Shell", vocab) == []
+    assert extract_known_technologies("Shell et bash", vocab) == ["shell"]
+    assert extract_known_technologies("Shell Unix", vocab) == ["shell"]
 
 
 def test_non_gate_profile_gets_no_vocabulary() -> None:

@@ -197,8 +197,19 @@ Greenhouse, Lever, SmartRecruiters), with no error, no request cap, at least one
 yield anomaly. Sources that read a first page or the newest results (France Travail web shows
 20 offers per page, the one-page APIs, the feeds) and HelloWork never count a miss;
 their offers expire by end date or user report only. Every offer collected counts as seen,
-including one that failed validation or was merged as a duplicate. Known gap: an offer found
-by a query or board the user later removed is still counted missing by a complete source.
+including one that failed validation or was merged as a duplicate.
+
+Within such a source, a miss counts per listing scope (issue #287). Each offer's provenance
+records the scopes that found it at its latest sighting (`job_provenance.scopes`): the
+Greenhouse board token, the Lever site, the SmartRecruiters company (`<company>`) or country
+pass (`<company>?country=<cc>`, which also records `<company>`), the France Travail query work
+keys (every query that returned it; a département partition `<query> [dép. <code>]` also
+records `<query>`). The collector reports the scopes it read to their end
+(`CollectorResult.complete_scopes`, none when `max_jobs` is set), and an unseen offer gets a
+miss only when one of its recorded scopes is among them. An offer whose board or query was
+removed is therefore carried and expires `stale` after `expire_after_days_unseen`. Offers
+recorded before #287 (no scopes) and sources whose collector reports no scopes keep the
+per-source rule.
 
 Schema changes live in `src/storage/migrations.py`: additive columns (`ensure_columns`) and
 named one-shot data migrations recorded in `db_migrations`. Before data migrations run on a
@@ -226,7 +237,9 @@ not use the local LLM (`use_ai` false).
 
 Every schedule's "day" (issue #80) is the period starting at the latest local
 `background.daily_time` from `data/settings.json` (default 08:00, system clock and its DST
-rules; `period_start` in `src/scheduler/service.py`), and retries count per period.
+rules; `period_start` in `src/scheduler/service.py`), and retries count per period. A run
+that completed up to 12 hours before a period starts (`COMPLETED_RUN_GRACE`, issue #288) counts
+for that period: a catch-up at 07:30 is not followed by the 08:00 run. Failed runs never count.
 `background.enabled: false` stops every automatic run; manual ones still work.
 `GET/PUT /api/settings/background` read and change both.
 

@@ -324,7 +324,8 @@ class HelloWorkScanner:
                 for raw in raw_jobs:
                     try:
                         # No profile here, so no description tags (the staging row
-                        # keeps no skills anyway).
+                        # keeps no skills anyway): the pipeline run tags the staged offers
+                        # with the profile's technology list (issue #338).
                         job = normalize_job("hellowork", raw, technology_vocabulary=None)
                     except (ValueError, TypeError, KeyError) as exc:
                         logger.warning("HelloWork: failed to normalize a job during scan %s: %s", scan_id, exc)

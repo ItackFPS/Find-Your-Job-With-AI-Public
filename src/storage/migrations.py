@@ -213,6 +213,14 @@ JOB_PROVENANCE_DDL = """
             CREATE INDEX IF NOT EXISTS idx_job_provenance_source ON job_provenance(source);
         """
 
+# Columns added to ``job_provenance`` after its first release (all nullable).
+JOB_PROVENANCE_COLUMNS: dict[str, str] = {
+    # The listing scopes (board, site, query; src/collectors/base.py ``listing_scope``) that found
+    # the offer at its latest sighting from that source, as a JSON array (issue #287). NULL:
+    # unknown (recorded before #287, or by a collector that reports no scopes).
+    "scopes": "TEXT",
+}
+
 JOBS_DATA_MIGRATIONS: tuple[DataMigration, ...] = (
     # Purge stale rows that have no canonical_url from sources that always provide one.
     # These rows were stored before the canonical_url column existed. EURES is excluded —

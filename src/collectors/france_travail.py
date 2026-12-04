@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx
 
-from src.collectors.base import BaseCollector, CollectorResult
+from src.collectors.base import LISTING_SCOPES_KEY, BaseCollector, CollectorResult, listing_scope
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +247,8 @@ class FranceTravailCollector(BaseCollector):
         # Search parameters of a partition work key ("<query> [dép. 63]") that is not a
         # plain motsCles query.
         self._work_params: dict[str, dict[str, str]] = {}
+        # Offer id -> the work keys (``listing_scope``) that returned it this run (issue #287).
+        self._offer_scopes: dict[str, list[str]] = {}
         # max_workers: concurrency for independent queries (1 = sequential).
         self._max_workers: int = int(config.get("max_workers", 4))
 
@@ -256,6 +258,7 @@ class FranceTravailCollector(BaseCollector):
         jobs: list[dict[str, Any]] = []
         metadata: dict[str, Any] = {}
         listing_complete = False
+        complete_scopes: list[str] = []
 
         if not self.client_id or not self.client_secret:
             errors.append(
@@ -310,12 +313,20 @@ class FranceTravailCollector(BaseCollector):
             # every query paginated to its end: none saturated, capped or failed
             listing_complete = self.max_jobs is None and all(
                 s.get("stop_reason") == "exhausted" for s in per_query_status.values())
+            # the work keys read to their end (issue #287); none under a cap
+            if self.max_jobs is None:
+                complete_scopes = sorted({listing_scope(k) for k, s in per_query_status.items()
+                                          if s.get("stop_reason") == "exhausted"})
 
             for raw in raw_jobs:
                 if not isinstance(raw, dict):
                     errors.append(f"Skipping non-dict entry: {type(raw)}")
                     continue
-                jobs.append(self._normalize_fields(raw))
+                out = self._normalize_fields(raw)
+                scopes = self._offer_scopes.get(raw.get("id") or "")
+                if scopes:
+                    out[LISTING_SCOPES_KEY] = list(scopes)
+                jobs.append(out)
         except FranceTravailAuthError as exc:
             metadata["auth_failure"] = exc.reason_key
             errors.append(f"Collection failed: {exc}")
@@ -331,6 +342,7 @@ class FranceTravailCollector(BaseCollector):
             duration_seconds=duration,
             metadata=metadata,
             listing_complete=listing_complete and not errors,
+            complete_scopes=complete_scopes,
         )
 
     # -- OAuth2 ---------------------------------------------------------------
@@ -446,6 +458,7 @@ class FranceTravailCollector(BaseCollector):
         """
         all_jobs: list[dict[str, Any]] = []
         seen_ids: set[str] = set()
+        self._offer_scopes = {}
         per_query_stats: dict[str, int] = {}
         per_query_status: dict[str, dict] = {}
         query_errors: list[str] = []
@@ -537,6 +550,13 @@ class FranceTravailCollector(BaseCollector):
                 }
                 continue
 
+            # Listing scopes (issue #287): every work key that returned an offer, duplicates
+            # included. A département partition is a subset of its parent query, so its offers
+            # also list the parent.
+            scopes = [listing_scope(query)]
+            if is_partition and query in self._work_params and parent_query:
+                scopes.append(listing_scope(parent_query))
+
             # Cross-query dedup by job ID.
             new_unique: list[dict[str, Any]] = []
             for job in raw:
@@ -544,6 +564,9 @@ class FranceTravailCollector(BaseCollector):
                     new_unique.append(job)
                     continue
                 job_id = job.get("id") or ""
+                if job_id:
+                    known = self._offer_scopes.setdefault(job_id, [])
+                    known.extend(s for s in scopes if s not in known)
                 if job_id and job_id in seen_ids:
                     continue
                 if job_id:

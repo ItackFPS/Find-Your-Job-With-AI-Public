@@ -194,3 +194,30 @@ def test_a_large_database_is_copied_only_once_during_an_upgrade(tmp_path: Path, 
     monkeypatch.setattr("src.storage.migrations.BACKUP_MIN_BYTES", 0)
     _init(db).close()
     assert len(list((tmp_path / "backups").iterdir())) == 1
+
+
+def test_an_old_job_provenance_gains_the_scopes_column(tmp_path: Path) -> None:
+    """Issue #287: ``job_provenance.scopes`` is added to an existing database, rows kept with NULL
+    scopes (recorded before the fix), and nothing is recorded as a data migration."""
+    from src.storage.migrations import JOB_PROVENANCE_COLUMNS
+
+    db = tmp_path / "jobs.db"
+    _init(db).close()
+    conn = sqlite3.connect(str(db))
+    conn.execute("ALTER TABLE job_provenance DROP COLUMN scopes")
+    conn.execute("INSERT INTO job_provenance (job_id, source, first_seen_at, last_seen_at) "
+                 "VALUES ('j1', 'greenhouse', '2026-11-01', '2026-11-02')")
+    migrations_before = {r[0] for r in conn.execute("SELECT name FROM db_migrations")}
+    conn.commit()
+    conn.close()
+
+    conn = _init(db)
+    assert set(JOB_PROVENANCE_COLUMNS) <= set(_columns(conn, "job_provenance"))
+    assert conn.execute("SELECT job_id, source, last_seen_at, scopes FROM job_provenance").fetchall() == [
+        ("j1", "greenhouse", "2026-11-02", None)]
+    assert {r[0] for r in conn.execute("SELECT name FROM db_migrations")} == migrations_before
+    columns = _columns(conn, "job_provenance")
+    conn.close()
+    conn = _init(db)                                     # idempotent: nothing added again
+    assert _columns(conn, "job_provenance") == columns
+    conn.close()
