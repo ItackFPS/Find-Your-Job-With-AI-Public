@@ -4,7 +4,7 @@ Every open issue of `ItackFPS/Find-Your-Job-With-AI-Public` has a row (owner con
 Maintained by the `/issue-run` orchestrator only; refreshed against GitHub at session start,
 after every push to `main` and at session end. Statuses and lifecycle: [`README.md`](README.md).
 
-Last refresh: 2026-12-04 — open issues on GitHub: 37, rows below: 37.
+Last refresh: 2026-12-04 — open issues on GitHub: 31, rows below: 31.
 
 Classification and priority are preliminary (from labels and the `[P0]`–`[P3]` title prefix)
 until an issue is investigated. Work is pushed directly to `main` (no PRs since 2026-12-02).
@@ -23,16 +23,12 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#272](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/272) | [P2] Experience and seniority evidence (P-025 remainder) | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#273](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/273) | [P2] Measure France Travail web description length on stored offers | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#276](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/276) | [P3] Profile v1 fields still drive the hard filter | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#277](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/277) | [P3] ai/storage.py and linkedin/staging.py swallow OperationalError | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#278](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/278) | [P3] Proposal: read employers' boards found in collected offers | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#279](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/279) | [P3] Dashboard: freeze-aware empty-state run link and scanner control | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#280](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/280) | [P3] Work down the mypy baseline | Tech debt | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#281](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/281) | [P1] Validate ranking relevance of the final list across profiles | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
 | [#282](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/282) | [P2] Verify that profile changes propagate to discovery, filters and the list | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#284](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/284) | [P2] Proposal: keep user data outside the installation folder | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#286](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/286) | [P2] Verify lab isolation and the approve / rollback / deactivate workflow | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#287](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/287) | [P3] Expiry counts an offer missing after its query or board was removed | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#288](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/288) | [P3] A startup catch-up run can be followed within the hour by the next period's run | Bug | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#289](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/289) | [P3] Clean derived-table orphans and legacy inactive rows (data hygiene) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#290](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/290) | [P2] Proposal: import a CV to draft the profile | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#291](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/291) | [P3] Proposal: AI setup in the app and grounded offer analysis (2.1) | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
@@ -47,14 +43,18 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#300](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/300) | [P3] Proposal: check for application updates | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | [P3] France Travail credentials in the UI when API access reopens | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
-| [#338](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/338) | [P3] HelloWork staging drops the skills field | Bug | P3 | Pending investigation | — | — | — | 2026-12-03 |
 | [#339](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/339) | [P3] Code-sign the Windows installer after 2.0 | Enhancement | P3 | Pending investigation (needs a certificate) | — | — | — | 2026-12-04 |
 
 ## Recently closed
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#287](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/287) | [P3] Expiry counts an offer missing after its query or board was removed | Pushed to main (Big: Red Team plan APPROVE R3, implementation APPROVE R1) | — | `c460018..19a2d83` | 2026-12-04 |
+| [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Pushed to main (Medium: Red Team plan APPROVE R1) | — | `4c4d2d5, f942b72` | 2026-12-04 |
+| [#338](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/338) | [P3] HelloWork staging drops the skills field | Pushed to main (Small, no Red Team; owner: derive at run time) | — | `b0b8e82` | 2026-12-04 |
+| [#288](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/288) | [P3] A startup catch-up run can be followed within the hour by the next period's run | Pushed to main (Small, no Red Team; owner: 12 h grace) | — | `75b471e` | 2026-12-04 |
+| [#279](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/279) | [P3] Dashboard: freeze-aware empty-state run link and scanner control | Pushed to main (Small, no Red Team) | — | `e468691` | 2026-12-04 |
+| [#277](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/277) | [P3] ai/storage.py and linkedin/staging.py swallow OperationalError | Pushed to main (Small, no Red Team) | — | `26a3410` | 2026-12-04 |
 | [#264](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/264) | [P1] Labelling: auditor-sample spot-check and real-v3 labels | Closed as not planned: owner decision 2026-12-04 | — | — | 2026-12-04 |
 | [#285](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/285) | [P2] Decide on code signing for the Windows installer | Closed on GitHub: owner decided not to sign for 2.0 (README already documents SHA-256); follow-up #339 | — | — | 2026-12-04 |
 | [#266](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/266) | [P2] Remove remaining IT-specific vocabulary from src/ (#179 follow-up) | Pushed to main: batch 2026-12-02 (6fd9eb7, 79419a2, b260b9b) + AC2/AC3 word-list move ([issue-266-ac2-plan](plans/issue-266-ac2-plan.md)): plan R1–R2 REQUEST_CHANGES, R3 APPROVE; implementation R1 APPROVE | — | cdb45cf, 39e735f, b6f89cf | 2026-12-03 |

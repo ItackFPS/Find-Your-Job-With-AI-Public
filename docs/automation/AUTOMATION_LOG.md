@@ -313,3 +313,24 @@ The word-list move changes no gate decision. The golden file is the same whether
   in code; presets missing from the strategy manifest hash; `presets/*.local.yaml` loaded as presets;
   hash-seed order dependence in `_extract_skill_importance`.
 - Owner, 2026-12-03, on the proposed follow-ups: "the 1,2" → created #337 (common-word tags) and #338 (HelloWork staging drops skills).
+
+## 2026-12-04 — /issue-run: bugs by priority (#277, #279, #287, #288, #337, #338)
+Owner answers, 2026-12-04 (chat):
+- Push target: "main (Recommended)".
+- #288: "12 h grace window (Recommended)" — completed run within 12 h before daily time counts for the new period; manual/adopted runs too; failed runs don't count; fixed constant.
+- #337: "Hybrid (Recommended)" — exclude noise words (echo, fiber, gin, tokio, next, ts, assembly, groovy, electron, jakarta); context-gate spring, express, rails, play, helm, shell, rest, spark. Golden: "Yes, regenerate (Recommended)".
+- #337/#338 stored tags: "Let them fade (Recommended)" — no backfill.
+- #287: "Fix, all 4 collectors (Recommended)" — removed-scope offers carried, expire as stale; pre-fix offers keep source-level counting until seen again.
+- #279: "Plain text + disable scan (Recommended)" — empty-state text without link while frozen; Scan now/Resume disabled while HelloWork frozen; Pause enabled.
+- #338: "Derive at run time (Recommended)" — guard vocabulary None.
+Sizes: #277 S, #279 S, #288 S, #338 S, #337 M, #287 B.
+- #287 follow-up, owner 2026-12-04: partly read source → "No, keep today's rule (Recommended)".
+- Environment: Linux cloud session; `D:/fyjc` absent (used `python`); `scripts/registry_refresh.py` fails here (`gh issue list` is GraphQL, refused) → registry rows moved by hand, open count checked via REST (31 = 31). `compare_failures.py`: NO BASELINE for linux; full suite run by hand instead: 46 failures, all environmental (42 semantic model downloads blocked by proxy, decision_audit_query_plan x2, lab_promotion_authority x1, api_peer_guard x1), same set on every change.
+- Pushed to main:
+  - #277 `26a3410` fix(ai) — ensure_columns instead of swallowing OperationalError (Small).
+  - #279 `e468691` fix(frontend) — freeze-aware empty-state link and HelloWork Scan/Resume (Small).
+  - #288 `75b471e` fix(scheduler) — COMPLETED_RUN_GRACE 12 h (Small). Note: by the owner's rule a manual/retry run completed after 20:00 also covers the next 08:00 period.
+  - #338 `b0b8e82` fix(pipeline) — tag staged HelloWork offers at run time (Small).
+  - #337 `4c4d2d5`, `f942b72` — free_text_context + exclusions; golden diff: cases 138 (rails), 151 (assembly) lost. Red Team plan round 1 APPROVE (medium; F1–F6 non-blocking, dispositions in plan).
+  - #287 `c460018`, `fd167c4`, `791ec1e`, `19a2d83` — per-scope expiry misses. Red Team plan: R1 REQUEST_CHANGES (F1–F7), R2 REQUEST_CHANGES (F8, F9), R3 APPROVE (F10 low); implementation R1 APPROVE at 4740f74 (F11 low, optional: greenhouse/lever `_collect_*` return True after the max_jobs cap; no effect). Clean rebase onto f942b72, identical range-diff → pushed 19a2d83.
+- Proposed separate issues (not created): Dashboard maps every start-run 409 to "already running" (also the freeze refusal); Onboarding's startRun after setup not checked against the freeze; #337 follow-up: title role words as an extra context qualifier; #287 follow-up: count misses for completely read scopes of a partially read source (owner said keep today's rule for now); a Linux known-failures baseline for compare_failures; registry_refresh.py via REST for cloud sessions.
