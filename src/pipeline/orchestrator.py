@@ -302,7 +302,7 @@ def run_pipeline(
         load_filters,
         load_profile,
     )
-    from src.pipeline.normalize import normalize_jobs
+    from src.pipeline.normalize import normalize_jobs, tag_missing_skills
     from src.pipeline.preflight import run_preflight
     from src.pipeline.scoring import (
         build_scoring_config,
@@ -621,6 +621,10 @@ def run_pipeline(
         # runs on its own daily schedule (src/hellowork/scanner.py), never
         # inside this pipeline run.
         if prefetched_hellowork_jobs:
+            # The scanner normalized them without a profile and staging keeps no skills, so
+            # tag them here with the profile's technology list, as normalize_job does for
+            # the other sources (issue #338). None (no technology preset) tags nothing.
+            tag_missing_skills(prefetched_hellowork_jobs, description_vocabulary)
             all_jobs.extend(prefetched_hellowork_jobs)
             stats.by_source["hellowork"] = {
                 "collected": len(prefetched_hellowork_jobs),

@@ -26,6 +26,33 @@ logger = logging.getLogger(__name__)
 APP_VOCABULARY: Any = object()
 
 
+def description_skills(title: str, description: str, technology_vocabulary: Any = APP_VOCABULARY) -> list[str]:
+    """Technologies of ``technology_vocabulary`` found in the offer's title and description.
+
+    The skills fallback for offers without structured skills. ``None`` tags nothing (the
+    profile has no technology list, or no profile is loaded); ``APP_VOCABULARY`` uses the
+    app's own list.
+    """
+    if technology_vocabulary is None:
+        return []
+    vocabulary = None if technology_vocabulary is APP_VOCABULARY else technology_vocabulary
+    return extract_known_technologies(f"{title} {description}", vocabulary)
+
+
+def tag_missing_skills(jobs: list[Job], technology_vocabulary: "TechnologyVocabulary | None") -> None:
+    """Fill, in place, the empty ``skills`` of already-built jobs with :func:`description_skills`.
+
+    For offers that reach the pipeline as ``Job`` objects without going through
+    :func:`normalize_job` with the profile's list (the HelloWork staging snapshot, issue #338).
+    Existing skills are kept; ``None`` tags nothing.
+    """
+    if technology_vocabulary is None:
+        return
+    for job in jobs:
+        if not job.skills:
+            job.skills = description_skills(job.title, job.description or "", technology_vocabulary)
+
+
 class _HTMLStripper(HTMLParser):
     """Minimal HTML parser that strips tags and preserves readable text structure."""
 
@@ -159,9 +186,8 @@ def normalize_job(
     # pipeline passes the profile's list (src.discovery.presets.technology_vocabulary),
     # which is None for a profile whose preset has no technology list (e.g. healthcare):
     # then no tags, so a nurse offer mentioning "SAP" is not tagged as an IT skill.
-    if not skills and technology_vocabulary is not None:
-        vocabulary = None if technology_vocabulary is APP_VOCABULARY else technology_vocabulary
-        skills = extract_known_technologies(f"{title} {description}", vocabulary)
+    if not skills:
+        skills = description_skills(title, description, technology_vocabulary)
 
 
     # Publication date — collectors may surface this as 'published_at'
