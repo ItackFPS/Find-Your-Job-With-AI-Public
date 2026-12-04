@@ -45,6 +45,8 @@ class TechnologyVocabulary:
     attached_suffix: tuple[tuple[str, tuple[str, ...]], ...] = ()
     skill_aliases: tuple[tuple[str, tuple[str, ...]], ...] = ()
     free_text_excluded: frozenset[str] = frozenset()
+    # (technology, qualifiers): tagged from free text only when a qualifier is in the same text.
+    free_text_context: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     # Derived once in __post_init__.
     known_technologies: frozenset[str] = field(init=False)
@@ -55,6 +57,7 @@ class TechnologyVocabulary:
     role_adjacent_patterns: tuple[tuple[str, tuple[re.Pattern[str], ...]], ...] = field(init=False)
     attached_suffix_patterns: tuple[tuple[str, re.Pattern[str]], ...] = field(init=False)
     free_text_patterns: tuple[tuple[str, re.Pattern[str]], ...] = field(init=False)
+    free_text_context_patterns: dict[str, re.Pattern[str]] = field(init=False)
 
     def __post_init__(self) -> None:
         known: set[str] = set()
@@ -100,6 +103,11 @@ class TechnologyVocabulary:
             for token in sorted(known)
             if token not in self.free_text_excluded
         ))
+        set_(self, "free_text_context_patterns", {
+            token: re.compile(r"(?<![a-z0-9])(?:" + _alternation(qualifiers) + r")(?![a-z0-9])")
+            for token, qualifiers in self.free_text_context
+            if qualifiers
+        })
 
     def variants_of(self, language: str) -> frozenset[str]:
         """Spelling variants of ``language``, or the name alone when the list does not have it."""
@@ -181,6 +189,9 @@ def parse_technologies(raw: Any) -> TechnologyVocabulary | None:
         ),
         skill_aliases=tuple(_alias_items(raw.get("skill_aliases"))),
         free_text_excluded=frozenset(_words(raw.get("free_text_excluded"))),
+        free_text_context=tuple(
+            (name, qualifiers) for name, qualifiers in _alias_items(raw.get("free_text_context")) if qualifiers
+        ),
     )
 
 
@@ -237,6 +248,10 @@ def merge(vocabularies: Iterable[TechnologyVocabulary]) -> TechnologyVocabulary:
     for v in vocabs:
         for name, roles in v.attached_suffix:
             suffix[name] = _merge_words([suffix.get(name, ()), roles])
+    context: dict[str, tuple[str, ...]] = {}
+    for v in vocabs:
+        for name, qualifiers in v.free_text_context:
+            context[name] = _merge_words([context.get(name, ()), qualifiers])
     return TechnologyVocabulary(
         languages=_merge_sets(v.languages for v in vocabs),
         families=_merge_sets(v.families for v in vocabs),
@@ -249,4 +264,5 @@ def merge(vocabularies: Iterable[TechnologyVocabulary]) -> TechnologyVocabulary:
             (k, tuple(sorted(v))) for k, v in _merge_sets(v.skill_aliases for v in vocabs)
         ),
         free_text_excluded=frozenset().union(*(v.free_text_excluded for v in vocabs)),
+        free_text_context=tuple(context.items()),
     )

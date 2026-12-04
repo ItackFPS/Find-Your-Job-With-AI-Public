@@ -114,11 +114,17 @@ def extract_known_technologies(text: str, vocabulary: "TechnologyVocabulary | No
     Stats page use, minus the vocabulary's ``free_text_excluded`` words
     (technologies that are also ordinary words, which title-only gating
     handles through role-word context), so a job gets tagged with a technology
-    only if the pipeline would recognise it as one elsewhere too.
+    only if the pipeline would recognise it as one elsewhere too. A technology listed in the
+    vocabulary's ``free_text_context`` is tagged only when one of its qualifiers is also in the
+    text (a technology that is also an ordinary word needs IT context, issue #337).
     """
     norm = _norm(text)
-    patterns = resolve_vocabulary(vocabulary).free_text_patterns
-    return sorted(token for token, pattern in patterns if pattern.search(norm))
+    vocab = resolve_vocabulary(vocabulary)
+    context = vocab.free_text_context_patterns
+    return sorted(
+        token for token, pattern in vocab.free_text_patterns
+        if pattern.search(norm) and ((ctx := context.get(token)) is None or ctx.search(norm))
+    )
 
 
 def _norm(text: str) -> str:
