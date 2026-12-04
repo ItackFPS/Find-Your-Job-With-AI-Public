@@ -8,6 +8,8 @@ same text.
 
 from __future__ import annotations
 
+import pytest
+
 from src.requirements.principal_skill import extract_known_technologies
 from src.requirements.vocabulary import merge, parse_technologies
 
@@ -61,3 +63,53 @@ def test_merge_unions_qualifiers_and_keeps_a_gate() -> None:
     assert both.free_text_context == (("shell", ("bash", "linux")),)
     assert extract_known_technologies("Shell sous Linux", both) == ["linux", "shell"]
     assert extract_known_technologies("Shell et bash", both) == ["bash", "shell"]
+
+
+# -- the app's (IT preset) list ------------------------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "écho doppler",
+    "fiber to the home",
+    "Station Shell",
+    "livreur Express",
+    "play time, temps de rest",
+    "Spring menu, next week",
+    "Helm, Rails de guidage",
+    "Gin tonic et tokio hotel",
+    "TS ligne 5, Electron libre, assembly générale, Groovy party, Jakarta",
+    "Spark plug mécanicien",
+    "Play a key role in our framework",
+    "Station Shell, description du poste",
+])
+def test_ordinary_words_are_not_tagged(text: str) -> None:
+    assert extract_known_technologies(text) == []
+
+
+def test_api_and_cloud_stay_as_today() -> None:
+    assert extract_known_technologies("cloud et API") == ["api", "cloud"]
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Développeur Java Spring Boot", ["java", "spring", "spring boot"]),
+    ("Node.js / Express.js", ["express", "express.js", "node.js"]),
+    ("Développeur Node / Express", ["express"]),
+    ("shell scripting et bash", ["bash", "shell"]),
+    ("Expérience Linux et shell", ["linux", "shell"]),
+    ("API REST", ["api", "rest"]),
+    ("Helm charts sur Kubernetes", ["helm", "kubernetes"]),
+    ("Ruby on Rails", ["rails", "ruby", "ruby on rails"]),
+    ("Développeur Ruby / Rails", ["rails", "ruby"]),
+    ("Scala Play Framework", ["play", "scala"]),
+    ("Data engineer Scala / Spark", ["scala", "spark"]),
+    ("PySpark et Spark", ["spark"]),
+    ("Spark en environnement big-data", ["spark"]),
+    ("Spring Framework", ["spring"]),
+    ("Kotlin + Spring", ["kotlin", "spring"]),
+])
+def test_it_context_keeps_the_tags(text: str, expected: list[str]) -> None:
+    assert extract_known_technologies(text) == expected
+
+
+def test_excluded_words_keep_their_multiword_forms() -> None:
+    assert extract_known_technologies("Next.js et React") == ["next.js", "react"]
+    assert extract_known_technologies("Développeur TypeScript") == ["typescript"]

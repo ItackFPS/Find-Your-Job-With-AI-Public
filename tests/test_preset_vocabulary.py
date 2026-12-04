@@ -187,6 +187,16 @@ def test_the_it_preset_carries_the_technology_word_list() -> None:
     assert ".net" in {name for name, _ in v.attached_suffix}
 
 
+def test_the_it_preset_gates_ambiguous_free_text_words() -> None:
+    v = IT.technologies
+    assert v is not None
+    gated = dict(v.free_text_context)
+    for token in ("spring", "express", "rails", "play", "helm", "shell", "rest", "spark"):
+        assert gated.get(token), token
+    noise = {"echo", "fiber", "gin", "tokio", "next", "ts", "assembly", "groovy", "electron", "jakarta"}
+    assert noise <= v.free_text_excluded
+
+
 def test_src_requirements_holds_no_technology_word_list() -> None:
     tokens = _technology_tokens()
     assert tokens, "the IT preset carries no technology word list"

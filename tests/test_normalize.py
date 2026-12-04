@@ -167,6 +167,19 @@ class TestSkillsAndDates:
         assert normalize_jobs("test", [raw], technology_vocabulary=vocab)[0].skills == ["sap"]
         assert normalize_job("test", raw).skills == ["sap"]   # default: the app's list
 
+    def test_ordinary_words_get_no_description_tags(self):
+        # Issue #337: "Shell" (a petrol station) and "Express" (a delivery) are not IT skills.
+        from src.discovery.presets import app_technology_vocabulary
+        from src.models.job import Job
+        from src.pipeline.normalize import tag_missing_skills
+
+        raw = {"title": "Caissier", "description": "Station Shell, livraison Express"}
+        vocab = app_technology_vocabulary()
+        assert normalize_job("test", raw, technology_vocabulary=vocab).skills == []
+        staged = Job(id="s", source="hellowork", title=raw["title"], description=raw["description"])
+        tag_missing_skills([staged], vocab)   # the staged HelloWork path (#338)
+        assert staged.skills == []
+
     def test_structured_skills_kept_without_a_technology_list(self):
         raw = {"title": "Infirmier", "skills": ["Soins"], "description": "SAP"}
         assert normalize_job("test", raw, technology_vocabulary=None).skills == ["Soins"]

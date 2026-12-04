@@ -46,6 +46,14 @@
 #   skill_aliases               a profile skill also counts as these spellings.
 #   free_text_excluded          technologies that are also ordinary words: never tagged as a job's
 #                               skill from its description. Affects only that tagging, not the gate.
+#   free_text_context           technology: qualifier words. A technology listed here is tagged as a
+#                               job's skill from its description only when one of its qualifiers is
+#                               in the same title + description ("shell" with bash, not "Station
+#                               Shell"). Qualifiers are matched as whole words, accent-free, lower
+#                               case; a single word may be given without brackets. An entry with no
+#                               qualifier is ignored (use free_text_excluded to never tag a word);
+#                               free_text_excluded wins. Presets merged together add up their
+#                               qualifiers. Affects only that tagging, not the gate.
 #   An empty word list never matches anything (no role words: no title language counts).
 name: it
 description: Discovery vocabulary for information-technology profiles. Applied when the profile selects
@@ -368,7 +376,17 @@ requirements:
       vue.js: [vue, vuejs]
       "c#": [csharp]
       .net: [dotnet]
-    free_text_excluded: [go, r, swift, dart]
+    free_text_excluded: [go, r, swift, dart, echo, fiber, gin, tokio, next, ts, assembly, groovy,
+      electron, jakarta]
+    free_text_context:
+      spring: [java, kotlin, boot, framework]
+      express: [node, node.js, nodejs, javascript, typescript, js]
+      rails: [ruby]
+      play: [scala, akka, play framework]
+      helm: [kubernetes, k8s, chart, charts]
+      shell: [bash, linux, unix, script, scripts, scripting, powershell, zsh]
+      rest: [api, apis, restful, json]
+      spark: [scala, pyspark, hadoop, databricks, big data, big-data, bigdata, hive, hdfs, kafka]
 stats:
   technologies_only: true
   tool_keywords:
