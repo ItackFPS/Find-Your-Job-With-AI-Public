@@ -10,7 +10,7 @@ import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Card, StatTile, StatusBadge, SourceStatus, Chip, ProgressBar, EmptyState, LoadingState, DataTable, GettingStarted, TodayCard, CollectionFreezeNotice, type DataTableColumn } from '../components'
-import { useCollectionFrozen } from '../hooks/useCollectionFrozen'
+import { useCollectionFrozen, useCollectorFrozen } from '../hooks/useCollectionFrozen'
 import { PIPELINE_STAGES, type PipelineStageDef } from '../config/pipelineStages'
 import { usePipelineEvents, stageLabel, type ConnectionState, type ActivityEntry } from '../hooks/usePipelineEvents'
 import {
@@ -64,7 +64,7 @@ function formatEta(seconds: number): string {
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
 }
 
-export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn, status, avgDurationSeconds }: {
+export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn, status, avgDurationSeconds, frozen = false }: {
   name: string
   queryKey: string
   triggerFn: () => Promise<{ scan_id: string }>
@@ -72,6 +72,8 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
   resumeFn: () => Promise<unknown>
   status: ScannerStatus | undefined
   avgDurationSeconds: number | null
+  // The collector is frozen: the backend refuses Scan now / Resume (issue #279).
+  frozen?: boolean
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -119,6 +121,7 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
     status,
     scanPending || pausePending || resumePending,
     startHold !== null && !status.is_scanning,
+    frozen,
   )
   const progressLabel = scannerProgressLabel(status.progress)
   const onControl = () => {
@@ -208,12 +211,13 @@ function ScannerStatusRow() {
   const { t } = useTranslation()
   const { data: hwStatus } = useQuery({ queryKey: ['hellowork-status'], queryFn: getHelloWorkStatus, refetchInterval: 5000 })
   const { data: hwScans } = useQuery({ queryKey: ['hellowork-scans'], queryFn: () => listHelloWorkScans(20), enabled: hwStatus?.enabled === true })
+  const hwFrozen = useCollectorFrozen('hellowork')
 
   if (!hwStatus || !hwStatus.enabled) return null
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
-      <ScannerStatusCard name={t('dashboard.scanner.hellowork')} queryKey="hellowork-status" triggerFn={triggerHelloWorkScan} pauseFn={pauseHelloWorkScan} resumeFn={resumeHelloWorkScan} status={hwStatus} avgDurationSeconds={averageDurationSeconds(hwScans)} />
+      <ScannerStatusCard name={t('dashboard.scanner.hellowork')} queryKey="hellowork-status" triggerFn={triggerHelloWorkScan} pauseFn={pauseHelloWorkScan} resumeFn={resumeHelloWorkScan} status={hwStatus} avgDurationSeconds={averageDurationSeconds(hwScans)} frozen={hwFrozen === true} />
     </div>
   )
 }
@@ -537,6 +541,8 @@ export default function Dashboard() {
       : null
   const matchedCount = listed.data ?? 0
   const isAlreadyRunning = currentRun?.status === 'running' || d.is_running
+  // The backend refuses a run while collection is frozen or a run holds the slot (issue #279).
+  const runBlocked = runPending || isAlreadyRunning || collectionFrozen === true
 
   return (
     <div>
@@ -561,16 +567,16 @@ export default function Dashboard() {
           )}
           <button
             onClick={() => triggerRun()}
-            disabled={runPending || isAlreadyRunning || collectionFrozen === true}
+            disabled={runBlocked}
             style={{
-              background: (runPending || isAlreadyRunning || collectionFrozen === true) ? 'var(--color-border)' : 'var(--color-accent)',
+              background: runBlocked ? 'var(--color-border)' : 'var(--color-accent)',
               color: 'var(--color-on-accent)',
               border: 'none',
               borderRadius: 'var(--radius-md)',
               padding: '0.45rem 1rem',
               fontSize: 'var(--font-size-base)',
               fontWeight: 'var(--font-weight-semibold)',
-              cursor: (runPending || isAlreadyRunning || collectionFrozen === true) ? 'not-allowed' : 'pointer',
+              cursor: runBlocked ? 'not-allowed' : 'pointer',
             }}
           >
             {runPending ? t('dashboard.run.starting') : isAlreadyRunning ? t('dashboard.run.running')
@@ -590,7 +596,7 @@ export default function Dashboard() {
       ) : (
         <Card>
           <EmptyState
-            message={<Trans i18nKey="dashboard.noRuns" components={{ run: <button onClick={() => triggerRun()} disabled={runPending} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-accent)', cursor: runPending ? 'not-allowed' : 'pointer', font: 'inherit', textDecoration: 'underline' }} /> }} />}
+            message={<Trans i18nKey="dashboard.noRuns" components={{ run: runBlocked ? <span /> : <button onClick={() => triggerRun()} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-accent)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' }} /> }} />}
           />
         </Card>
       )}
