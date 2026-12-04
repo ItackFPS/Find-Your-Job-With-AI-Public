@@ -34,6 +34,10 @@ dependencies = [
     "huggingface_hub>=0.25.0,<3.0.0",
     "numpy>=1.26.0,<3.0.0",
     "fastapi>=0.110.0,<1.0.0",
+    # FastAPI's request telemetry calls opentelemetry._logs.get_logger() positionally;
+    # opentelemetry-api 1.46.0 made those arguments keyword-only, so every request raises
+    # TypeError (FastAPI 0.165.1, 2026-12-04). Lift the cap once a FastAPI release fixes it.
+    "opentelemetry-api<1.46.0",
     "uvicorn>=0.27.0,<1.0.0",
     "python-multipart>=0.0.9",
     "python-dotenv>=1.0.0",
