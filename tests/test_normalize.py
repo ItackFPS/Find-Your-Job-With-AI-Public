@@ -297,3 +297,21 @@ class TestNormalizeJobsBatch:
         # None is not a dict so it causes a warning but should not crash
         # The batch returns what it can
         assert isinstance(jobs, list)
+
+
+def test_listing_scopes_move_to_the_job_not_the_payload() -> None:
+    """Issue #287: the scopes a collector lists under ``_listing_scopes`` become
+    ``Job.listing_scopes`` for that source and stay out of the stored raw payload."""
+    raw = {"title": "Développeur Python", "company": "Acme", "description": "Python",
+           "source_job_id": "1", "_listing_scopes": ["Beta", " beta ", "alpha"]}
+    job = normalize_job("greenhouse", raw)
+    assert job is not None
+    assert job.listing_scopes == {"greenhouse": ["alpha", "beta"]}
+    assert "_listing_scopes" not in job.raw_payload
+    assert job.raw_payload["title"] == "Développeur Python"
+
+    plain = {"title": "Développeur Python", "company": "Acme", "description": "Python", "source_job_id": "2"}
+    job = normalize_job("greenhouse", plain)
+    assert job is not None
+    assert job.listing_scopes == {}
+    assert job.raw_payload is plain

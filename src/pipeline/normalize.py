@@ -13,6 +13,7 @@ import re
 from html.parser import HTMLParser
 from typing import TYPE_CHECKING, Any
 
+from src.collectors.base import LISTING_SCOPES_KEY, listing_scope
 from src.models.job import Job, http_url
 from src.requirements.principal_skill import extract_known_technologies
 
@@ -260,7 +261,15 @@ def normalize_job(
         valid_through=valid_through,
     )
 
-    # Store raw payload for debugging and future parsing
+    # Store raw payload for debugging and future parsing. The listing scopes a collector reports
+    # (issue #287) go to Job.listing_scopes, not into the stored payload.
+    if LISTING_SCOPES_KEY in raw_data:
+        scopes = raw_data[LISTING_SCOPES_KEY]
+        if isinstance(scopes, list):
+            keys = sorted({listing_scope(s) for s in scopes if isinstance(s, str) and s.strip()})
+            if keys:
+                job.listing_scopes = {source_name: keys}
+        raw_data = {k: v for k, v in raw_data.items() if k != LISTING_SCOPES_KEY}
     job.raw_payload = raw_data
     job.content_hash = _compute_content_hash(title + " " + description)
 

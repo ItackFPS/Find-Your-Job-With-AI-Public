@@ -568,6 +568,9 @@ def run_pipeline(
                     source_stats["per_query_status"] = result.metadata["per_query_status"]
                 if result.listing_complete:
                     source_stats["listing_complete"] = True
+                if isinstance(result.complete_scopes, list):
+                    # the scopes read completely (issue #287): expiry counts misses only in them
+                    source_stats["complete_scopes"] = sorted(set(result.complete_scopes))
                 if result.metadata.get("skipped_reason") and not result.jobs and not result.errors:
                     source_stats["skipped_reason"] = str(result.metadata["skipped_reason"])
                 errors = [f"{name}: {e}" for e in result.errors]
@@ -1449,17 +1452,20 @@ def run_pipeline(
 
         # Expiry (issue #86): every offer collected this run stays active (an offer that
         # failed validation or was merged as a duplicate was still seen); only a source
-        # that read its whole listing counts a miss for the offers it no longer lists.
+        # that read its whole listing counts a miss for the offers it no longer lists, and only
+        # for the offers found by a scope (board, query) it read completely (issue #287).
         # Applied only once the run completed (P-002): a run that fails after storage must not
         # count misses or expire offers. Never fails the run.
         _t_expiry = time.perf_counter()
         try:
             _now = datetime.now(UTC)
+            counting = sources_counting_misses(stats.by_source)
             expiry = storage.apply_expiry(
                 {job.id for job in all_jobs if job.id not in carried_ids},
-                sources_counting_misses(stats.by_source),
+                counting,
                 _now, expire_after_missed_runs(config_dir),
                 stale_before=_now - timedelta(days=expire_after_days_unseen(config_dir)),
+                complete_scopes=complete_scopes_by_source(stats.by_source, counting),
             )
             logger.info("Expiry: %s", expiry)
         except Exception as exc:  # noqa: BLE001
@@ -1697,6 +1703,15 @@ def sources_counting_misses(by_source: dict[str, dict[str, Any]]) -> set[str]:
         and not row.get("yield_anomaly")
         and (row.get("collected") or 0) > 0
         and name not in EXPIRY_EXCLUDED_SOURCES
+    }
+
+
+def complete_scopes_by_source(by_source: dict[str, dict[str, Any]], counting: set[str]) -> dict[str, set[str]]:
+    """The scopes each counting source read completely this run, for the sources whose
+    collector reports scopes (issue #287). A source missing here counts per source."""
+    return {
+        name: set(row["complete_scopes"]) for name in counting
+        if isinstance(row := by_source.get(name), dict) and isinstance(row.get("complete_scopes"), list)
     }
 
 

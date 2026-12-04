@@ -129,3 +129,21 @@ def test_an_offer_of_a_removed_scope_is_carried_until_stale(tmp_path: Path) -> N
     assert job is not None and (job.status, job.expiry_reason) == ("expired", "stale")
     assert json.loads(_scopes(s, "b") or "null") == ["beta"]
     s.close()
+
+
+# ---------------------------------------------------------------------------
+# Pipeline: which scopes count
+# ---------------------------------------------------------------------------
+
+def test_complete_scopes_by_source() -> None:
+    from src.pipeline.orchestrator import complete_scopes_by_source
+
+    by_source = {
+        "greenhouse": {"complete_scopes": ["alpha", "beta"]},
+        "lever": {"complete_scopes": []},
+        "board": {},                                            # reports no scopes
+        "france-travail": {"complete_scopes": ["data"]},        # not counting this run
+        "odd": {"complete_scopes": "alpha"},                    # not a list
+    }
+    assert complete_scopes_by_source(by_source, {"greenhouse", "lever", "board", "odd"}) == {
+        "greenhouse": {"alpha", "beta"}, "lever": set()}
