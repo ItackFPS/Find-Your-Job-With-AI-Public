@@ -74,6 +74,18 @@ class RequestBudgetExceeded(RuntimeError):
     """A collector reached its ``rate_policy.max_requests_per_run``."""
 
 
+# Issue #287: the raw-dict key under which a collector lists the scopes (``listing_scope``) that
+# returned an offer. The normalizer moves it to ``Job.listing_scopes``; it never reaches
+# ``raw_payload``.
+LISTING_SCOPES_KEY = "_listing_scopes"
+
+
+def listing_scope(text: str) -> str:
+    """The key of one listing a collector reads (a board token, a site slug, a France Travail
+    query), as stored and compared for expiry (issue #287): trimmed, single-spaced, lowercase."""
+    return " ".join(str(text).split()).lower()
+
+
 class CollectorResult(BaseModel):
     """Result of a collection run from a single source."""
 
@@ -87,8 +99,12 @@ class CollectorResult(BaseModel):
     # True only when the collector read every result of every query or board it
     # searched (no page cap, no result cap, no error). Expiry counts an offer missing
     # from a run only for such a source (issue #86): a first page or the newest N
-    # results say nothing about the offers they leave out.
+    # results say nothing about the offers they leave out. See also ``complete_scopes``.
     listing_complete: bool = False
+    # The listing scopes (``listing_scope``) whose own listing was read to its end this run
+    # (issue #287). Expiry then counts an offer missing only when one of the scopes that found it
+    # is among them. None: this collector does not report scopes (expiry counts per source).
+    complete_scopes: list[str] | None = None
 
 
 class BaseCollector(ABC):
