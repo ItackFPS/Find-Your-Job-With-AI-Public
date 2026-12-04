@@ -18,6 +18,7 @@ from src.ai.models import (
     JobUnderstanding,
     JobUnderstandingResult,
 )
+from src.storage.migrations import ensure_columns
 
 
 class AIAnalysisStorage:
@@ -83,11 +84,14 @@ class AIAnalysisStorage:
             CREATE INDEX IF NOT EXISTS idx_ai_analysis_status ON ai_analysis(status);
             CREATE INDEX IF NOT EXISTS idx_ai_analysis_prompt_version ON ai_analysis(prompt_version);
         """)
-        for column, coltype in (("content_hash", "TEXT NOT NULL DEFAULT ''"), ("profile_version", "TEXT NOT NULL DEFAULT ''")):
-            try:
-                conn.execute(f"ALTER TABLE ai_analysis ADD COLUMN {column} {coltype}")
-            except sqlite3.OperationalError:
-                pass  # column already exists (pre-existing database)
+        ensure_columns(
+            conn,
+            "ai_analysis",
+            {
+                "content_hash": "TEXT NOT NULL DEFAULT ''",
+                "profile_version": "TEXT NOT NULL DEFAULT ''",
+            },
+        )
         conn.commit()
 
     # -- CRUD ----------------------------------------------------------------
