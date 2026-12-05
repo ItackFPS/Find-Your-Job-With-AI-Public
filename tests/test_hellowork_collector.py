@@ -238,6 +238,27 @@ class TestHelloWorkCollector:
         assert result.errors == ["HelloWork: failed to list jobs for metier 'comptable' in region 'bretagne': HTTP 500"]
 
     @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
+    def test_a_missing_region_page_is_not_an_error(self, _mock_rl: MagicMock) -> None:
+        """#346: HelloWork answers 410 Gone for a metier with no offers in a region."""
+        base = "https://www.hellowork.com/fr-fr/emplois/"
+
+        def fetch(url: str, **_kw):
+            if url.endswith("metier_comptable.html"):
+                return _html_response(_listing_html([base + "1.html"]))
+            if "region_" in url:
+                request = httpx.Request("GET", url)
+                raise httpx.HTTPStatusError("410 Gone", request=request,
+                                            response=httpx.Response(410, request=request))
+            return _html_response(_detail_html())
+
+        with patch("src.collectors.hellowork.HelloWorkCollector._fetch_with_retry", side_effect=fetch):
+            done: list[str] = []
+            result = HelloWorkCollector(config={"metier_slugs": ["comptable"], "regions": ["bretagne"]}).collect(
+                on_slug_done=lambda slug, jobs: done.append(slug))
+        assert len(result.jobs) == 1 and done == ["comptable"]
+        assert result.errors == []
+
+    @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
     def test_max_jobs_per_slug_bounds_detail_fetches(self, _mock_rl: MagicMock) -> None:
         """The wide domain-taxonomy case keeps max_jobs_per_slug per listing page (bounded run)."""
         urls = [f"https://www.hellowork.com/fr-fr/emplois/{i}.html" for i in range(5)]

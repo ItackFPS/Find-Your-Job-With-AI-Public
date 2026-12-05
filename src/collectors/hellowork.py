@@ -355,6 +355,12 @@ class HelloWorkCollector(BaseCollector):
                     slug_interrupted = True
                     break
                 except (httpx.HTTPError, RuntimeError) as exc:
+                    if (region is not None and isinstance(exc, httpx.HTTPStatusError)
+                            and exc.response.status_code in (404, 410)):
+                        # HelloWork has no region page for a metier with no offers there:
+                        # nothing to read, not a failure (#346).
+                        logger.debug("HelloWork: no region page for %s", where)
+                        continue
                     errors.append(f"HelloWork: failed to list jobs for {where}: {exc}")
                     if region is None:
                         slug_unreadable = True
