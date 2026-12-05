@@ -142,12 +142,6 @@ export default function ProfilePage() {
           <AutocompleteTagList state={skillsState} onChange={setSkillsState} />
         </div>
 
-        <hr style={sectionDivider} />
-
-        <div>
-          <span style={label}>{t('profile.fields.languages')}<CountBadge count={profile.languages.length} /></span>
-          <TagList values={profile.languages} onChange={v => set('languages', v)} tone="language" placeholder={t('profile.fields.languagesPlaceholder')} />
-        </div>
       </Card>
 
       <Card style={{ marginBottom: '1rem' }} title={t('profile.sections.geography')}>

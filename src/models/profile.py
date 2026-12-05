@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from src.models.levels import CareerLevel, EducationLevel
 
@@ -326,7 +326,8 @@ class JobSearchProfile(BaseModel):
     work_modes: list[str] = []
     contract_types: list[str] = []
     experience: ExperiencePreferences = ExperiencePreferences()
-    languages: list[str] = []
+    # The app is French-only (#341): whatever an older profile stored, the language is French.
+    languages: list[str] = ["French"]
     freshness_days: int = Field(default=30, ge=1)
     # Candidate's maximum education level in Bac+N notation (e.g. "bac+2").
     # Used by the hard constraint gate to reject jobs requiring a higher level.
@@ -348,6 +349,12 @@ class JobSearchProfile(BaseModel):
     education: list[EducationEntry] = []
     targets: CareerTargets = CareerTargets()
     review: ProfileReview | None = None
+
+    @field_validator("languages", mode="before")
+    @classmethod
+    def _french_only(cls, value: object) -> list[str]:
+        """French-only app (#341): an older profile's languages are replaced by French."""
+        return ["French"]
 
     def experience_years(self, today: date | None = None) -> float | None:
         """The user's override, else the years computed from experiences, else None."""
@@ -399,7 +406,7 @@ class JobSearchProfile(BaseModel):
                 if self.geography.preferred_countries
                 else "Europe"
             ),
-            "languages": ", ".join(self.languages) if self.languages else "English",
+            "languages": ", ".join(self.languages),
             # Joined into a string like every other field here — left as a
             # raw list, str.format() renders it as Python-list syntax
             # ("['python', 'sql']") in the embedding text, which the

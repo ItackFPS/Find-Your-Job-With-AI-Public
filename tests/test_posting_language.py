@@ -58,3 +58,9 @@ def test_every_profile_targets_french_offers_and_the_filter_rejects_english_ones
     english = _job(*_ENGLISH)
     _, rejected = filter_jobs([english], config)
     assert list(rejected.values()) == ["posting_language"]
+
+
+def test_a_profile_is_always_french_whatever_an_older_file_stored() -> None:
+    assert JobSearchProfile().languages == ["French"]
+    assert JobSearchProfile(languages=["English", "German"]).languages == ["French"]
+    assert JobSearchProfile.model_validate({"languages": []}).languages == ["French"]

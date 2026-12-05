@@ -127,11 +127,16 @@ class TestAcceptedJobReasons:
         texts = [r.text for r in result.positive_reasons]
         assert any("France" in t for t in texts)
 
-    def test_english_language_detected(self, profile, domain_keywords):
-        job = make_job(title="Junior Software Engineer", source="arbeitnow")
-        result = generate_explanation(job, profile, "passed", domain_keywords=domain_keywords)
-        texts = [r.text for r in result.positive_reasons]
-        assert any("English" in t for t in texts)
+    def test_only_a_french_posting_counts_as_an_accepted_language(self, profile, domain_keywords):
+        # French-only app (#341): an English posting is not a positive reason any more.
+        english = make_job(title="Junior Software Engineer", source="arbeitnow")
+        texts = [r.text for r in generate_explanation(english, profile, "passed",
+                                                      domain_keywords=domain_keywords).positive_reasons]
+        assert not any("English" in t for t in texts)
+        french = make_job(title="Développeur junior", source="france-travail")
+        texts = [r.text for r in generate_explanation(french, profile, "passed",
+                                                      domain_keywords=domain_keywords).positive_reasons]
+        assert any("French" in t for t in texts)
 
     def test_python_skill_in_positive(self, profile, domain_keywords):
         job = make_job(description="We use Python extensively for data pipelines.")
