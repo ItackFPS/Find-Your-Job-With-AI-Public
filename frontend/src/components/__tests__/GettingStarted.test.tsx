@@ -10,7 +10,7 @@ function renderGuide() {
 describe('GettingStarted', () => {
   it('says the daily search waits for a saved profile', () => {
     renderGuide()
-    expect(screen.getByText(/Une fois votre profil enregistré, l’application cherche d’elle\-même une fois par jour\. D’ici là, elle ne collecte rien\./)).toBeInTheDocument()
+    expect(screen.getByText(/Une fois votre profil enregistré, l’application cherche d’elle-même une fois par jour\. D’ici là, elle ne collecte rien\./)).toBeInTheDocument()
   })
 
   it('asks for no file edit and no credential', () => {

@@ -109,7 +109,7 @@ beforeEach(() => {
 describe('Settings › Sources and background', () => {
   it('turns background collection off', async () => {
     renderPage()
-    const toggle = await screen.findByRole('switch', { name: /Collecter en arrière\-plan/i })
+    const toggle = await screen.findByRole('switch', { name: /Collecter en arrière-plan/i })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(toggle)
     expect(calls).toContainEqual({ method: 'PUT', url: '/settings/background', body: { enabled: false } })
@@ -129,8 +129,8 @@ describe('Settings › Sources and background', () => {
     const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
     expect(within(search).getByText(/Prochaine exécution :/i)).toBeInTheDocument()
     const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
-    expect(within(scan).getByText(/Seulement quand vous la lancez : activez la source ci\-dessous pour une exécution quotidienne\./i)).toBeInTheDocument()
-    expect(within(scan).getByText(/Elle n'a pas abouti\. Elle sera relancée automatiquement, ou relancez\-la maintenant\./i)).toBeInTheDocument()
+    expect(within(scan).getByText(/Seulement quand vous la lancez : activez la source ci-dessous pour une exécution quotidienne\./i)).toBeInTheDocument()
+    expect(within(scan).getByText(/Elle n'a pas abouti\. Elle sera relancée automatiquement, ou relancez-la maintenant\./i)).toBeInTheDocument()
     expect(within(scan).queryByText(/run_ref/)).not.toBeInTheDocument()
 
     await userEvent.click(within(search).getByRole('button', { name: /Lancer maintenant/i }))
@@ -144,10 +144,10 @@ describe('Settings › Sources and background', () => {
     }
     renderPage()
     const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
-    expect(within(search).getByText(/La collecte en arrière\-plan est désactivée : seulement quand vous la lancez\./i)).toBeInTheDocument()
+    expect(within(search).getByText(/La collecte en arrière-plan est désactivée : seulement quand vous la lancez\./i)).toBeInTheDocument()
     expect(within(search).queryByText(/saved your profile/i)).not.toBeInTheDocument()
     const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
-    expect(within(scan).queryByText(/Seulement quand vous la lancez : activez la source ci\-dessous pour une exécution quotidienne\./i)).not.toBeInTheDocument()
+    expect(within(scan).queryByText(/Seulement quand vous la lancez : activez la source ci-dessous pour une exécution quotidienne\./i)).not.toBeInTheDocument()
   })
 
   it('groups sources by kind with their latest result', async () => {
@@ -164,7 +164,7 @@ describe('Settings › Sources and background', () => {
   it('records the choice for an unofficial source after showing its risk', async () => {
     renderPage()
     const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
-    expect(within(indeed).getByText(/Indeed n'autorise pas les recherches automatisées : il peut bloquer l'application un temps, et les recherches utilisent les mots\-clés de votre profil\./i)).toBeInTheDocument()
+    expect(within(indeed).getByText(/Indeed n'autorise pas les recherches automatisées : il peut bloquer l'application un temps, et les recherches utilisent les mots-clés de votre profil\./i)).toBeInTheDocument()
     expect(within(indeed).getByText(/Désactivée : jamais activée/i)).toBeInTheDocument()
     await userEvent.click(within(indeed).getByRole('switch', { name: /Collecter depuis Indeed/i }))
     expect(calls).toContainEqual({ method: 'PUT', url: '/sources/indeed/choice', body: { enabled: true } })
@@ -382,7 +382,7 @@ describe('Settings › Sources and background', () => {
     expect(screen.queryByText(/file_locked/)).not.toBeInTheDocument()   // no raw error on the normal path
     await new Promise(r => setTimeout(r, 2500))                    // a poll fails meanwhile
     expect(screen.getByText(/Fin de la suppression : l’application redémarre pour libérer ses fichiers\. Cela prend quelques secondes\./i)).toBeInTheDocument()
-    expect(screen.queryByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Impossible de charger cette section\. L'application est-elle toujours lancée \?/i)).not.toBeInTheDocument()
     expect(cleared).not.toHaveBeenCalled()
     routes['GET /privacy/delete-all'] = {
       state: 'COMPLETE', pending: false, running: false, restart_required: false, restarting: false,
@@ -420,7 +420,7 @@ describe('Settings › Sources and background', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tout supprimer' }))
     await new Promise(r => setTimeout(r, 2500))
     expect(screen.getByText(/Fin de la suppression : l’application redémarre pour libérer ses fichiers\. Cela prend quelques secondes\./i)).toBeInTheDocument()
-    expect(screen.queryByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Impossible de charger cette section\. L'application est-elle toujours lancée \?/i)).not.toBeInTheDocument()
   }, 10000)
 
   it('follows a retry until the server reports its result', async () => {
@@ -447,13 +447,13 @@ describe('Settings › Sources and background', () => {
       auto_restarts: 1, last_error: 'file_locked: jobs.db',
     }
     renderPage()
-    expect(await screen.findByText(/\. Fermez tout autre programme qui utilise le dossier de l’application, puis réessayez\. Ou fermez l’application et relancez\-la : elle reprend au démarrage\./)).toBeInTheDocument()
+    expect(await screen.findByText(/\. Fermez tout autre programme qui utilise le dossier de l’application, puis réessayez\. Ou fermez l’application et relancez-la : elle reprend au démarrage\./)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Réessayer la suppression' })).toBeInTheDocument()
   })
 
   it('reports a section that cannot load', async () => {
     delete routes['GET /sources/overview']
     renderPage()
-    expect(await screen.findByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Impossible de charger cette section\. L'application est-elle toujours lancée \?/i)).toBeInTheDocument()
   })
 })

@@ -90,7 +90,7 @@ describe('Lab', () => {
 
   it('says when no self-check has been recorded', () => {
     render(<SelfCheckView data={{ latest: null, history: [], unreadable: 0 }} />)
-    expect(screen.getByText(/Aucun auto\-contrôle enregistré pour l’instant\. Lancez\-le depuis le menu Démarrer \(Find Your Job With AI self\-check\), ou depuis les sources : python \-m src\.evaluation self\-check/)).toBeInTheDocument()
+    expect(screen.getByText(/Aucun auto-contrôle enregistré pour l’instant\. Lancez-le depuis le menu Démarrer \(Find Your Job With AI self-check\), ou depuis les sources : python -m src\.evaluation self-check/)).toBeInTheDocument()
   })
 
   it('shows a self-check safety violation, its patterns, and actions apart from suggestions', () => {
