@@ -377,8 +377,8 @@ def test_all_filter_failures_option_exposes_secondary_failing_checks(tmp_path):
     assert multi
     for r in multi:                      # the deciding check comes first and is not labelled "also"
         filter_items = [e for e in r.evidence if e.source.stage == "filter"]
-        assert filter_items[0].message.startswith("Rejected by hard filter")
-        assert all("not the deciding check" in e.message for e in filter_items[1:])
+        assert filter_items[0].message.startswith("Écartée par le filtre strict")
+        assert all("pas le contrôle décisif" in e.message for e in filter_items[1:])
 
 
 def test_accepted_records_explain_the_score_they_were_given(on):

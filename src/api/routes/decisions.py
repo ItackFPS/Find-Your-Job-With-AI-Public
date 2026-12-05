@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from src.decisions.labels import OUTCOME_LABELS, stage_label
 from src.decisions.models import DecisionRecord, EvidenceItem
 from src.decisions.storage import DecisionStorage
 
@@ -57,12 +58,13 @@ def _summary(r: DecisionRecord) -> DecisionSummary:
     supporting = sum(1 for e in r.evidence if e.polarity == "positive")
     against = sum(1 for e in r.evidence if e.polarity == "negative")
     unknown = len(r.unknowns)
-    where = f"at {r.deciding_stage}"
+    where = f"à l’étape {stage_label(r.deciding_stage)}"
     score = f" (score {r.fit_score:.2f})" if r.fit_score is not None else ""
     return DecisionSummary(
         supporting=supporting, against=against, unknown=unknown, conflicts=len(r.conflicts),
-        headline=(f"{r.outcome} {where}{score}: {supporting} supporting, {against} against, "
-                  f"{unknown} unknown, {len(r.conflicts)} conflict(s) — strategy {r.strategy_version}"))
+        headline=(f"{OUTCOME_LABELS.get(r.outcome, r.outcome)} {where}{score} : {supporting} en faveur, "
+                  f"{against} en défaveur, {unknown} inconnu(s), {len(r.conflicts)} conflit(s) — "
+                  f"stratégie {r.strategy_version}"))
 
 
 def _out(r: DecisionRecord) -> DecisionOut:

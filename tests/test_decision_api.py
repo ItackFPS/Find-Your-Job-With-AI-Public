@@ -65,7 +65,7 @@ def test_job_decision_answers_the_audit_questions(client, seeded):
     assert body["fit_score"] == 0.83 and body["exposure"]["rank"] == 1
     assert body["summary"] == {
         "supporting": 1, "against": 1, "unknown": 1, "conflicts": 1,
-        "headline": "accepted at ranking (score 0.83): 1 supporting, 1 against, 1 unknown, 1 conflict(s) — strategy sv-1"}
+        "headline": "Retenue à l’étape classement (score 0.83) : 1 en faveur, 1 en défaveur, 1 inconnu(s), 1 conflit(s) — stratégie sv-1"}
     assert [e["state"] for e in body["unknown_evidence"]] == ["unknown"]
 
 

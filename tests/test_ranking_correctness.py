@@ -1585,11 +1585,11 @@ class TestExplainWorkModeRejection:
             domain_keywords={},
         )
         texts = [r.text for r in result.rejection_reasons]
-        # Must not fall through to the generic "Did not pass filter: work_mode" message
-        assert not any("Did not pass filter" in t for t in texts), (
+        # Must not fall through to the generic "Ne passe pas le filtre : mode de travail" message
+        assert not any("Ne passe pas le filtre" in t for t in texts), (
             f"work_mode rejection should show a specific message, got: {texts}"
         )
-        assert any("work mode" in t.lower() or "remote" in t.lower() for t in texts), (
+        assert any("mode de travail" in t.lower() or "télétravail" in t.lower() for t in texts), (
             f"Expected a work-mode-related explanation, got: {texts}"
         )
 

@@ -252,11 +252,11 @@ def test_explanation_shows_extracted_experience_not_generic_message():
     result = generate_explanation(job, profile, filter_result="passed")
 
     concern_texts = [r.text for r in result.concerns]
-    # Must mention a specific year count, not the generic "not explicitly stated" message
+    # Must mention a specific year count, not the generic "non précisé dans le titre" message
     assert any("4" in t for t in concern_texts), (
         f"Expected '4' year mention in concerns. Got: {concern_texts}"
     )
-    assert not any("not explicitly stated in the title" in t for t in concern_texts), (
+    assert not any("non précisé dans le titre" in t for t in concern_texts), (
         f"Should not show generic message when requirement is in description. Got: {concern_texts}"
     )
 

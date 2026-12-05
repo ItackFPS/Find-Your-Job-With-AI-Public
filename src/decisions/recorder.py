@@ -26,6 +26,7 @@ from src.decisions.active_strategy import ActiveStrategy
 from src.decisions.config import DecisionConfig, load_decision_config
 from src.decisions.disagreement import DisagreementConfig, Signals, assess, evidence_stats, load_disagreement_config
 from src.decisions import evidence as ev
+from src.decisions.labels import filter_label
 from src.decisions.models import (
     ConflictItem, DecisionRecord, EvidenceItem, Exposure, JobMeta, SourceRef, StageName, StageTraceEntry,
 )
@@ -147,7 +148,7 @@ class DecisionRecorder:
                     d.evidence.append(EvidenceItem(
                         dimension="data_quality", polarity="negative", state="violated",
                         source=SourceRef(stage="validate", rule_id="validate.required_fields", evidence_source="metadata"),
-                        message="Failed minimum data-quality validation"))
+                        message="Données insuffisantes : l’offre ne passe pas la validation minimale"))
                     self._reject(d, "validate")
 
     @_safe
@@ -163,7 +164,7 @@ class DecisionRecorder:
                     d.evidence.append(EvidenceItem(
                         dimension="data_quality", polarity="negative", state="violated",
                         source=SourceRef(stage="deduplicate", rule_id="dedup.identity_hierarchy", evidence_source="metadata"),
-                        message="Duplicate of another collected job"))
+                        message="Doublon d’une autre offre collectée"))
                     self._reject(d, "deduplicate")
 
     @_safe
@@ -192,7 +193,7 @@ class DecisionRecorder:
                     d.evidence.append(EvidenceItem(
                         dimension=ev.FILTER_DIMENSION.get(code, "other"), polarity="negative", state="violated",
                         source=SourceRef(stage="filter", rule_id=f"filter.{code}", evidence_source="rule"),
-                        message=f"Rejected by hard filter: {code}"))
+                        message=f"Écartée par le filtre strict : {filter_label(code)}"))
                 d.rejection_snapshot = True
                 self._reject(d, "filter")
 
@@ -212,7 +213,7 @@ class DecisionRecorder:
                     d.evidence.append(EvidenceItem(
                         dimension=ev.FILTER_DIMENSION.get(f.code, "other"), polarity="negative", state="violated",
                         source=SourceRef(stage="filter", rule_id=f"filter.{f.code}", evidence_source="rule"),
-                        message=f"Weak evidence, ranked instead of rejected: {f.code}",
+                        message=f"Indice faible, classée au lieu d’être écartée : {filter_label(f.code)}",
                         observed=f.observed, expected=f.expected, strength="weak"))
 
     @_safe
@@ -278,7 +279,7 @@ class DecisionRecorder:
                     dimension="seniority", polarity="negative", state="violated",
                     source=SourceRef(stage="llm_eligibility", rule_id="llm_eligibility.role_level",
                                      evidence_source="llm"),
-                    message=str(detail.get("reason") or "LLM eligibility reject")))
+                    message=str(detail.get("reason") or "Écartée par le contrôle d’éligibilité (IA)")))
                 d.signals["eligibility"] = {"decision": detail.get("decision"),
                                             "llm_self_reported_confidence": detail.get("confidence")}
                 d.rejection_snapshot = True

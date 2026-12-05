@@ -119,7 +119,7 @@ class TestAcceptedJobReasons:
         job = make_job(remote=True)
         result = generate_explanation(job, profile, "passed", domain_keywords=domain_keywords)
         texts = [r.text for r in result.positive_reasons]
-        assert any("remote" in t.lower() for t in texts)
+        assert any("télétravail" in t.lower() for t in texts)
 
     def test_france_in_positive(self, profile, domain_keywords):
         job = make_job(countries=["France"], remote=False)
@@ -132,11 +132,11 @@ class TestAcceptedJobReasons:
         english = make_job(title="Junior Software Engineer", source="arbeitnow")
         texts = [r.text for r in generate_explanation(english, profile, "passed",
                                                       domain_keywords=domain_keywords).positive_reasons]
-        assert not any("English" in t for t in texts)
+        assert not any("anglais" in t for t in texts)
         french = make_job(title="Développeur junior", source="france-travail")
         texts = [r.text for r in generate_explanation(french, profile, "passed",
                                                       domain_keywords=domain_keywords).positive_reasons]
-        assert any("French" in t for t in texts)
+        assert "Offre rédigée en français" in texts
 
     def test_python_skill_in_positive(self, profile, domain_keywords):
         job = make_job(description="We use Python extensively for data pipelines.")
@@ -169,7 +169,7 @@ class TestAcceptedJobConcerns:
         job = make_job(remote=False, countries=["Germany"])
         result = generate_explanation(job, profile, "passed", domain_keywords=domain_keywords)
         concern_texts = [r.text.lower() for r in result.concerns]
-        assert any("remote" in t for t in concern_texts)
+        assert any("télétravail" in t for t in concern_texts)
 
     def test_no_remote_concern_for_french_onsite_job(self, profile, domain_keywords):
         """French on-site jobs must NOT generate a 'remote' concern.
@@ -243,7 +243,7 @@ class TestRejectedJobs:
         job = make_job()
         result = generate_explanation(job, profile, "rejected", rejection_detail="published_age")
         texts = [r.text for r in result.rejection_reasons]
-        assert any("days" in t for t in texts)
+        assert any("jours" in t for t in texts)
 
     def test_rejection_reasons_have_red_emoji(self, profile, domain_keywords):
         job = make_job()
@@ -357,7 +357,7 @@ class TestGateEvidenceRejections:
         text = result.rejection_reasons[0].text
         assert "{" not in text
         assert '"type"' not in text
-        assert text == "Did not meet one or more of your configured requirements."
+        assert text == "Ne remplit pas une ou plusieurs de vos exigences."
 
     def test_empty_valid_evidence_list_never_leaks_raw_text(self, profile):
         """Valid JSON array, but no item has a usable message (e.g. every
@@ -367,7 +367,7 @@ class TestGateEvidenceRejections:
         detail = json.dumps([{"type": "education", "message": ""}, {"type": "experience"}])
         result = generate_explanation(job, profile, "rejected", rejection_detail=detail)
         assert len(result.rejection_reasons) == 1
-        assert result.rejection_reasons[0].text == "Did not meet one or more of your configured requirements."
+        assert result.rejection_reasons[0].text == "Ne remplit pas une ou plusieurs de vos exigences."
 
     def test_legacy_plain_string_categories_unaffected(self, profile):
         """Preserve existing explanations for older rejection categories —
@@ -377,7 +377,7 @@ class TestGateEvidenceRejections:
         result = generate_explanation(job, profile, "rejected", rejection_detail="location")
         assert len(result.rejection_reasons) == 1
         assert "Germany" in result.rejection_reasons[0].text
-        assert result.rejection_reasons[0].text != "Did not meet one or more of your configured requirements."
+        assert result.rejection_reasons[0].text != "Ne remplit pas une ou plusieurs de vos exigences."
 
     def test_unknown_non_json_rejection_format_keeps_legacy_fallback(self, profile):
         """A plain-string category with no dedicated branch (e.g.
@@ -386,7 +386,7 @@ class TestGateEvidenceRejections:
         job = make_job()
         result = generate_explanation(job, profile, "rejected", rejection_detail="contract_type")
         assert len(result.rejection_reasons) == 1
-        assert result.rejection_reasons[0].text == "Did not pass filter: contract_type"
+        assert result.rejection_reasons[0].text == "Ne passe pas le filtre : type de contrat"
 
 
 # ---------------------------------------------------------------------------
@@ -425,7 +425,7 @@ class TestFrenchJobMatching:
         job = make_job(source="france-travail", title="Développeur Logiciel")
         result = generate_explanation(job, profile, "passed", domain_keywords=domain_keywords)
         texts = [r.text for r in result.positive_reasons]
-        assert any("French" in t for t in texts)
+        assert "Offre rédigée en français" in texts
 
     def test_french_title_accepted(self, profile, domain_keywords):
         job = make_job(title="Développeur logiciel junior")
@@ -507,7 +507,7 @@ class TestPrimaRegression:
     def test_prima_remote_in_positive(self, prima_job, profile, domain_keywords):
         result = generate_explanation(prima_job, profile, "passed", domain_keywords=domain_keywords)
         texts = [r.text for r in result.positive_reasons]
-        assert any("remote" in t.lower() for t in texts)
+        assert any("télétravail" in t.lower() for t in texts)
 
     def test_prima_python_detected(self, prima_job, profile, domain_keywords):
         result = generate_explanation(prima_job, profile, "passed", domain_keywords=domain_keywords)

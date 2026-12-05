@@ -18,6 +18,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
+from src.decisions.labels import factor_label, filter_label, stage_label
 from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline.domain_vocabulary import resolve_domains, title_has_stem_set
@@ -176,35 +177,36 @@ def generate_explanation(
 # Explanation derived from the decision journal (single canonical decision)
 # ---------------------------------------------------------------------------
 
-_FILTER_LABELS = {
-    "location": "location", "posting_language": "offer written in French", "distance": "distance from home (strict)", "remote_policy": "remote area",
-    "remote": "remote policy", "work_mode": "work mode", "seniority": "seniority",
-    "published_age": "posting age", "salary": "salary", "title_keywords": "role / domain keywords",
-    "contract_type": "contract type",
+# Language names as the offer page shows them (the posting heuristics below work with English names).
+_LANGUAGE_NAMES = {
+    "French": "français", "English": "anglais", "German": "allemand", "Dutch": "néerlandais",
+    "Spanish": "espagnol", "Italian": "italien",
 }
-_FACTOR_LABELS = {
-    "location_fit": "Location fit", "domain_relevance": "Domain relevance", "skills_match": "Skills match",
-    "seniority_match": "Seniority match", "experience_fit": "Experience fit",
-}
+# Generic employment types (``Job.employment_type``) as the offer page shows them.
+_EMPLOYMENT_LABELS = {"full-time": "Temps plein", "contract": "Contrat ou mission", "internship": "Stage"}
+
+
+def _quoted(text: str, quote: str) -> str:
+    quote = quote.strip()
+    if len(quote) > _MAX_EVIDENCE_QUOTE_LEN:
+        quote = quote[: _MAX_EVIDENCE_QUOTE_LEN - 1].rstrip() + "…"
+    return f"{text} (l’offre indique : « {quote} »)"
 
 
 def _evidence_text(e: Any) -> str:
     """One human-readable sentence for an ``EvidenceItem`` (a pure rendering of the record)."""
     rule = e.source.rule_id
     if rule.startswith("score.") and e.weight is not None and e.observed is not None:
-        label = _FACTOR_LABELS.get(rule.removeprefix("score."), rule)
+        label = factor_label(rule.removeprefix("score."))
         try:
-            return f"{label}: {round(float(e.observed) * 100)}% (counts for {round(e.weight * 100)}% of the score)"
+            return f"{label} : {round(float(e.observed) * 100)} % (compte pour {round(e.weight * 100)} % du score)"
         except (ValueError, TypeError):
             return str(e.message)
     text: str = str(e.message)
     if rule.startswith("filter.") and e.state == "satisfied":
-        text = f"Passes the {_FILTER_LABELS.get(rule.removeprefix('filter.'), rule)} check"
+        text = f"Passe le contrôle « {filter_label(rule.removeprefix('filter.'))} »"
     if e.span is not None and e.span.text.strip():
-        quote = e.span.text.strip()
-        if len(quote) > _MAX_EVIDENCE_QUOTE_LEN:
-            quote = quote[: _MAX_EVIDENCE_QUOTE_LEN - 1].rstrip() + "…"
-        text = f'{text} (posting says: "{quote}")'
+        text = _quoted(text, e.span.text)
     return text
 
 
@@ -215,7 +217,8 @@ def explain_from_decision(decision: Any) -> ExplanationResult:
 
     Rejected: every violated evidence item as a rejection reason. Otherwise (accepted / review):
     supporting evidence as positives; against, UNKNOWN and conflicts as concerns. Repetitive
-    hard-filter lines are folded into one ("Passes N hard-filter checks: …", "No data for …")."""
+    hard-filter lines are folded into one ("Passe N contrôle(s) du filtre strict : …", "Pas de donnée
+    pour …")."""
     result = ExplanationResult()
     if decision.outcome == "rejected":
         for e in decision.evidence:
@@ -223,31 +226,34 @@ def explain_from_decision(decision: Any) -> ExplanationResult:
                 result.rejection_reasons.append(ExplanationReason("🔴", _evidence_text(e), "rejection"))
         if not result.rejection_reasons:
             result.rejection_reasons.append(ExplanationReason(
-                "🔴", f"Rejected at {decision.deciding_stage}", "rejection"))
+                "🔴", f"Écartée à l’étape {stage_label(decision.deciding_stage)}", "rejection"))
         return result
     passed_filters: list[str] = []
     unknown_filters: list[str] = []
     for e in decision.evidence:
         rule = e.source.rule_id
         if rule.startswith("filter.") and e.polarity != "negative":
-            label = _FILTER_LABELS.get(rule.removeprefix("filter."), rule)
+            label = filter_label(rule.removeprefix("filter."))
             (passed_filters if e.polarity == "positive" else unknown_filters).append(label)
         elif e.polarity == "positive":
             result.positive_reasons.append(ExplanationReason("🟢", _evidence_text(e), "positive"))
         elif e.polarity == "negative":
             result.concerns.append(ExplanationReason("🔴", _evidence_text(e), "concern"))
         else:
-            result.concerns.append(ExplanationReason("🟡", f"Unknown: {_evidence_text(e)}", "concern"))
+            result.concerns.append(ExplanationReason("🟡", f"Inconnu : {_evidence_text(e)}", "concern"))
     if passed_filters:
         result.positive_reasons.insert(0, ExplanationReason(
-            "🟢", f"Passes {len(passed_filters)} hard-filter check(s): {', '.join(passed_filters)}", "positive"))
+            "🟢", f"Passe {len(passed_filters)} contrôle(s) du filtre strict : {', '.join(passed_filters)}",
+            "positive"))
     if unknown_filters:
         result.concerns.append(ExplanationReason(
-            "🟡", f"No data for {', '.join(unknown_filters)} (the hard filter accepts missing data by default)", "concern"))
+            "🟡", f"Pas de donnée pour : {', '.join(unknown_filters)} (le filtre strict accepte par défaut "
+            "les données manquantes)", "concern"))
     for c in decision.conflicts:
-        result.concerns.append(ExplanationReason("🟡", f"Conflict: {c.description}", "concern"))
+        result.concerns.append(ExplanationReason("🟡", f"Conflit : {c.description}", "concern"))
     if decision.outcome == "review":
-        result.concerns.insert(0, ExplanationReason("🟡", "This job is flagged for review: the signals disagree", "concern"))
+        result.concerns.insert(0, ExplanationReason(
+            "🟡", "Offre signalée pour vérification : les signaux ne concordent pas", "concern"))
     return result
 
 
@@ -303,10 +309,7 @@ def _explain_gate_reasons(reasons: list[dict[str, Any]]) -> list[ExplanationReas
         if isinstance(span, dict):
             quote = span.get("text")
             if isinstance(quote, str) and quote.strip():
-                quote = quote.strip()
-                if len(quote) > _MAX_EVIDENCE_QUOTE_LEN:
-                    quote = quote[: _MAX_EVIDENCE_QUOTE_LEN - 1].rstrip() + "…"
-                text = f'{text} (posting says: "{quote}")'
+                text = _quoted(text, quote)
         out.append(ExplanationReason(emoji="🔴", text=text, kind="rejection"))
     return out
 
@@ -332,7 +335,7 @@ def _explain_rejection(
         preferred = (
             ", ".join(profile.geography.preferred_countries)
             if profile.geography.preferred_countries
-            else "your preferred locations"
+            else "vos lieux préférés"
         )
         preferred_lower = {c.lower() for c in profile.geography.preferred_countries}
         job_countries = job.countries or []
@@ -348,8 +351,8 @@ def _explain_rejection(
             blocking.append(ExplanationReason(
                 emoji="🔴",
                 text=(
-                    f"On-site or hybrid position in {display} — physical presence "
-                    f"abroad is required and the role is outside {preferred}"
+                    f"Poste sur site ou hybride en {display} : une présence physique à l’étranger "
+                    f"est requise et le poste est hors de {preferred}"
                 ),
                 kind="rejection",
             ))
@@ -359,25 +362,21 @@ def _explain_rejection(
             blocking.append(ExplanationReason(
                 emoji="🔴",
                 text=(
-                    f"Position based in {display} — remote eligibility from "
-                    f"{preferred} is not confirmed (no EU-wide or worldwide scope "
-                    "was indicated)"
+                    f"Poste basé en {display} : le télétravail depuis {preferred} n’est pas "
+                    "confirmé (aucune zone Europe ou monde n’est indiquée)"
                 ),
                 kind="rejection",
             ))
         elif job_loc:
             blocking.append(ExplanationReason(
                 emoji="🔴",
-                text=(
-                    f"Location '{job_loc}' does not match your preferred "
-                    f"locations ({preferred})"
-                ),
+                text=f"Le lieu « {job_loc} » ne correspond pas à vos lieux préférés ({preferred})",
                 kind="rejection",
             ))
         else:
             blocking.append(ExplanationReason(
                 emoji="🔴",
-                text=f"Location does not match your preferred locations ({preferred})",
+                text=f"Le lieu ne correspond pas à vos lieux préférés ({preferred})",
                 kind="rejection",
             ))
 
@@ -388,10 +387,10 @@ def _explain_rejection(
     elif rejection_detail == "seniority":
         title_lower = (job.title or "").lower()
         matched_word = _contains_any(title_lower, _SENIOR_WORDS)
-        label = matched_word.capitalize() if matched_word else "Senior/executive"
+        label = matched_word.capitalize() if matched_word else "Senior/direction"
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text=f"'{label}' role — excluded by your seniority preferences",
+            text=f"Poste « {label} » : exclu par vos préférences de niveau",
             kind="rejection",
         ))
 
@@ -399,11 +398,11 @@ def _explain_rejection(
         domains_display = (
             ", ".join(d.replace("_", " ") for d in profile.target_domains[:3])
             if profile.target_domains
-            else "your target domains"
+            else "vos domaines visés"
         )
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text=f"Role does not match your configured target domains ({domains_display})",
+            text=f"Le poste ne correspond pas à vos domaines visés ({domains_display})",
             kind="rejection",
         ))
 
@@ -411,45 +410,45 @@ def _explain_rejection(
         days = profile.freshness_days
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text=f"Posted more than {days} days ago — outside your freshness window",
+            text=f"Publiée il y a plus de {days} jours : hors de la période que vous avez choisie",
             kind="rejection",
         ))
 
     elif rejection_detail == "posting_language":
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text="Offre rédigée en anglais : l'application ne retient que les offres en français",
+            text="Offre rédigée en anglais : l’application ne retient que les offres en français",
             kind="rejection",
         ))
 
     elif rejection_detail == "salary":
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text="Salary does not meet your configured requirements",
+            text="Le salaire ne correspond pas à vos exigences",
             kind="rejection",
         ))
 
     elif rejection_detail == "distance":
         geo = profile.geography
-        home = geo.home.name if geo.home else "home"
+        home = geo.home.name if geo.home else "votre domicile"
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text=(f"On-site position more than {geo.max_distance_km} km from {home} — "
-                  "excluded because you ticked 'strict' for the maximum distance"),
+            text=(f"Poste sur site à plus de {geo.max_distance_km} km de {home} : exclu car vous "
+                  "avez coché « strict » pour la distance maximale"),
             kind="rejection",
         ))
 
     elif rejection_detail == "remote_policy":
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text="Remote position explicitly restricted to residents of another area",
+            text="Poste en télétravail réservé explicitement aux résidents d’une autre zone",
             kind="rejection",
         ))
 
     elif rejection_detail in ("remote", "work_mode"):
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text="Work mode does not match your configured requirements",
+            text="Le mode de travail ne correspond pas à vos exigences",
             kind="rejection",
         ))
 
@@ -459,7 +458,7 @@ def _explain_rejection(
         # empty/fieldless list) — never surface the raw JSON text itself.
         blocking.append(ExplanationReason(
             emoji="🔴",
-            text="Did not meet one or more of your configured requirements.",
+            text="Ne remplit pas une ou plusieurs de vos exigences.",
             kind="rejection",
         ))
 
@@ -467,9 +466,9 @@ def _explain_rejection(
         blocking.append(ExplanationReason(
             emoji="🔴",
             text=(
-                f"Did not pass filter: {rejection_detail}"
+                f"Ne passe pas le filtre : {filter_label(rejection_detail)}"
                 if rejection_detail
-                else "Unable to determine the specific rejection reason"
+                else "Impossible de déterminer la raison précise du rejet"
             ),
             kind="rejection",
         ))
@@ -498,7 +497,7 @@ def _append_positive_highlights(
     if matched_junior:
         reasons.append(ExplanationReason(
             emoji="🟢",
-            text=f"{matched_junior.replace('-', ' ').capitalize()} level — matches your experience target",
+            text=f"Niveau « {matched_junior.replace('-', ' ')} » : correspond à votre niveau d’expérience",
             kind="positive",
         ))
 
@@ -507,7 +506,7 @@ def _append_positive_highlights(
     if detected_lang and detected_lang in profile.languages:
         reasons.append(ExplanationReason(
             emoji="🟢",
-            text=f"{detected_lang} posting — one of your accepted languages",
+            text=f"Offre rédigée en {_LANGUAGE_NAMES.get(detected_lang, detected_lang)}",
             kind="positive",
         ))
 
@@ -517,7 +516,7 @@ def _append_positive_highlights(
         skills_display = ", ".join(matched[:3])
         reasons.append(ExplanationReason(
             emoji="🟢",
-            text=f"Mentions relevant skills: {skills_display}",
+            text=f"Mentionne des compétences utiles : {skills_display}",
             kind="positive",
         ))
 
@@ -543,14 +542,14 @@ def _explain_acceptance(
         domain_display = matched_domain.replace("_", " ").title()
         positive.append(ExplanationReason(
             emoji="🟢",
-            text=f"{job.title or 'Role'} — matches your target domain: {domain_display}",
+            text=f"{job.title or 'Poste'} : correspond à votre domaine visé ({domain_display})",
             kind="positive",
         ))
     elif job.title:
         # Matched via description fallback — still a positive signal.
         positive.append(ExplanationReason(
             emoji="🟢",
-            text=f"{job.title} — passed IT relevance check",
+            text=f"{job.title} : passe le contrôle de pertinence du domaine",
             kind="positive",
         ))
 
@@ -563,7 +562,7 @@ def _explain_acceptance(
         level_display = matched_junior.replace("-", " ").capitalize()
         positive.append(ExplanationReason(
             emoji="🟢",
-            text=f"{level_display} role — matches your experience level",
+            text=f"Niveau « {level_display} » : correspond à votre niveau d’expérience",
             kind="positive",
         ))
     elif not matched_senior and job.title:
@@ -586,21 +585,22 @@ def _explain_acceptance(
             concerns.append(ExplanationReason(
                 emoji="🔴",
                 text=(
-                    f"Requires {_exp.min_years}+ years of experience "
-                    f"(explicitly stated in description) — above your {_max_years}-year maximum"
+                    f"Demande {_exp.min_years} ans d’expérience ou plus (indiqué dans la description) : "
+                    f"au-delà de votre maximum de {_max_years} ans"
                 ),
                 kind="concern",
             ))
         elif _exp is not None and _exp.importance == _Importance.MANDATORY:
             concerns.append(ExplanationReason(
                 emoji="🟡",
-                text=f"Requires {_exp.min_years}+ years of experience (explicitly stated in description) — verify fit",
+                text=(f"Demande {_exp.min_years} ans d’expérience ou plus (indiqué dans la description) : "
+                      "vérifiez que cela vous correspond"),
                 kind="concern",
             ))
         else:
             concerns.append(ExplanationReason(
                 emoji="🟡",
-                text="Experience level not explicitly stated in the title — verify requirements",
+                text="Niveau d’expérience non précisé dans le titre : vérifiez les exigences",
                 kind="concern",
             ))
 
@@ -609,13 +609,13 @@ def _explain_acceptance(
         if "remote" in profile.work_modes:
             positive.append(ExplanationReason(
                 emoji="🟢",
-                text="Fully remote — matches your remote work preference",
+                text="Entièrement en télétravail : correspond à votre préférence",
                 kind="positive",
             ))
         else:
             positive.append(ExplanationReason(
                 emoji="🟢",
-                text="Remote work available",
+                text="Télétravail possible",
                 kind="positive",
             ))
     else:
@@ -632,7 +632,7 @@ def _explain_acceptance(
                 # Surface hybrid as informational (not a concern for preferred-country jobs).
                 positive.append(ExplanationReason(
                     emoji="🟢",
-                    text="Hybrid role — on-site days are local (preferred country)",
+                    text="Poste hybride : les jours sur site sont dans votre pays préféré",
                     kind="positive",
                 ))
         else:
@@ -640,13 +640,13 @@ def _explain_acceptance(
             if "hybrid" in desc_snippet or "hybride" in desc_snippet:
                 concerns.append(ExplanationReason(
                     emoji="🟡",
-                    text="Hybrid role — verify office location and remote flexibility",
+                    text="Poste hybride : vérifiez le lieu du bureau et la souplesse du télétravail",
                     kind="concern",
                 ))
             elif "remote" in profile.work_modes:
                 concerns.append(ExplanationReason(
                     emoji="🟡",
-                    text="Not marked as fully remote — verify whether remote work is available",
+                    text="Pas indiqué en télétravail complet : vérifiez si le télétravail est possible",
                     kind="concern",
                 ))
 
@@ -661,7 +661,7 @@ def _explain_acceptance(
         if matched_preferred:
             positive.append(ExplanationReason(
                 emoji="🟢",
-                text=f"Located in {display_countries} — matches your preferred location",
+                text=f"Situé en {display_countries} : correspond à votre lieu préféré",
                 kind="positive",
             ))
         elif job.remote:
@@ -675,17 +675,14 @@ def _explain_acceptance(
             if scope_found:
                 positive.append(ExplanationReason(
                     emoji="🟢",
-                    text=(
-                        f"Remote with {scope_found.upper()} scope — "
-                        "eligible to work from France"
-                    ),
+                    text=f"Télétravail avec une zone {scope_found.upper()} : possible depuis la France",
                     kind="positive",
                 ))
             concerns.append(ExplanationReason(
                 emoji="🟡",
                 text=(
-                    f"{display_countries}-based company — confirm employment "
-                    "contract and tax arrangements for remote workers from France"
+                    f"Entreprise basée en {display_countries} : vérifiez le contrat de travail et la "
+                    "fiscalité pour un télétravail depuis la France"
                 ),
                 kind="concern",
             ))
@@ -693,8 +690,8 @@ def _explain_acceptance(
             concerns.append(ExplanationReason(
                 emoji="🟡",
                 text=(
-                    f"{display_countries}-based company — verify work authorization "
-                    "and location requirements"
+                    f"Entreprise basée en {display_countries} : vérifiez l’autorisation de travail et "
+                    "les exigences de lieu"
                 ),
                 kind="concern",
             ))
@@ -704,7 +701,7 @@ def _explain_acceptance(
     if detected_lang and detected_lang in profile.languages:
         positive.append(ExplanationReason(
             emoji="🟢",
-            text=f"{detected_lang} — one of your accepted languages",
+            text=f"Offre rédigée en {_LANGUAGE_NAMES.get(detected_lang, detected_lang)}",
             kind="positive",
         ))
 
@@ -712,7 +709,8 @@ def _explain_acceptance(
     if required_unknown_lang:
         concerns.append(ExplanationReason(
             emoji="🟡",
-            text=f"May require {required_unknown_lang} — not in your accepted languages",
+            text=(f"Peut exiger une autre langue que le français "
+                  f"({_LANGUAGE_NAMES.get(required_unknown_lang, required_unknown_lang)})"),
             kind="concern",
         ))
 
@@ -722,7 +720,7 @@ def _explain_acceptance(
         skills_display = ", ".join(matched[:3])
         positive.append(ExplanationReason(
             emoji="🟢",
-            text=f"Mentions relevant skills: {skills_display}",
+            text=f"Mentionne des compétences utiles : {skills_display}",
             kind="positive",
         ))
 
@@ -740,7 +738,7 @@ def _explain_acceptance(
         if any(ct in profile_contract_lower for ct in matched_contracts):
             positive.append(ExplanationReason(
                 emoji="🟢",
-                text=f"{job.employment_type} — compatible contract type",
+                text=f"{_EMPLOYMENT_LABELS.get(emp, job.employment_type)} : type de contrat compatible",
                 kind="positive",
             ))
 

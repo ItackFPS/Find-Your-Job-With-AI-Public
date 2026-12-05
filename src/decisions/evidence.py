@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from src.decisions.labels import DIMENSION_LABELS, STATE_LABELS, factor_label, filter_label
 from src.decisions.models import ConflictItem, Dimension, EvidenceItem, SourceRef, SpanRef
 from src.pipeline.filter import (
     FilterCheckOutcome,
@@ -123,10 +124,11 @@ def filter_failure_items(
     exp = expected if expected is not None else expected_cache(config)
     items = [_violation_item(
         check_outcome(code, job, config, passed=False, expected=exp.get(code)),
-        f"Rejected by hard filter: {code}")]
+        f"Écartée par le filtre strict : {filter_label(code)}")]
     if all_failing:
         items.extend(
-            _violation_item(o, f"Also fails hard filter: {o.code} (not the deciding check)")
+            _violation_item(o, f"Ne passe pas non plus le filtre strict : {filter_label(o.code)} "
+                               "(ce n’est pas le contrôle décisif)")
             for o in explain_filter_checks(job, config) if not o.passed and o.code != code)
     return items
 
@@ -154,8 +156,9 @@ def filter_pass_items(
         items.append(EvidenceItem(
             dimension=dimension, polarity="positive" if known else "unknown",
             state="satisfied" if known else "unknown", source=_src("filter", f"filter.{code}", evidence="rule"),
-            message=(f"Passes hard filter: {code}" if known else
-                     f"No data for {code}; hard filter accepts by default (unknown is not a rejection)"),
+            message=(f"Passe le filtre strict : {filter_label(code)}" if known else
+                     f"Pas de donnée pour : {filter_label(code)} ; le filtre strict accepte par défaut "
+                     "(une donnée inconnue n’est pas un rejet)"),
             observed=filter_observed(code, job, config), expected=exp.get(code)))
     return items
 
@@ -181,7 +184,8 @@ def _soft_penalty_item(dimension: Dimension, fraction: float, version: str) -> E
     return EvidenceItem(
         dimension=dimension, polarity="negative", state="violated", weight=fraction,
         source=_src("requirements_gate", f"gate.{dimension}.soft", version, "heuristic"),
-        message=f"{dimension.capitalize()} above the candidate's level: soft score penalty of {round(fraction * 100)}%")
+        message=(f"{DIMENSION_LABELS.get(dimension, dimension).capitalize()} au-dessus de votre niveau : "
+                 f"pénalité de score de {round(fraction * 100)} %"))
 
 
 def gate_items(res: GateResult) -> list[EvidenceItem]:
@@ -220,9 +224,9 @@ def gate_items(res: GateResult) -> list[EvidenceItem]:
             dimension=dim_key,  # type: ignore[arg-type]
             polarity="positive" if state.value == "satisfied" else "unknown", state=state.value,  # type: ignore[arg-type]
             source=_src("requirements_gate", f"gate.{dim_key}", res.rule_version, "heuristic"),
-            message=(f"No {dim_key} requirement stated" if absent
-                     else f"{dim_key.capitalize()} constraint {state.value}"
-                     + (" (not evaluated or inconclusive)" if state.value == "unknown" else "")),
+            message=(f"Aucune exigence de {DIMENSION_LABELS[dim_key]} indiquée" if absent
+                     else f"Exigence de {DIMENSION_LABELS[dim_key]} {STATE_LABELS[state.value]}"
+                     + (" (non évaluée ou non concluante)" if state.value == "unknown" else "")),
             observed=observed,
             span=SpanRef(field=span.field, start=span.start, end=span.end, text=span.text,
                          extractor_id=span.extractor_id) if span is not None else None))
@@ -260,35 +264,37 @@ def score_items(expl: Any) -> list[EvidenceItem]:
             polarity, state = "unknown", "unknown"
         extra = ""
         if factor == "location_fit" and loc:
-            extra = f"; matches {loc['type']} preference '{loc['value']}' ({loc['status']}, priority {loc['priority']})"
+            extra = f" ; correspond au lieu préféré « {loc['value']} » (priorité {loc['priority']})"
         share = expl.weights.get(factor, 0.0) / total
         items.append(EvidenceItem(
             dimension=dimension, polarity=polarity, state=state,  # type: ignore[arg-type]
             source=_src("score", f"score.{factor}", evidence="rule"),
-            message=f"{factor} = {value:.2f} (weight share {share:.2f}){extra}",
+            message=f"{factor_label(factor)} = {value:.2f} (part du score {share:.2f}){extra}",
             observed=f"{value:.3f}", weight=round(share, 4)))
     detail = getattr(expl, "location_detail", None)
     if detail:
         items.extend(location_detail_items(detail))
     if expl.top_location_bonus:
-        label = "Close to home" if detail else "Top preferred location"
+        label = "Proche du domicile" if detail else "Lieu préféré en priorité"
         items.append(EvidenceItem(
             dimension="location", polarity="positive", state="satisfied",
             source=_src("score", "score.top_location_bonus", evidence="rule"),
-            message=f"{label}: +{expl.top_location_bonus:.2f} added before the gates",
+            message=f"{label} : +{expl.top_location_bonus:.2f} ajouté avant les contrôles",
             observed=f"+{expl.top_location_bonus:.2f}"))
     if expl.domain_gate_fired:
-        effect = (f"composite capped at {expl.domain_cap}" if expl.domain_cap_applied
-                  else f"composite already within the {expl.domain_cap} cap (no change)")
+        effect = (f"score plafonné à {expl.domain_cap}" if expl.domain_cap_applied
+                  else f"score déjà sous le plafond de {expl.domain_cap} (aucun changement)")
         items.append(EvidenceItem(
             dimension="domain", polarity="negative", state="violated",
             source=_src("score", "score.gate.domain", evidence="rule"),
-            message=f"Dealbreaker gate: confirmed wrong domain; {effect}", observed=f"cap={expl.domain_cap}"))
+            message=f"Contrôle éliminatoire : domaine différent confirmé ; {effect}",
+            observed=f"cap={expl.domain_cap}"))
     if expl.seniority_gate_fired:
         items.append(EvidenceItem(
             dimension="seniority", polarity="negative", state="violated",
             source=_src("score", "score.gate.seniority", evidence="rule"),
-            message=f"Dealbreaker gate: confirmed seniority mismatch; composite multiplied by {expl.seniority_multiplier}",
+            message=(f"Contrôle éliminatoire : niveau inadapté confirmé ; score multiplié par "
+                     f"{expl.seniority_multiplier}"),
             observed=f"x{expl.seniority_multiplier}"))
     dim_of = {"education": "education", "skill": "skills", "experience": "experience", "language": "language"}
     for name, fraction in expl.penalties.items():
@@ -296,7 +302,8 @@ def score_items(expl: Any) -> list[EvidenceItem]:
             items.append(EvidenceItem(
                 dimension=dim_of[name], polarity="negative", state="violated",  # type: ignore[arg-type]
                 source=_src("score", f"score.penalty.{name}", evidence="rule"),
-                message=f"{name.capitalize()} penalty: score multiplied by {1 - fraction:.2f}",
+                message=(f"Pénalité ({DIMENSION_LABELS.get(name, name)}) : score multiplié par "
+                         f"{1 - fraction:.2f}"),
                 observed=f"x{1 - fraction:.2f}"))
     return items
 
@@ -308,32 +315,36 @@ def location_detail_items(detail: dict[str, Any]) -> list[EvidenceItem]:
     version = detail.get("rule_version")
     place = detail.get("place")
     where = "unknown place" if place is None else f"{place['name']} ({place['precision']})"
+    where_fr = "lieu inconnu" if place is None else place["name"]
     km, radius = detail.get("road_km"), detail.get("max_distance_km")
     expected = f"home {detail.get('home')}, max {radius} km"
     if km is None:
         dist = EvidenceItem(
             dimension="location", polarity="unknown", state="unknown",
             source=_src("score", "score.location.distance", version, "metadata"),
-            message=f"Distance unknown ({where}): never a reason to exclude", observed=where, expected=expected)
+            message=f"Distance inconnue ({where_fr}) : jamais une raison d’exclure", observed=where,
+            expected=expected)
     else:
         inside = bool(detail.get("within_radius"))
         dist = EvidenceItem(
             dimension="location", polarity="positive" if inside else "negative",
             state="satisfied" if inside else "violated",
             source=_src("score", "score.location.distance", version, "metadata"),
-            message=(f"{where}: ~{km} km by road from home, "
-                     + ("within" if inside else "beyond") + f" the {radius} km maximum"),
+            message=(f"{where_fr} : environ {km} km par la route depuis le domicile, "
+                     + ("dans" if inside else "au-delà de") + f" la limite de {radius} km"),
             observed=f"{where}, ~{km} km", expected=expected)
     kind, accepted = detail.get("remote_kind"), bool(detail.get("remote_accepted"))
     area = f" ({detail['remote_area']})" if detail.get("remote_area") else ""
     if accepted:
-        polarity, state, msg = "positive", "satisfied", f"Remote offer of an accepted kind: {kind}{area}"
+        polarity, state, msg = "positive", "satisfied", f"Télétravail d’un type que vous acceptez{area}"
     elif kind == "unknown":
-        polarity, state, msg = "unknown", "unknown", "Remote eligibility unknown: never a preferred match"
+        polarity, state, msg = ("unknown", "unknown",
+                                "Possibilité de télétravail inconnue : jamais comptée comme préférée")
     elif kind in ("onsite", "hybrid"):
-        polarity, state, msg = "unknown", "unknown", f"Work mode {kind}: judged on distance"
+        polarity, state, msg = ("unknown", "unknown",
+                                f"Poste {'sur site' if kind == 'onsite' else 'hybride'} : jugé sur la distance")
     else:
-        polarity, state, msg = "negative", "violated", f"Remote kind not accepted by the profile: {kind}{area}"
+        polarity, state, msg = "negative", "violated", f"Type de télétravail que vous n’acceptez pas{area}"
     remote = EvidenceItem(
         dimension="location", polarity=polarity, state=state,  # type: ignore[arg-type]
         source=_src("score", "score.location.remote_eligibility", version,

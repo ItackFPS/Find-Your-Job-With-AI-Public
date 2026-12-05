@@ -63,7 +63,7 @@ def test_filter_failure_items_label_the_deciding_check_and_optionally_the_rest(w
     assert len(one) == 1 and one[0].source.rule_id == f"filter.{code}" and one[0].state == "violated"
     assert one[0].observed and one[0].dimension == ev.FILTER_DIMENSION[code]
     many = ev.filter_failure_items(job, world["cfg"], code, all_failing=True)
-    assert many[0] == one[0] and all("not the deciding check" in m.message for m in many[1:])
+    assert many[0] == one[0] and all("pas le contrôle décisif" in m.message for m in many[1:])
 
 
 def _cfg(**over):
@@ -91,7 +91,7 @@ def test_missing_data_on_a_configured_check_is_unknown_not_satisfied():
     bare = Job(id="b", title="Python dev")                    # no location, no remote/work_mode, no date
     got = _by_code(ev.filter_pass_items(bare, _cfg()))
     assert got["location"].state == "unknown" and got["work_mode"].state == "unknown"
-    assert got["published_age"].state == "unknown" and "unknown is not a rejection" in got["published_age"].message
+    assert got["published_age"].state == "unknown" and "une donnée inconnue n’est pas un rejet" in got["published_age"].message
     assert got["title_keywords"].state == "satisfied"         # the title IS present
     untitled = _by_code(ev.filter_pass_items(Job(id="c", description="x" * 300), _cfg()))
     assert untitled["seniority"].state == "unknown" and untitled["contract_type"].state == "unknown"
@@ -182,7 +182,7 @@ def test_gate_items_include_non_violated_states_without_duplicating_violations(w
                             and i.source.rule_id == f"gate.{dim}"]
         for i in items:
             assert i.source.stage == "requirements_gate" and i.source.rule_version
-            saw_absent |= i.message.startswith("No ") and i.state == "satisfied"
+            saw_absent |= i.message.startswith("Aucune exigence") and i.state == "satisfied"
             saw_span |= i.span is not None
     assert saw_absent and saw_span
 

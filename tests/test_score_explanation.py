@@ -112,7 +112,7 @@ def test_a_gate_that_changes_nothing_says_so():
     e = explain_score(Job(id="o", title="Comptable", description="x" * 300, countries=["France"]), cfg)
     assert e.domain_gate_fired and not e.domain_cap_applied
     item = next(i for i in ev.score_items(e) if i.source.rule_id == "score.gate.domain")
-    assert "no change" in item.message
+    assert "aucun changement" in item.message
 
 
 def test_seniority_gate_and_language_penalty_are_reported_and_equal_production():
@@ -140,7 +140,7 @@ def test_score_items_cover_factors_gates_bonus_and_penalties(world):
     factor_items = [i for i in items if i.source.rule_id in {f"score.{f}" for f in ev.FACTOR_DIMENSION}]
     assert sum(i.weight for i in factor_items) == pytest.approx(1.0, abs=1e-3)
     assert all(i.weight is None for i in items if i not in factor_items)     # weight only ever means "factor share"
-    assert next(i for i in factor_items if i.dimension == "location").message.endswith("(preferred, priority 0)")
+    assert next(i for i in factor_items if i.dimension == "location").message.endswith("(priorité 0)")
 
 
 @pytest.mark.parametrize("value,state", [(1.0, "satisfied"), (0.7, "satisfied"), (0.65, "unknown"), (0.6, "unknown"),

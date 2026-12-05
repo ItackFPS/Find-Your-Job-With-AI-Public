@@ -255,7 +255,7 @@ def test_score_evidence_has_distance_and_remote_items_without_job_text():
     assert "Kowloon" not in remote.observed                   # the posting quote is withheld
     near = {i.source.rule_id: i for i in ev.score_items(explain_score(_job(location="83 - Hyères"), scoring))}
     assert near["score.location.distance"].state == "satisfied"
-    assert near["score.top_location_bonus"].message.startswith("Close to home")
+    assert near["score.top_location_bonus"].message.startswith("Proche du domicile")
 
 
 def test_proximity_bonus_decays_to_zero_at_the_edge():

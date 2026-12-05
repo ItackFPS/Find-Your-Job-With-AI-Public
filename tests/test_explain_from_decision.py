@@ -41,12 +41,12 @@ def test_accepted_decision_renders_supporting_against_unknown_and_conflicts():
     ], conflicts=[ConflictItem(description="Metadata marks job as remote, description says on-site")])
     out = explain_from_decision(r)
     texts = [x.text for x in out.positive_reasons]
-    assert texts == ["Passes 1 hard-filter check(s): location", "Skills match: 76% (counts for 20% of the score)"]
+    assert texts == ["Passe 1 contrôle(s) du filtre strict : lieu", "Compétences : 76 % (compte pour 20 % du score)"]
     assert all(x.kind == "positive" and x.emoji == "🟢" for x in out.positive_reasons)
     assert [x.text for x in out.concerns] == [
         "Education above the candidate's level: soft penalty of 20%",
-        "No data for salary (the hard filter accepts missing data by default)",
-        "Conflict: Metadata marks job as remote, description says on-site"]
+        "Pas de donnée pour : salaire (le filtre strict accepte par défaut les données manquantes)",
+        "Conflit : Metadata marks job as remote, description says on-site"]
     assert [x.emoji for x in out.concerns] == ["🔴", "🟡", "🟡"] and not out.rejection_reasons
 
 
@@ -59,7 +59,7 @@ def test_rejected_decision_renders_the_deciding_violations_with_their_quotes():
         _e("gate.skills", "unknown", "unknown", stage="requirements_gate"),   # unknown never becomes a rejection
     ])
     out = explain_from_decision(r)
-    assert [x.text for x in out.rejection_reasons] == ['Job requires Bac+5 (mandatory); candidate maximum is bac+2. (posting says: "Bac+5 requis")']
+    assert [x.text for x in out.rejection_reasons] == ['Job requires Bac+5 (mandatory); candidate maximum is bac+2. (l’offre indique : « Bac+5 requis »)']
     assert not out.positive_reasons and not out.concerns
 
 
@@ -71,7 +71,7 @@ def test_violated_evidence_from_any_stage_is_a_rejection_reason():
 
 def test_review_outcome_is_not_rendered_as_a_plain_pass():
     out = explain_from_decision(_rec("review", evidence=[_e("filter.location", "positive", "satisfied")]))
-    assert out.concerns[0].text.startswith("This job is flagged for review")
+    assert out.concerns[0].text.startswith("Offre signalée pour vérification")
 
 
 def test_non_numeric_score_observation_never_crashes_the_rendering():
@@ -84,12 +84,12 @@ def test_quotes_are_omitted_when_job_text_was_not_stored_and_long_quotes_are_cli
     long_ = _e("gate.experience", "negative", "violated", "Requires 9 years", span=SpanRef(start=0, end=5, text="x" * 400), stage="requirements_gate")
     out = explain_from_decision(_rec("rejected", "requirements_gate", [blank, long_]))
     assert out.rejection_reasons[0].text == "Requires Bac+5"
-    assert out.rejection_reasons[1].text.endswith('…")') and len(out.rejection_reasons[1].text) < 220
+    assert out.rejection_reasons[1].text.endswith('… »)') and len(out.rejection_reasons[1].text) < 220
 
 
 def test_rejected_without_a_violation_still_says_where_it_was_rejected():
     out = explain_from_decision(_rec("rejected", "deduplicate", []))
-    assert [x.text for x in out.rejection_reasons] == ["Rejected at deduplicate"]
+    assert [x.text for x in out.rejection_reasons] == ["Écartée à l’étape dédoublonnage"]
 
 
 def test_every_non_filter_evidence_item_is_rendered_exactly_once_and_filter_lines_are_folded():
@@ -97,12 +97,12 @@ def test_every_non_filter_evidence_item_is_rendered_exactly_once_and_filter_line
         [("positive", "satisfied")] * 3 + [("negative", "violated")] * 2 + [("unknown", "unknown")] * 4)]
     out = explain_from_decision(_rec(evidence=ev))
     assert len(out.positive_reasons) + len(out.concerns) == len(ev)
-    assert sorted(x.text.removeprefix("Unknown: ") for x in out.positive_reasons + out.concerns) == sorted(f"item {i}" for i in range(9))
+    assert sorted(x.text.removeprefix("Inconnu : ") for x in out.positive_reasons + out.concerns) == sorted(f"item {i}" for i in range(9))
     many_filters = [_e(f"filter.{c}", "positive", "satisfied") for c in ("location", "seniority", "contract_type")] \
         + [_e("filter.salary", "unknown", "unknown"), _e("filter.work_mode", "unknown", "unknown")]
     folded = explain_from_decision(_rec(evidence=many_filters))
-    assert [x.text for x in folded.positive_reasons] == ["Passes 3 hard-filter check(s): location, seniority, contract type"]
-    assert [x.text for x in folded.concerns] == ["No data for salary, work mode (the hard filter accepts missing data by default)"]
+    assert [x.text for x in folded.positive_reasons] == ["Passe 3 contrôle(s) du filtre strict : lieu, niveau, type de contrat"]
+    assert [x.text for x in folded.concerns] == ["Pas de donnée pour : salaire, mode de travail (le filtre strict accepte par défaut les données manquantes)"]
 
 
 # -- route: the explanation endpoint follows the journal --------------------------------------------------
@@ -142,7 +142,7 @@ def test_route_renders_from_the_decision_of_the_latest_run(api):
     _write(db, rec)
     body = client.get("/api/jobs/j1/explanation").json()
     assert body["explanation_source"] == "decision" and body["decision_id"] == rec.decision_id
-    assert [r["text"] for r in body["positive_reasons"]] == ["Passes 1 hard-filter check(s): location"]
+    assert [r["text"] for r in body["positive_reasons"]] == ["Passe 1 contrôle(s) du filtre strict : lieu"]
     assert body["filter_result"] == "passed" and body["rejection_reason"] is None
 
 
