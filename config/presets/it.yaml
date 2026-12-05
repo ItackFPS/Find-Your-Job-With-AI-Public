@@ -298,9 +298,51 @@ discovery:
         - s28m25
         - s6m3
     hellowork:
+      # Whole taxonomies, used only when no profile domain is in domain_scope below.
       domains:
       - informatique
       - data-et-ia
+      # #346: profile domain -> {HelloWork domain: keywords}. Only the metier slugs of the
+      # profile's domains are read: a keyword must start a word of the slug ("systeme" matches
+      # administrateur-systemes; checked against index-domaine_informatique.html, 2026-12-05).
+      # An empty list keeps the HelloWork domain's whole taxonomy.
+      domain_scope:
+        it_support: &hw_support
+          informatique: [support, help-desk, assistance, maintenance, informaticien, poste-de-travail,
+            poste-travail, parc, bureautique, micro-informatique, deploiement, technicien-informatique,
+            operateur-informatique, correspondant-informatique, coordinateur-informatique,
+            gestionnaire-informatique]
+        systems: &hw_systems
+          informatique: [administrateur-systeme, administrateur-reseaux-et-systemes, administrateur-linux,
+            administrateur-unix, administrateur-windows, administrateur-vmware, administrateur-citrix,
+            administrateur-sccm, administrateur-de-la-messagerie, administrateur-poste-de-travail,
+            administrateur-stockage, administrateur-supervision, administrateur-data-center,
+            infrastructure, exploitation, virtualisation, data-center, stockage, production-informatique,
+            technicien-systemes, technicien-linux, ingenieur-systeme, ingenieur-systemes]
+        systèmes: *hw_systems
+        networking: &hw_network
+          informatique: [reseau, administrateur-reseau, voip]
+        réseaux: *hw_network
+        cybersecurity: &hw_security
+          informatique: [securite, security, pentester, cryptographie]
+        cybersécurité: *hw_security
+        software_development: &hw_software
+          informatique: [developpeur, developpement, programmeur, programmation, logiciel, software,
+            analyste-programmeur, analyste-developpeur, concepteur-developpeur, lead-developpeur, tech-lead]
+        développement logiciel: *hw_software
+        web_development:
+          informatique: [web, developpeur-web, developpeur-frontend, developpeur-full-stack, front-end]
+        qa_testing:
+          informatique: [test, testeur, qa, recett, qualite-logicielle, homologateur]
+        devops:
+          informatique: [devops, release, cloud]
+        cloud:
+          informatique: [cloud]
+        data:
+          data-et-ia: []
+          informatique: [consultant-data, bases-de-donnees, base-donnees, dba, consultant-bi]
+        informatique:
+          informatique: []
 scoring:
   broad_title_indicators:
   - engineer

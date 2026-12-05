@@ -386,6 +386,38 @@ class TestDomainTaxonomyDiscovery:
         assert "broken-domain" in errors[0]
 
     @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
+    def test_slug_keywords_keep_only_matching_categories_of_a_domain(self, _mock_rl: MagicMock) -> None:
+        taxonomy = ["technicien-support-informatique", "developpeur-java", "administrateur-systeme", "chef-de-projet"]
+        with patch(
+            "src.collectors.hellowork.HelloWorkCollector._fetch_with_retry",
+            return_value=_html_response(_domain_index_html(taxonomy)),
+        ):
+            slugs, errors = HelloWorkCollector(
+                config={
+                    "domains": ["informatique"],
+                    "slug_keywords": {"informatique": ["support", "administrateur-systeme"]},
+                    "metier_slugs": ["developpeur-web"],
+                }
+            )._resolve_metier_slugs()
+        # Explicit metier_slugs are never filtered; only the taxonomy is.
+        assert slugs == ["technicien-support-informatique", "administrateur-systeme", "developpeur-web"]
+        assert errors == []
+
+    @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
+    def test_a_domain_without_slug_keywords_is_read_whole(self, _mock_rl: MagicMock) -> None:
+        with patch(
+            "src.collectors.hellowork.HelloWorkCollector._fetch_with_retry",
+            side_effect=[
+                _html_response(_domain_index_html(["technicien-support-informatique", "developpeur"])),
+                _html_response(_domain_index_html(["data-analyst", "data-engineer"])),
+            ],
+        ):
+            slugs, _ = HelloWorkCollector(
+                config={"domains": ["informatique", "data-et-ia"], "slug_keywords": {"informatique": ["support"]}}
+            )._resolve_metier_slugs()
+        assert slugs == ["technicien-support-informatique", "data-analyst", "data-engineer"]
+
+    @patch("src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit")
     def test_full_collection_using_domains(self, _mock_rl: MagicMock) -> None:
         job_url = "https://www.hellowork.com/fr-fr/emplois/999.html"
         with patch(
@@ -608,6 +640,18 @@ class TestGracefulShutdown:
         # partial jobs staged), and dev-b must never have started.
         assert calls == []
         assert fetch_count == 2  # listing + job A's detail page only, not job B
+
+
+def test_slug_keywords_match_at_word_boundaries_only() -> None:
+    from src.collectors.hellowork import slug_matches_keywords
+
+    assert slug_matches_keywords("technicien-support-informatique", ["support"])
+    assert slug_matches_keywords("support-engineer", ["support"])
+    assert slug_matches_keywords("technicien-reseau-informatique", ["reseau"])
+    # A keyword only matches at the start of a slug word, never inside one.
+    assert not slug_matches_keywords("chef-de-projet-contest", ["test"])
+    assert not slug_matches_keywords("developpeur-java", ["support", "reseau"])
+    assert not slug_matches_keywords("developpeur-java", [])
 
 
 def test_regions_for_departments_maps_insee_regions_to_hellowork_slugs() -> None:

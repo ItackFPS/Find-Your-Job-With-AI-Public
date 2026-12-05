@@ -892,3 +892,50 @@ class TestOccupationsAndCollectorConfig:
         profile = _make_profile(domains=["alpha", "beta"])
         assert expander.collector_config(profile, "workingnomads") == {
             "categories": ["x", "shared", "y"]}
+
+    # --- HelloWork reads only the categories of the profile's domains (#346) ---
+
+    def test_support_profile_reads_only_support_and_infrastructure_categories(self) -> None:
+        profile = _make_profile(domains=["it_support", "systems", "networking", "cybersecurity"])
+        hw = self._expander().collector_config(profile, "hellowork")
+        assert hw["domains"] == ["informatique"]                       # no data-et-ia
+        keywords = hw["slug_keywords"]["informatique"]
+        for kw in ("support", "help-desk", "administrateur-systeme", "reseau", "securite"):
+            assert kw in keywords
+        for kw in ("developpeur", "web", "test", "devops"):
+            assert kw not in keywords
+        assert "domain_scope" not in hw
+
+    def test_french_domain_keys_scope_hellowork_too(self) -> None:
+        hw = self._expander().collector_config(_make_profile(domains=["systèmes", "réseaux"]), "hellowork")
+        assert hw["domains"] == ["informatique"]
+        assert "administrateur-systeme" in hw["slug_keywords"]["informatique"]
+        assert "reseau" in hw["slug_keywords"]["informatique"]
+
+    def test_data_domain_reads_the_whole_data_category(self) -> None:
+        hw = self._expander().collector_config(_make_profile(domains=["data"]), "hellowork")
+        assert hw["domains"] == ["data-et-ia", "informatique"]
+        assert "data-et-ia" not in hw["slug_keywords"]             # whole category
+        assert "dba" in hw["slug_keywords"]["informatique"]
+
+    def test_a_whole_category_wins_over_keywords_for_the_same_category(self) -> None:
+        hw = self._expander().collector_config(
+            _make_profile(domains=["it_support", "informatique"]), "hellowork")
+        assert hw["domains"] == ["informatique"]
+        assert hw["slug_keywords"] == {}
+
+    def test_an_it_profile_with_no_scoped_domain_keeps_the_fallback_categories(self) -> None:
+        hw = self._expander().collector_config(_make_profile(domains=["automation"]), "hellowork")
+        assert hw["domains"] == ["informatique", "data-et-ia"]
+        assert "slug_keywords" not in hw and "domain_scope" not in hw
+
+    def test_explicit_hellowork_domains_are_read_whole(self) -> None:
+        from src.discovery.query_expansion import apply_preset_collector_config
+
+        profile = _make_profile(domains=["it_support"])
+        assert apply_preset_collector_config({"domains": ["informatique"]}, profile, "hellowork") == {
+            "domains": ["informatique"]}
+        assert apply_preset_collector_config({}, profile, "hellowork")["slug_keywords"]["informatique"]
+
+    def test_a_non_it_profile_gets_no_hellowork_config(self) -> None:
+        assert self._expander().collector_config(_NURSE_PROFILE, "hellowork") == {}

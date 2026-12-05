@@ -166,6 +166,17 @@ def metier_slugs_for_terms(terms: list[str]) -> list[str]:
     return slugs
 
 
+def slug_matches_keywords(slug: str, keywords: list[str]) -> bool:
+    """True when one of ``keywords`` starts a word of the metier slug (#346).
+
+    Words are the hyphen-separated parts of the slug; a keyword may span several words
+    ("poste-de-travail") and matches their start ("systeme" matches "administrateur-systemes",
+    "reseau" matches "reseaux"), never the middle of a word ("web" does not match "dweb").
+    """
+    padded = f"-{slug}"
+    return any(f"-{kw.strip('-')}" in padded for kw in keywords if kw.strip("-"))
+
+
 def parse_job_page(html: str, job_url: str = _FIXTURE_URL) -> list[dict[str, Any]]:
     """The offer on one job page (its JobPosting JSON-LD), as raw dicts; [] when absent."""
     ld = extract_jobposting_ld(html)
@@ -188,6 +199,10 @@ class HelloWorkCollector(BaseCollector):
                                at runtime via index-domaine_{domain}.html.
         metier_slugs           Optional explicit list of additional/override metier
                                slugs, merged with anything discovered via `domains`.
+        slug_keywords          Optional mapping HelloWork domain -> keywords (#346): only the
+                               metier slugs of that domain one keyword starts a word of are read
+                               (slug_matches_keywords). A domain with no entry, or an empty list,
+                               keeps its whole taxonomy. Explicit metier_slugs are never filtered.
         max_jobs_per_slug      Max job-detail pages to fetch per metier slug (default: 3 --
                                kept low by default since `domains` can expand to 400+
                                slugs; breadth of roles touched matters more than depth
@@ -229,6 +244,12 @@ class HelloWorkCollector(BaseCollector):
         )
         self.domains: list[str] = list(cfg.get("domains") or [])
         self.explicit_metier_slugs: list[str] = list(cfg.get("metier_slugs") or [])
+        raw_keywords = cfg.get("slug_keywords") or {}
+        self.slug_keywords: dict[str, list[str]] = {
+            str(domain): [str(k).strip().lower() for k in kws if str(k).strip()]
+            for domain, kws in (raw_keywords.items() if isinstance(raw_keywords, dict) else [])
+            if isinstance(kws, list)
+        }
         self.max_jobs_per_slug: int = int(cfg.get("max_jobs_per_slug", 3))
         self.max_jobs: int | None = cfg.get("max_jobs")
         self.max_detail_pages: int = int(cfg.get("max_detail_pages", DEFAULT_MAX_DETAIL_PAGES))
@@ -493,6 +514,12 @@ class HelloWorkCollector(BaseCollector):
                 continue
 
             slugs = _METIER_SLUG_RE.findall(response.text)
+            keywords = self.slug_keywords.get(domain)
+            if keywords:
+                listed = len(slugs)
+                slugs = [s for s in slugs if slug_matches_keywords(s, keywords)]
+                logger.info("HelloWork: domain '%s': %d of %d metier slugs match the profile's domains",
+                            domain, len(slugs), listed)
             new_count = 0
             for slug in slugs:
                 if slug not in seen:

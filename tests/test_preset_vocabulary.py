@@ -119,8 +119,10 @@ def test_apply_preset_collector_config_never_overrides_the_sources_own_keys() ->
     profile = JobSearchProfile(target_domains=["devops"])
     assert apply_preset_collector_config({"domains": ["sante"]}, profile, "hellowork") == {
         "domains": ["sante"]}
+    # A devops profile reads only the devops categories of HelloWork's IT domain (#346).
     assert apply_preset_collector_config({}, profile, "hellowork") == {
-        "domains": ["informatique", "data-et-ia"]}
+        "domains": ["informatique"],
+        "slug_keywords": {"informatique": ["devops", "release", "cloud"]}}
     assert apply_preset_collector_config({}, JobSearchProfile(target_domains=["infirmier"]),
                                          "hellowork") == {}
 

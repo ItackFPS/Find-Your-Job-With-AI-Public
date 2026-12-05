@@ -167,7 +167,37 @@ class DiscoveryQueryExpander:
                     merged.setdefault(key, {}).update(value)
                 else:
                     merged.setdefault(key, value)
+        scope = merged.pop("domain_scope", None)
+        if isinstance(scope, dict):
+            merged.update(self._scoped_hellowork_config(profile, scope))
         return merged
+
+    def _scoped_hellowork_config(self, profile: "JobSearchProfile", scope: dict[str, Any]) -> dict[str, Any]:
+        """``domains`` and ``slug_keywords`` for the profile's domains from a preset's
+        ``domain_scope`` (#346): profile domain -> {HelloWork domain: slug keywords}.
+
+        Only the HelloWork domains the profile's domains name are read, each limited to the
+        union of their keywords; an empty keyword list keeps that domain's whole taxonomy. No
+        profile domain in the scope: {} (the preset's plain ``domains`` stay in force)."""
+        wanted = {normalize_domain(d) for d in self._domains(profile)}
+        keywords: dict[str, list[str]] = {}
+        whole: set[str] = set()
+        for domain_key, by_hw_domain in scope.items():
+            if normalize_domain(str(domain_key)) not in wanted or not isinstance(by_hw_domain, dict):
+                continue
+            for hw_domain, kws in by_hw_domain.items():
+                hw_domain = str(hw_domain)
+                current = keywords.setdefault(hw_domain, [])
+                if not kws:
+                    whole.add(hw_domain)
+                    continue
+                current.extend(str(k) for k in kws if str(k) not in current)
+        if not keywords:
+            return {}
+        return {
+            "domains": list(keywords),
+            "slug_keywords": {d: kws for d, kws in keywords.items() if d not in whole and kws},
+        }
 
     def expand(
         self,
@@ -443,7 +473,12 @@ def apply_preset_collector_config(
     *source*, only for keys ``cfg`` leaves empty: explicit configuration always wins."""
     merged = dict(cfg)
     expander = DiscoveryQueryExpander(config_dir=config_dir)
-    for key, value in expander.collector_config(profile, source).items():
+    preset = expander.collector_config(profile, source)
+    if cfg.get("domains"):
+        # HelloWork's per-category keywords narrow the preset's domains only: domains
+        # configured explicitly are read whole (#346).
+        preset.pop("slug_keywords", None)
+    for key, value in preset.items():
         if not merged.get(key):
             merged[key] = value
     return merged
