@@ -142,5 +142,5 @@ def test_pipeline_default_has_no_weak_flags_and_rank_scores_more(tmp_path):
     conn = sqlite3.connect(b / "jobs.db")
     rows = conn.execute("SELECT job_id, evidence_json FROM job_decisions WHERE run_id = 'run'").fetchall()
     conn.close()
-    weak = {jid for jid, ev in rows if '"strength": "weak"' in ev and "ranked instead of rejected" in ev}
+    weak = {jid for jid, ev in rows if '"strength": "weak"' in ev and "Indice faible" in ev}
     assert weak == set(flagged)

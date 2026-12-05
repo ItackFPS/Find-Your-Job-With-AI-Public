@@ -83,8 +83,7 @@
   "language": {
    "penalty_required": 0.15,
    "profile_languages": [
-    "French",
-    "English"
+    "French"
    ]
   },
   "location_fit": {
