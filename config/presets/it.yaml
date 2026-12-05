@@ -467,7 +467,7 @@ stats:
   - prometheus
   - terraform
   title_categories:
-  - name: Python / Data
+  - name: Python / Données
     keywords:
     - python
     - data engineer
@@ -491,7 +491,7 @@ stats:
     - software engineer
     - ingénieur logiciel
     - ingenieur logiciel
-  - name: QA / Test / Automation
+  - name: QA / Test / Automatisation
     keywords:
     - qa engineer
     - ingénieur test
@@ -501,14 +501,14 @@ stats:
     keywords:
     - devops
     - cloud engineer
-  - name: Cybersecurity
+  - name: Cybersécurité
     keywords:
     - cybersecurity
     - cybersécurité
     - cybersecurite
     - ingénieur sécurité
     - ingenieur securite
-  - name: IT Support / Network
+  - name: Support informatique / Réseau
     keywords:
     - support informatique
     - administrateur système

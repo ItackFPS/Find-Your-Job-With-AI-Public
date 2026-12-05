@@ -73,6 +73,8 @@ export function MatchFactorsSection({ factors }: { factors: Record<string, numbe
 }
 
 const KNOWN_SIGNALS = new Set(['company', 'skill', 'title_keyword', 'remote'])
+// Canonical Job.employment_type values (src/pipeline/normalize.py), shown in French.
+const EMPLOYMENT_TYPES = new Set(['full-time', 'part-time', 'contract', 'internship'])
 
 export function PersonalizationSection({ expl }: { expl: JobExplanation }) {
   const { t } = useTranslation()
@@ -514,7 +516,9 @@ function JobHeader({ job, overallScore }: { job: Job; overallScore: number | nul
       <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
         {job.remote && <Chip tone="accent">{t('jobDetail.header.remote')}</Chip>}
         {job.countries.map(c => <Chip key={c}>{c}</Chip>)}
-        {job.employment_type && <Chip>{job.employment_type}</Chip>}
+        {job.employment_type && (
+          <Chip>{EMPLOYMENT_TYPES.has(job.employment_type) ? t(`jobDetail.employmentTypes.${job.employment_type}`) : job.employment_type}</Chip>
+        )}
         {job.skills.map(sk => <Chip key={sk}>{sk}</Chip>)}
       </div>
 

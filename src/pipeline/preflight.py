@@ -130,7 +130,7 @@ def run_preflight(config_dir: str = "config", settings_path: str | Path | None =
     # listed as skipped with skip_reasons, and is not an error of the run. A failed login is.
     degraded_errors: list[str] = []
     if ft_auth_failed and ft.detail:
-        degraded_errors.append(f"France Travail skipped: {ft.detail}")
+        degraded_errors.append(f"France Travail ignorée : {ft.detail}")
 
     result = PreflightResult(
         france_travail=ft, status=status, ready=True,

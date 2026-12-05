@@ -108,9 +108,9 @@ class TestRemovedSourceTypes:
             row = result.stats.by_source[name]
             assert (row["status"], row["collected"], row["errors"]) == ("skipped", 0, 0)
             assert "removed in 2.0" in row["reason"]
-            assert not any(e.startswith(f"Unknown source type '{name}'") for e in result.stats.errors)
+            assert not any(e.startswith(f"Type de source inconnu « {name} »") for e in result.stats.errors)
             skip_lines = [r for r in caplog.records if r.getMessage().startswith(f"Skipping source {name}:")]
             assert len(skip_lines) == 1
         # A type that never existed (a typo) still fails visibly.
         assert result.stats.by_source["typo"]["status"] == "failed"
-        assert any("Unknown source type 'no_such_type'" in e for e in result.stats.errors)
+        assert any("Type de source inconnu « no_such_type »" in e for e in result.stats.errors)

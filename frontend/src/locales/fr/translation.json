@@ -419,6 +419,12 @@
       "viewOriginal": "Voir l’offre d’origine →",
       "seenOn": "Vue sur"
     },
+    "employmentTypes": {
+      "full-time": "Temps plein",
+      "part-time": "Temps partiel",
+      "contract": "Contrat ou mission",
+      "internship": "Stage"
+    },
     "description": "Description",
     "notFound": "Offre introuvable.",
     "backToJobs": "← Retour aux offres",
@@ -437,6 +443,10 @@
   },
   "rejectionReasons": {
     "location": "Lieu",
+    "distance": "Distance du domicile",
+    "remote_policy": "Zone du télétravail",
+    "contract_type": "Type de contrat",
+    "career_level": "Niveau de carrière",
     "posting_language": "Offre rédigée en anglais",
     "remote": "Télétravail",
     "work_mode": "Mode de travail",

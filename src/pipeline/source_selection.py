@@ -30,8 +30,8 @@ from src.pipeline.circuit_breaker import (
 logger = logging.getLogger(__name__)
 
 NETWORK_OUTAGE_ERROR = (
-    "No source could be reached (network down?): failed sources are not counted "
-    "towards their circuit breaker this run"
+    "Aucune source n’a pu être jointe (réseau coupé ?) : les sources en échec ne sont pas "
+    "comptées comme des échecs répétés pour cette recherche"
 )
 
 

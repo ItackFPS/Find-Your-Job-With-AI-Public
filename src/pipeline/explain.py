@@ -183,7 +183,10 @@ _LANGUAGE_NAMES = {
     "Spanish": "espagnol", "Italian": "italien",
 }
 # Generic employment types (``Job.employment_type``) as the offer page shows them.
-_EMPLOYMENT_LABELS = {"full-time": "Temps plein", "contract": "Contrat ou mission", "internship": "Stage"}
+_EMPLOYMENT_LABELS = {
+    "full-time": "Temps plein", "part-time": "Temps partiel", "contract": "Contrat ou mission",
+    "internship": "Stage",
+}
 
 
 def _quoted(text: str, quote: str) -> str:

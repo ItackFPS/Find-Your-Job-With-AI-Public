@@ -122,9 +122,9 @@ class TestJobStats:
     def test_title_categories_bucket_real_titles(self, client: TestClient) -> None:
         data = client.get("/api/jobs/stats").json()
         categories = {f["name"]: f["count"] for f in data["title_categories"]}
-        assert categories["Python / Data"] == 1
+        assert categories["Python / Données"] == 1
         assert categories["DevOps / Cloud"] == 1
-        assert categories["Cybersecurity"] == 1
+        assert categories["Cybersécurité"] == 1
 
     def test_task_descriptions_are_not_presented_as_skills(self, tmp_db: str) -> None:
         """Regression: France Travail's `competences[].libelle` values are

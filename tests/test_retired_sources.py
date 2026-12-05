@@ -95,5 +95,5 @@ def run(tmp_path: Path, monkeypatch):  # noqa: ANN201
 def test_a_run_neither_tries_nor_reports_a_removed_source(run) -> None:  # noqa: ANN001
     stats = run()
     assert set(stats["by_source"]) == {"src"}
-    assert not [e for e in stats.get("errors", []) if "Unknown source type" in e]
+    assert not [e for e in stats.get("errors", []) if "Type de source inconnu" in e]
     assert stats["outcome"] in ("successful", "first_run_empty")   # never "partial" because of them

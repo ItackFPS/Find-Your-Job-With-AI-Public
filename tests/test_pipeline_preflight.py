@@ -192,7 +192,7 @@ class TestPipelinePreflightWiring:
         assert skipped["reason_key"] == "ft_auth_invalid_client"
         assert "invalid_client" in skipped["reason"]
         # A failed login is a run error (unlike an unconfigured API), never a silent gap.
-        assert any("France Travail skipped" in e for e in result.stats.errors)
+        assert any("France Travail ignorée" in e for e in result.stats.errors)
         assert SECRET not in "; ".join(result.stats.errors)
 
     def test_france_travail_outage_is_retried_then_skipped(self, tmp_path, monkeypatch):

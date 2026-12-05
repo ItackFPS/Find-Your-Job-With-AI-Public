@@ -48,5 +48,5 @@ def test_embedding_failure_keeps_the_deterministic_ranking(tmp_path: Path, monke
 
     assert result.status == "completed", result.error
     assert result.stats.semantically_matched == 0
-    assert any("Semantic matching skipped: OSError" in e for e in result.stats.errors)
+    assert any("Pré-classement sémantique ignoré : OSError" in e for e in result.stats.errors)
     assert result.stats.by_source["healthy"]["collected"] == 1

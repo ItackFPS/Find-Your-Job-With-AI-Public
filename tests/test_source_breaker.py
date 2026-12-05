@@ -218,7 +218,7 @@ def test_served_pages_with_no_offer_are_reported_as_a_parser_change(pipeline) ->
     by_source = pipeline()
     served = by_source["served"]
     assert served["canary"] == "parser_changed" and served["status"] == "failed"
-    assert served["reason"].startswith("parser_changed: the source answered")
+    assert served["reason"].startswith("parser_changed: la source a répondu")
     assert served["access_class"] == "public_page"
     assert served["consecutive_failures"] == 1       # and it counts for the breaker
     assert "canary" not in by_source["healthy"]
@@ -324,7 +324,7 @@ def test_a_machine_wide_outage_moves_no_breaker(tmp_path: Path, monkeypatch) -> 
     assert rows["a"]["status"] == "failed" and rows["a"]["network_unreachable"] and rows["a"]["network_outage"]
     assert "paused_until" not in rows["a"]
     assert load_states(db) == {"a": BreakerState("a", consecutive_failures=2)}   # unchanged, b not created
-    assert any("No source could be reached" in e for e in result.stats.errors)
+    assert any("Aucune source n’a pu être jointe" in e for e in result.stats.errors)
 
 
 @pytest.fixture

@@ -356,7 +356,7 @@ def run_pipeline(
                 stats=stats,
                 scored_jobs=[],
                 rejection_records=[],
-                error="Preflight failed: " + "; ".join(preflight_result.errors),
+                error="Échec de la vérification préalable : " + "; ".join(preflight_result.errors),
             )
 
         if preflight_result.status == "DEGRADED":
@@ -488,7 +488,7 @@ def run_pipeline(
                 collector_class = collector_registry.get_collector_class(src_type)
             except KeyError:
                 return name, [], {"collected": 0, "accepted": 0, "errors": 1}, [
-                    f"Unknown source type '{src_type}' for {name}, skipping"
+                    f"Type de source inconnu « {src_type} » pour {name} : source ignorée"
                 ]
             merged_cfg = _build_collector_config(source_cfg)
             if src_type in all_discovery_queries:
@@ -578,7 +578,7 @@ def run_pipeline(
                 logger.info("  Collected %d jobs from %s", len(normalized), name)
                 return name, normalized, source_stats, errors
             except Exception as exc:
-                msg = f"Failed to collect from {name}: {exc}"
+                msg = f"Échec de la collecte depuis {name} : {exc}"
                 logger.error(msg)
                 return name, [], {"collected": 0, "accepted": 0, "errors": 1}, [msg]
 
@@ -719,7 +719,7 @@ def run_pipeline(
         stats.validated = len(valid_jobs)
         stats.stage_times["validate"] = time.perf_counter() - _t_validate
         for err in validation_errors[:20]:
-            stats.errors.append(f"Validation: {err}")
+            stats.errors.append(f"Validation : {err}")
         logger.info("Validation: %d valid, %d errors", len(valid_jobs), len(validation_errors))
         recorder.observe_validation(all_jobs, valid_jobs)
 
@@ -1328,7 +1328,7 @@ def run_pipeline(
                 sem_scores_by_job = {}
                 final_ranked = scored_jobs
                 stats.semantically_matched = 0
-                stats.errors.append(f"Semantic matching skipped: {type(exc).__name__}: {exc}")
+                stats.errors.append(f"Pré-classement sémantique ignoré : {type(exc).__name__}: {exc}")
         else:
             logger.warning("Profile not loaded — skipping semantic matching")
 
@@ -1572,8 +1572,9 @@ def _apply_source_contract(
               and not health.get("request_cap_reached")):
             source_stats["silent_zero"] = "no_request"
             source_stats["errors"] += 1
-            errors.insert(0, f"{name}: no_request: the source sent no request and reported no error; "
-                             "check its configuration (search terms, board identifier, API key)")
+            errors.insert(0, f"{name}: no_request: la source n’a envoyé aucune requête et n’a signalé "
+                             "aucune erreur ; vérifiez sa configuration (mots-clés, identifiant du site, "
+                             "clé d’API)")
     except Exception as exc:  # noqa: BLE001
         logger.warning("Source contract check failed for %s (non-fatal): %s", name, exc)
 

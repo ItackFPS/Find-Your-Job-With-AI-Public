@@ -79,9 +79,9 @@ def test_one_failing_collector_does_not_fail_the_run(tmp_path, monkeypatch, brok
     broken = result.stats.by_source["broken"]
     assert {k: broken[k] for k in ("collected", "accepted", "errors", "status")} == {
         "collected": 0, "accepted": 0, "errors": 1, "status": "failed"}
-    assert any(e.startswith("Failed to collect from broken:") for e in result.stats.errors)
+    assert any(e.startswith("Échec de la collecte depuis broken :") for e in result.stats.errors)
     # the row says why, like a skipped source does (the Sources table shows it)
-    assert broken["reason"].startswith("Failed to collect from broken:")
+    assert broken["reason"].startswith("Échec de la collecte depuis broken :")
 
 
 class _Partial(BaseCollector):
@@ -171,6 +171,6 @@ def test_a_source_that_sent_no_request_and_said_nothing_fails(tmp_path, monkeypa
         "broken": "failed", "healthy": "completed", "empty": "completed", "notcounting": "completed",
         "skip": "skipped"}
     assert by["broken"]["silent_zero"] == "no_request" and by["broken"]["errors"] == 1
-    assert by["broken"]["reason"].startswith("no_request: the source sent no request")
+    assert by["broken"]["reason"].startswith("no_request: la source n’a envoyé aucune requête")
     assert any(e.startswith("broken: no_request:") for e in result.stats.errors)
     assert all("silent_zero" not in by[n] for n in ("healthy", "empty", "notcounting", "skip"))

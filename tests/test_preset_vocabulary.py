@@ -44,7 +44,7 @@ def test_the_it_preset_carries_the_vocabulary_that_left_the_code() -> None:
     assert "ingenieur" in IT.broad_title_indicators and "devops" in IT.broad_title_indicators
     assert IT.technologies_only is True
     assert "docker" in IT.tool_keywords
-    assert "Cybersecurity" in {name for name, _ in IT.title_categories}
+    assert "Cybersécurité" in {name for name, _ in IT.title_categories}
 
 
 @pytest.mark.parametrize("title,expected_it,expected_nurse", [

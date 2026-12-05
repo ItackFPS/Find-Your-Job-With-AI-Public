@@ -45,9 +45,9 @@ def parser_canary(collector: BaseCollector, jobs_count: int) -> str | None:
 
 def canary_message(collector: BaseCollector) -> str:
     health = collector.health()
-    return (f"{PARSER_CHANGED}: the source answered ({health.get('ok_responses', 0)} page(s) with HTTP 200, "
-            f"up to {health.get('largest_ok_bytes', 0)} bytes) but no offer could be read from it; "
-            "its page format has probably changed")
+    return (f"{PARSER_CHANGED}: la source a répondu ({health.get('ok_responses', 0)} page(s) avec HTTP 200, "
+            f"jusqu’à {health.get('largest_ok_bytes', 0)} octets) mais aucune offre n’a pu y être lue ; "
+            "le format de ses pages a probablement changé")
 
 
 def parse_fixture(collector: BaseCollector) -> list[dict[str, Any]]:
