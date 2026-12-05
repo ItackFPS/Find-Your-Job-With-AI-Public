@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException
 from src.api.schemas import DomainResolutionOut, DomainResolveIn, DomainResolveOut, ProfileIn, ProfileOut
 from src.config_files import PROFILE_WRITE_LOCK, local_config_path, resolve_config_path, write_yaml_atomic
 from src.geo.profile_migration import backup_profile, migrate_profile_all
-from src.models.profile import JobSearchProfile
+from src.models.profile import JobSearchProfile, highest_held_education
 
 router = APIRouter(prefix="/api/profile", tags=["profile"])
 
@@ -130,6 +130,10 @@ def update_profile(payload: ProfileIn) -> ProfileOut:
         try:
             # Validate through the canonical domain model.
             profile = JobSearchProfile(**merged)
+            # One "Diplôme le plus élevé" (#343): every save keeps only the highest held
+            # diploma. Done after validation, so malformed stored education still gives a 422.
+            # model_copy reruns no validator: the forced values come from the instance above.
+            profile = profile.model_copy(update={"education": highest_held_education(profile.education)})
         except Exception as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 

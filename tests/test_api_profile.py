@@ -452,3 +452,92 @@ class TestPersonalProfileOverride:
         data["freshness_days"] = 12
         (config_dir / "profile.local.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
         assert client.get("/api/profile").json()["freshness_days"] == 12
+
+
+# ---------------------------------------------------------------------------
+# One "Diplôme le plus élevé" (#343, owner answers 2026-12-05 Q5/Q6): a save keeps only the
+# highest HELD diploma; nothing is rewritten at load.
+# ---------------------------------------------------------------------------
+
+_V2_WITH_DIPLOMAS = {
+    "target_domains": ["software_development"],
+    "geography": {"preferred_countries": ["France"], "allowed_regions": ["Europe"],
+                  "remote_policy": {"remote_eu": True}},
+    "work_modes": ["remote"],
+    "profile_version": 2,
+    "education": [
+        {"id": "edu-1", "qualification": "Licence", "level": 6},
+        {"id": "edu-2", "qualification": "BTS", "level": 5},
+        {"id": "edu-3", "qualification": "Master", "level": 7, "in_progress": True},
+    ],
+}
+
+
+@pytest.fixture
+def diploma_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import src.api.routes.profile as profile_route
+
+    path = tmp_path / "profile.yaml"
+    monkeypatch.setattr(profile_route, "_PROFILE_PATH", path)
+    from src.api.app import app
+
+    def write(data: dict) -> None:
+        path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+    return TestClient(app), path, write
+
+
+def _stored(path: Path) -> dict:
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+class TestHighestHeldDiplomaOnSave:
+    def test_put_keeps_only_the_highest_held_diploma(self, diploma_client) -> None:
+        client, path, write = diploma_client
+        write(_V2_WITH_DIPLOMAS)
+        r = client.put("/api/profile", json={"education": _V2_WITH_DIPLOMAS["education"]})
+        assert r.status_code == 200, r.text
+        for education in (r.json()["education"], _stored(path)["education"]):
+            assert [(e["qualification"], e["level"], e["in_progress"]) for e in education] == [("Licence", 6, False)]
+
+    def test_put_without_education_field_still_reduces_stored_entries(self, diploma_client) -> None:
+        client, path, write = diploma_client
+        write(_V2_WITH_DIPLOMAS)
+        assert client.put("/api/profile", json={"freshness_days": 21}).status_code == 200
+        assert [e["id"] for e in _stored(path)["education"]] == ["edu-1"]
+
+    def test_put_with_no_held_diploma_writes_none(self, diploma_client) -> None:
+        client, path, write = diploma_client
+        write({**_V2_WITH_DIPLOMAS, "education": [_V2_WITH_DIPLOMAS["education"][2]]})
+        assert client.put("/api/profile", json={"freshness_days": 21}).status_code == 200
+        assert _stored(path)["education"] == []
+
+    def test_put_keeps_forced_values_after_the_reduction(self, diploma_client) -> None:
+        client, path, write = diploma_client
+        write(_V2_WITH_DIPLOMAS)
+        assert client.put("/api/profile", json={"freshness_days": 21}).status_code == 200
+        stored = _stored(path)
+        assert stored["geography"]["allowed_regions"] == []
+        assert stored["geography"]["preferred_countries"] == ["France"]
+        assert stored["geography"]["remote_policy"]["remote_eu"] is False
+        assert stored["work_modes"] == ["remote", "hybrid", "on-site"]
+        assert len(stored["education"]) == 1
+
+    @pytest.mark.parametrize("education", [
+        [{"id": "edu-1", "qualification": "Master", "level": "7"}],
+        "oops",
+    ])
+    def test_put_over_a_malformed_stored_education_returns_422(self, diploma_client, education) -> None:
+        client, path, write = diploma_client
+        write({**_V2_WITH_DIPLOMAS, "education": education})
+        before = path.read_bytes()
+        r = client.put("/api/profile", json={"freshness_days": 21})
+        assert r.status_code == 422, r.text
+        assert path.read_bytes() == before
+
+    def test_get_does_not_rewrite_education(self, diploma_client) -> None:
+        client, path, write = diploma_client
+        write(_V2_WITH_DIPLOMAS)
+        before = path.read_bytes()
+        assert [e["id"] for e in client.get("/api/profile").json()["education"]] == ["edu-1", "edu-2", "edu-3"]
+        assert path.read_bytes() == before

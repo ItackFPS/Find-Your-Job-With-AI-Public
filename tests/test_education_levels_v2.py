@@ -148,3 +148,32 @@ def test_llm_prompt_line_uses_v2_levels():
     line = _format_compact_profile_line(_v2(6, max_education="bac+2", targets={"levels": ["junior"]}).model_dump())
     assert "education level 6 (EQF) (BUT)" in line and "bac+2" not in line and "prefers junior" in line
     assert "max education bac+2" in _format_compact_profile_line(JobSearchProfile(max_education="bac+2").model_dump())
+
+
+# -- one held diploma on save (#343) -----------------------------------------------------------------
+
+
+def _entry(i: int, level, in_progress: bool = False):
+    from src.models.profile import EducationEntry
+
+    return EducationEntry(id=f"edu-{i}", qualification=f"q{i}", level=level, in_progress=in_progress)
+
+
+def test_highest_held_education_keeps_the_highest_held_entry():
+    from src.models.profile import highest_held_education
+
+    entries = [_entry(1, 5), _entry(2, 7, in_progress=True), _entry(3, 6), _entry(4, None)]
+    assert [e.id for e in highest_held_education(entries)] == ["edu-3"]
+
+
+def test_highest_held_education_tie_keeps_the_first():
+    from src.models.profile import highest_held_education
+
+    assert [e.id for e in highest_held_education([_entry(1, 6), _entry(2, 6)])] == ["edu-1"]
+
+
+def test_highest_held_education_ignores_unlevelled_and_in_progress_entries():
+    from src.models.profile import highest_held_education
+
+    assert highest_held_education([_entry(1, None), _entry(2, 7, in_progress=True)]) == []
+    assert highest_held_education([]) == []

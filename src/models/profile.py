@@ -199,6 +199,21 @@ class EducationEntry(BaseModel):
     foreign: bool = False
 
 
+def highest_held_education(entries: list[EducationEntry]) -> list[EducationEntry]:
+    """The one diploma a saved profile keeps (#343): the highest held entry, else none.
+
+    The Profil page asks for one "Diplôme le plus élevé" (owner answers 2026-12-05, Q5: only
+    obtained diplomas count; Q6: reduced on the next save, never at load). An entry with no
+    level or still ``in_progress`` is not held. On a tie the first entry wins. The kept entry
+    is returned unchanged (name, foreign flag, field, institution).
+    """
+    held = [e for e in entries if e.level is not None and not e.in_progress]
+    if not held:
+        return []
+    top = max(e.level for e in held if e.level is not None)
+    return [next(e for e in held if e.level == top)]
+
+
 class CareerTargets(BaseModel):
     """The career levels the candidate wants (multi-select) and their experience years."""
 
