@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.decisions.labels import DIMENSION_LABELS, STATE_LABELS, factor_label, filter_label
+from src.decisions.labels import DIMENSION_LABELS, STATE_LABELS, factor_label, filter_label, of
 from src.decisions.models import ConflictItem, Dimension, EvidenceItem, SourceRef, SpanRef
 from src.pipeline.filter import (
     FilterCheckOutcome,
@@ -224,8 +224,8 @@ def gate_items(res: GateResult) -> list[EvidenceItem]:
             dimension=dim_key,  # type: ignore[arg-type]
             polarity="positive" if state.value == "satisfied" else "unknown", state=state.value,  # type: ignore[arg-type]
             source=_src("requirements_gate", f"gate.{dim_key}", res.rule_version, "heuristic"),
-            message=(f"Aucune exigence de {DIMENSION_LABELS[dim_key]} indiquée" if absent
-                     else f"Exigence de {DIMENSION_LABELS[dim_key]} {STATE_LABELS[state.value]}"
+            message=(f"Aucune exigence {of(DIMENSION_LABELS[dim_key])} indiquée" if absent
+                     else f"Exigence {of(DIMENSION_LABELS[dim_key])} {STATE_LABELS[state.value]}"
                      + (" (non évaluée ou non concluante)" if state.value == "unknown" else "")),
             observed=observed,
             span=SpanRef(field=span.field, start=span.start, end=span.end, text=span.text,

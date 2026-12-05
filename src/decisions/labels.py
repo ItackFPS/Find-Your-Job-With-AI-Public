@@ -7,7 +7,7 @@ check, a score factor or a pipeline stage the same way. Unknown codes are shown 
 from __future__ import annotations
 
 FILTER_LABELS = {
-    "location": "lieu", "posting_language": "offre rédigée en français",
+    "location": "lieu", "posting_language": "langue de l’offre (français)",
     "distance": "distance du domicile (stricte)", "remote_policy": "zone du télétravail",
     "remote": "politique de télétravail", "work_mode": "mode de travail", "seniority": "niveau",
     "published_age": "ancienneté de l’offre", "salary": "salaire",
@@ -29,6 +29,11 @@ DIMENSION_LABELS = {
     "seniority": "niveau", "language": "langue",
 }
 STATE_LABELS = {"satisfied": "respectée", "violated": "non respectée", "unknown": "inconnue"}
+
+
+def of(label: str) -> str:
+    """French "de" before a label, elided before a vowel: "de diplôme", "d’expérience"."""
+    return f"d’{label}" if label[:1].lower() in "aeéèêiouy" else f"de {label}"
 
 
 def filter_label(code: str) -> str:

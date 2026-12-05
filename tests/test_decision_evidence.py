@@ -208,3 +208,8 @@ def test_conflict_quotes_are_withheld_when_job_text_is_not_stored():
     scrubbed = ev.work_mode_conflict(j, keep_quote=False)
     assert "jours sur site" in kept.description.lower() or "on-site" in kept.description.lower()
     assert scrubbed.description == ev.SCRUBBED_CONFLICT and "site" not in scrubbed.description.lower().replace("withheld", "")
+
+def test_french_messages_name_the_check_and_elide_before_a_vowel():
+    from src.decisions.labels import filter_label, of
+    assert of("expérience") == "d’expérience" and of("diplôme") == "de diplôme"
+    assert filter_label("posting_language") == "langue de l’offre (français)"
