@@ -131,15 +131,24 @@ def test_llm_corroboration_honours_the_degree_cue():
     assert find_level_evidence("Titulaire d'un CAP.", -1) is not None
 
 
-def test_frontend_qualification_table_mirrors_the_backend():
+def test_frontend_highest_diploma_table_mirrors_the_backend():
+    """The "Diplôme le plus élevé" select (#343) offers exactly the levels the check compares,
+    and each canonical name it saves reads back as its own level."""
     import re
     from pathlib import Path
 
-    tsx = Path(__file__).resolve().parents[1] / "frontend" / "src" / "pages" / "EducationEditor.tsx"
-    body = tsx.read_text(encoding="utf-8").split("QUALIFICATION_LEVELS", 1)[1].split("}", 1)[0]
-    pairs = re.findall(r"""(?:'([^']+)'|"([^"]+)"|([A-Za-z]+)):\s*(\d)""", body)
-    table = {(a or b or c): int(n) for a, b, c, n in pairs}
-    assert table == QUALIFICATION_LEVELS
+    from src.requirements.education import parse_education_level
+
+    tsx = Path(__file__).resolve().parents[1] / "frontend" / "src" / "pages" / "profile" / "HighestDiplomaSelect.tsx"
+    body = tsx.read_text(encoding="utf-8").split("const CANONICAL", 1)[1].split("}", 1)[0]
+    table = {int(n): name for n, name in re.findall(r"(\d):\s*'([^']+)'", body)}
+    assert set(table) == {3, 4, 5, 6, 7, 8}
+    for key in (5, 6, 7):
+        assert table[key] in ("Bac+2", "Bac+3", "Bac+5")
+        assert bac_plus_to_level(parse_education_level(table[key])) == key
+    assert table[3] == "CAP/BEP" and QUALIFICATION_LEVELS["CAP"] == 3
+    assert table[4] == "Bac" and QUALIFICATION_LEVELS["Bac"] == 4
+    assert table[8] == "Doctorat" and QUALIFICATION_LEVELS["Doctorat"] == 8
 
 
 def test_llm_prompt_line_uses_v2_levels():

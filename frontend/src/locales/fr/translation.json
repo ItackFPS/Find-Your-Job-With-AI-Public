@@ -117,7 +117,7 @@
     "profile": {
       "title": "Que recherchez-vous ?",
       "subtitle": "La recherche en découle. Rien n’est collecté tant que vous n’avez pas enregistré.",
-      "later": "Vous pourrez ajouter vos compétences, postes et diplômes plus tard dans Profil.",
+      "later": "Vous pourrez préciser vos compétences et vos autres critères plus tard dans Profil.",
       "needed": "Choisissez au moins un domaine et votre commune.",
       "saveFailed": "Impossible d’enregistrer votre profil. Réessayez."
     },
@@ -1101,7 +1101,7 @@
       "geography": "Géographie",
       "work": "Conditions de travail",
       "experience": "Expérience",
-      "education": "Formation"
+      "education": "Diplôme"
     },
     "fields": {
       "targetDomains": "Domaines visés",
@@ -1165,25 +1165,19 @@
       }
     },
     "education": {
-      "empty": "Aucun diplôme pour l'instant.",
-      "entry": "Diplôme {n}",
-      "qualification": "Diplôme",
-      "foreign": "Autre / diplôme étranger",
-      "foreignName": "Intitulé du diplôme",
-      "level": "Niveau",
-      "pickLevel": "Choisir un niveau",
-      "inProgress": "En cours",
-      "remove": "Retirer",
-      "add": "Ajouter un diplôme",
-      "hint": "Les offres sont comparées par niveau uniquement (niveaux nationaux français = niveaux européens CEC 3 à 8) : l'application n'affirme jamais que deux diplômes sont équivalents.",
-      "levelHelp": {
-        "3": "Niveau 3 — CAP/BEP, certificat professionnel",
-        "4": "Niveau 4 — Bac, secondaire",
-        "5": "Niveau 5 — BTS/DUT, bac+2",
-        "6": "Niveau 6 — Licence/BUT/Bachelor, bac+3 ou bac+4",
-        "7": "Niveau 7 — Master/diplôme d'ingénieur, bac+5",
-        "8": "Niveau 8 — Doctorat"
-      }
+      "highest": {
+        "label": "Diplôme le plus élevé",
+        "none": "Non renseigné",
+        "options": {
+          "3": "CAP / BEP",
+          "4": "Bac",
+          "5": "Bac+2 (BTS, BUT)",
+          "6": "Bac+3 (Licence, Bachelor) — Bac+4 compris",
+          "7": "Bac+5 (Master, diplôme d'ingénieur)",
+          "8": "Doctorat"
+        }
+      },
+      "hint": "Les offres sont comparées par niveau uniquement (niveaux nationaux français = niveaux européens CEC 3 à 8) : l'application n'affirme jamais que deux diplômes sont équivalents."
     }
   },
   "design": {

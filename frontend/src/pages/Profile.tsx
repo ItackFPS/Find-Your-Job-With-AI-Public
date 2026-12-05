@@ -4,12 +4,12 @@ import { getProfile, updateProfile, confirmProfileReview, type Profile, type Car
 import { useTranslation } from 'react-i18next'
 import { Card, LoadingState, Switch } from '../components'
 import { ProfileReviewCard } from './ProfileReviewCard'
-import { EducationEditor } from './EducationEditor'
 import { AutocompleteTagList } from './profile/TagInputs'
 import type { SkillsState } from './profile/TagInputs'
 import { CheckboxGroup, CountBadge } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
 import { HomePicker } from './profile/LocationEditors'
+import { HighestDiplomaSelect } from './profile/HighestDiplomaSelect'
 import { fieldGroup, inputStyle, label, sectionDivider } from './profile/shared'
 
 // Kept importable from this page (existing tests import it from here).
@@ -240,7 +240,7 @@ export default function ProfilePage() {
       <Card title={t('profile.sections.education')}>
         {targets ? (
           <div style={{ ...fieldGroup, marginTop: 'var(--space-4)' }}>
-            <EducationEditor entries={profile.education ?? []} onChange={v => set('education', v)} />
+            <HighestDiplomaSelect entries={profile.education ?? []} onChange={v => set('education', v)} />
           </div>
         ) : (
         <div style={{ ...fieldGroup, marginTop: 'var(--space-4)' }}>

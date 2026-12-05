@@ -72,35 +72,42 @@ describe('Profile page sections (France only, #343)', () => {
   })
 })
 
-describe('Profile education levels', () => {
-  it('derives the level from a French qualification and lets a foreign degree pick one', async () => {
-    net.profile = { ...v2, education: [] }
+const edu = (id: string, qualification: string, level: 3 | 4 | 5 | 6 | 7 | 8, in_progress = false) =>
+  ({ id, qualification, level, field: null, institution: null, year: null, in_progress, foreign: false })
+
+describe('Profile highest diploma (#343)', () => {
+  it('shows the highest held diploma', async () => {
+    net.profile = { ...v2, education: [edu('edu-1', 'Licence', 6), edu('edu-2', 'Master', 7, true)] }
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un diplôme' }))
-    await userEvent.selectOptions(screen.getByLabelText('Diplôme'), 'BUT')
-    expect(screen.getByText('niveau 6')).toBeInTheDocument()
-    expect(screen.queryByText('Niveau de diplôme maximum (Bac+N)')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un diplôme' }))
-    const second = screen.getAllByLabelText('Diplôme')[1]
-    await userEvent.selectOptions(second, 'Autre / diplôme étranger')
-    const name = screen.getByLabelText('Intitulé du diplôme')
-    expect(name).toHaveValue('Licence')               // never left empty
-    await userEvent.clear(name)
-    await userEvent.type(name, 'MSc')
-    await userEvent.selectOptions(screen.getByLabelText('Niveau'), '7')
+    expect(await screen.findByRole('combobox', { name: 'Diplôme le plus élevé' })).toHaveValue('6')
+    expect(screen.queryByRole('button', { name: 'Ajouter un diplôme' })).not.toBeInTheDocument()
+  })
+
+  it('saving a chosen level sends one entry', async () => {
+    net.profile = { ...v2, education: [edu('edu-1', 'Licence', 6), edu('edu-2', 'BTS', 5)] }
+    renderPage()
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Diplôme le plus élevé' }), '7')
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
     const saved = net.put.at(-1) as ProfileT
-    expect(saved.education?.map(e => [e.qualification, e.level, e.foreign])).toEqual([['BUT', 6, false], ['MSc', 7, true]])
+    expect(saved.education).toEqual([edu('edu-1', 'Bac+5', 7)])
   })
-})
 
-describe('Profile education levels (migrated entry)', () => {
-  it('recognises a migrated lower-case qualification name', async () => {
-    net.profile = { ...v2, education: [{ id: 'edu-1', qualification: 'master', level: 7, field: null,
-      institution: null, year: null, in_progress: false, foreign: false }] }
+  it('leaves the stored diplomas to the save when the level is not changed', async () => {
+    // The server keeps the highest held one (with its own name) when the profile is saved.
+    const stored = [edu('edu-3', 'Licence pro', 6), edu('edu-4', 'BTS', 5)]
+    net.profile = { ...v2, education: stored }
     renderPage()
-    expect(await screen.findByLabelText('Diplôme')).toHaveValue('Master')
-    expect(screen.queryByLabelText('Intitulé du diplôme')).not.toBeInTheDocument()
+    expect(await screen.findByRole('combobox', { name: 'Diplôme le plus élevé' })).toHaveValue('6')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    expect((net.put.at(-1) as ProfileT).education).toEqual(stored)
+  })
+
+  it('Non renseigné sends no diploma', async () => {
+    net.profile = { ...v2, education: [edu('edu-1', 'Licence', 6)] }
+    renderPage()
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Diplôme le plus élevé' }), '')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    expect((net.put.at(-1) as ProfileT).education).toEqual([])
   })
 })
 

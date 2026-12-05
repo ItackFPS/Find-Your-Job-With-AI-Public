@@ -8,8 +8,12 @@ import { ToastProvider } from '../../components'
 import type { Profile as ProfileT } from '../../api/client'
 import Onboarding from '../Onboarding'
 
+// Like the shipped example: a Licence (level 6) and a 3-year limit the new user never chose.
 const v2: ProfileT = {
-  ...v1Profile, profile_version: 2, target_domains: [], experiences: [], education: [], review: null,
+  ...v1Profile, profile_version: 2, target_domains: [], experiences: [], review: null,
+  education: [{ id: 'edu-1', qualification: 'Licence', level: 6, field: null, institution: null, year: null,
+    in_progress: false, foreign: false }],
+  experience: { ...v1Profile.experience, max_years: 3 },
   targets: { levels: [], stretch: false, years_override: null },
 }
 const home = { name: 'Lyon', insee: '69123', lat: 45.76, lon: 4.83, department: '69', precision: 'commune' }
@@ -29,6 +33,7 @@ vi.mock('axios', () => {
       if (p === '/settings/onboarding') return { data: net.onboarding }
       if (p === '/profile') return { data: net.profile }
       if (p === '/sources/overview') return { data: { sources: [] } }
+      if (p === '/geo/places') return { data: [{ ...home, department_name: 'Rhône' }] }
       return { data: resolveFixture(p) ?? [] }
     },
     post: async (url: string) => { net.posts.push(path(url)); return { data: { run_id: 'r', status: 'started' } } },
@@ -55,6 +60,13 @@ function show() {
 }
 const next = () => userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
 const onboardingPuts = () => net.puts.filter(p => p.url === '/settings/onboarding').map(p => p.body)
+const profilePut = () => net.puts.filter(p => p.url === '/profile').at(-1)?.body as ProfileT | undefined
+
+async function fillTheProfileStep() {
+  await userEvent.type(await screen.findByPlaceholderText(/Rechercher un domaine ou un métier/), 'Infirmier{Enter}')
+  await userEvent.type(screen.getByRole('textbox', { name: 'Domicile' }), 'Lyon')
+  await userEvent.click(await screen.findByRole('option', { name: /Lyon/ }))
+}
 
 beforeEach(() => {
   net.onboarding = { started: false, step: 0, completed: false }
@@ -100,6 +112,27 @@ describe('Onboarding', () => {
     await next()
     await waitFor(() => expect(net.puts.some(p => p.url === '/profile')).toBe(true))
     await waitFor(() => expect(onboardingPuts()).toContainEqual({ step: 2 }))
+  })
+
+  it('the profile step starts with no diploma and no years limit', async () => {
+    net.onboarding = { started: true, step: 1, completed: false, profile_saved: false }
+    show()
+    await fillTheProfileStep()
+    expect(screen.getByRole('combobox', { name: 'Diplôme le plus élevé' })).toHaveValue('')
+    await next()
+    await waitFor(() => expect(profilePut()).toBeDefined())
+    expect(profilePut()?.education).toEqual([])
+    expect(profilePut()?.experience.max_years).toBeNull()
+  })
+
+  it('choosing a diploma in the wizard saves it', async () => {
+    net.onboarding = { started: true, step: 1, completed: false, profile_saved: false }
+    show()
+    await fillTheProfileStep()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Diplôme le plus élevé' }), '7')
+    await next()
+    await waitFor(() => expect(profilePut()).toBeDefined())
+    expect(profilePut()?.education?.map(e => [e.qualification, e.level, e.in_progress])).toEqual([['Bac+5', 7, false]])
   })
 
   it('skipping completes the setup and starts no search', async () => {

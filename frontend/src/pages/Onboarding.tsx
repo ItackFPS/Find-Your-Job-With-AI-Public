@@ -10,12 +10,14 @@ import { BackgroundCard, ModelDownloadCard, ONBOARDING_QUERY_KEY, SourcesCard } 
 import { CheckboxGroup } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
 import { HomePicker } from './profile/LocationEditors'
+import { HighestDiplomaSelect } from './profile/HighestDiplomaSelect'
 
 const STEPS = ['welcome', 'profile', 'sources', 'model', 'background', 'done'] as const
 const LEVELS: CareerLevel[] = ['internship', 'alternance', 'graduate', 'junior', 'mid', 'senior', 'lead', 'manager']
 
 const stack = { display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' } as const
 // Before the first save, the profile on offer is the shipped example: never the user's search.
+// Its diploma and years limit are not the user's either (#343): they start empty.
 const blank = (p: Profile): Profile => ({
   ...p,
   target_domains: [],
@@ -23,6 +25,8 @@ const blank = (p: Profile): Profile => ({
   target_skills_esco: [],
   geography: { ...p.geography, home: null },
   targets: { levels: [], stretch: false, years_override: null },
+  education: [],
+  experience: { ...p.experience, max_years: null },
 })
 
 const fieldLabel = { display: 'block', fontWeight: 600, marginBottom: 'var(--space-2)' }
@@ -53,6 +57,7 @@ function ProfileStep({ draft, onChange }: { draft: Profile; onChange: (p: Profil
             onChange={v => onChange({ ...draft, targets: { ...targets, levels: v as CareerLevel[] } })}
             labelFor={l => t(`profile.review.levels.${l}`)} />
         </div>
+        <HighestDiplomaSelect entries={draft.education ?? []} onChange={v => onChange({ ...draft, education: v })} />
         <p style={{ margin: 0, color: 'var(--color-muted)', fontSize: 'var(--font-size-sm)' }}>{t('onboarding.profile.later')}</p>
       </div>
     </Card>
