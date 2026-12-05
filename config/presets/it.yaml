@@ -76,25 +76,38 @@ applies_to_domains:
 - réseaux
 - systèmes
 discovery:
+  # One broad term for every IT profile; every narrower term belongs to the domain that needs
+  # it (domain_queries), so a support profile is not searched for software or data jobs (#346).
   baseline:
     france_travail:
     - informatique
-    - développement logiciel
-    - data
-    - cybersécurité
-    - intelligence artificielle
-    - test logiciel
-    - alternance informatique
   domain_queries:
     france_travail:
+      software_development:
+      - développement logiciel
+      développement logiciel:
+      - développement logiciel
       web_development:
       - développement web
+      qa_testing:
+      - test logiciel
+      data:
+      - data
+      - intelligence artificielle
       it_support:
       - support informatique
       systems:
       - administrateur systèmes
+      systèmes:
+      - administrateur systèmes
       networking:
       - réseau informatique
+      réseaux:
+      - réseau informatique
+      cybersecurity:
+      - cybersécurité
+      cybersécurité:
+      - cybersécurité
       devops:
       - devops
       cloud:
@@ -103,6 +116,8 @@ discovery:
     france_travail:
       internship:
       - stage informatique
+      alternance:
+      - alternance informatique
   partition_vocabulary:
   - développeur
   - logiciel

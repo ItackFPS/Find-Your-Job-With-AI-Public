@@ -68,16 +68,11 @@ _ELECTRICIAN_PROFILE = _make_profile(domains=["électricien"], contract_types=["
 _ACCOUNTANT_PROFILE = _make_profile(domains=["comptable"], contract_types=["internship"])
 _EMPTY_PROFILE = _make_profile()
 
-# The 7 baseline queries for france_travail — used in many assertions.
-_FT_BASELINE = [
-    "informatique",
-    "développement logiciel",
-    "data",
-    "cybersécurité",
-    "intelligence artificielle",
-    "test logiciel",
-    "alternance informatique",
-]
+# The IT preset's france_travail baseline: one broad term; narrower terms come per domain (#346).
+_FT_BASELINE = ["informatique"]
+
+# What _IT_PROFILE (software_development) gets for france_travail: the baseline plus its domain query.
+_IT_QUERIES = ["informatique", "développement logiciel"]
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +220,7 @@ class TestDiscoveryQueryExpanderBaseline:
     def test_it_profile_returns_exact_baseline(self) -> None:
         expander = self._make_expander()
         result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-        assert result == _FT_BASELINE
+        assert result == _IT_QUERIES
 
     def test_empty_profile_gets_no_profession_vocabulary(self) -> None:
         expander = self._make_expander()
@@ -289,12 +284,37 @@ class TestDiscoveryQueryExpanderProfile:
         result = expander.expand(profile, source="france_travail", language="fr")
         assert "numérique" not in result
 
-    def test_alternance_contract_already_in_baseline(self) -> None:
+    def test_alternance_contract_adds_alternance_informatique_once(self) -> None:
         profile = _make_profile(domains=["software_development"], contract_types=["alternance"])
         expander = self._make_expander()
         result = expander.expand(profile, source="france_travail", language="fr")
-        # "alternance informatique" is already in baseline — no duplicate added
         assert result.count("alternance informatique") == 1
+
+    def test_support_profile_gets_no_software_data_or_ai_queries(self) -> None:
+        # #346: the IT preset used to send every IT profile's searches to software, data and AI
+        # jobs; a support / systems / networking profile now gets only its own domains' terms.
+        profile = _make_profile(domains=["it_support", "systems", "networking", "cybersecurity"])
+        expander = self._make_expander()
+        result = expander.expand(profile, source="france_travail", language="fr")
+        assert result[:1] == ["informatique"]
+        for q in ("support informatique", "administrateur systèmes", "réseau informatique", "cybersécurité"):
+            assert q in result
+        for q in ("développement logiciel", "data", "intelligence artificielle", "test logiciel",
+                  "alternance informatique"):
+            assert q not in result
+
+    def test_french_domain_keys_get_their_queries(self) -> None:
+        profile = _make_profile(domains=["systèmes", "réseaux", "cybersécurité"])
+        result = self._make_expander().expand(profile, source="france_travail", language="fr")
+        for q in ("administrateur systèmes", "réseau informatique", "cybersécurité"):
+            assert q in result
+        assert "développement logiciel" not in result
+
+    def test_data_domain_gets_data_and_ai_queries(self) -> None:
+        profile = _make_profile(domains=["data"])
+        result = self._make_expander().expand(profile, source="france_travail", language="fr")
+        assert "data" in result
+        assert "intelligence artificielle" in result
 
     def test_networking_domain_uses_specific_term(self) -> None:
         profile = _make_profile(domains=["networking"])
@@ -388,10 +408,9 @@ class TestDiscoveryQueryExpanderLLM:
         with patch("requests.post", return_value=resp):
             result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
 
-        # First 3 should all come from baseline
+        # The baseline and profile queries come first; the LLM only fills what the cap leaves
         assert len(result) == 3
-        for q in result:
-            assert q in _FT_BASELINE
+        assert result[: len(_IT_QUERIES)] == _IT_QUERIES
 
     def test_llm_connection_error_leaves_baseline_intact(self) -> None:
         import requests as req_lib
@@ -682,41 +701,41 @@ class TestAdaptiveReorderingWiring:
     def test_no_yield_history_reproduces_exact_pre_i15_order(self) -> None:
         expander = self._make_expander()
         with_history_param = expander.expand(_IT_PROFILE, source="france_travail", yield_history=None)
-        assert with_history_param == _FT_BASELINE
+        assert with_history_param == _IT_QUERIES
 
     def test_empty_yield_history_dict_reproduces_exact_pre_i15_order(self) -> None:
         expander = self._make_expander()
         result = expander.expand(_IT_PROFILE, source="france_travail", yield_history={})
-        assert result == _FT_BASELINE
+        assert result == _IT_QUERIES
 
     def test_high_yield_baseline_query_is_promoted_first(self) -> None:
         from src.discovery.adaptive import QueryYieldStats
 
         expander = self._make_expander()
-        # "data" is last in the FT baseline; give it a huge measured yield.
-        history = {"data": QueryYieldStats("data", 500, 5)}
+        # "développement logiciel" is last for _IT_PROFILE; give it a huge measured yield.
+        history = {"développement logiciel": QueryYieldStats("développement logiciel", 500, 5)}
         result = expander.expand(_IT_PROFILE, source="france_travail", yield_history=history)
-        assert result[0] == "data"
-        assert set(result) == set(_FT_BASELINE)  # bounded: same query set
+        assert result[0] == "développement logiciel"
+        assert set(result) == set(_IT_QUERIES)  # bounded: same query set
 
     def test_expand_all_threads_per_source_history_independently(self) -> None:
         from src.discovery.adaptive import QueryYieldStats
 
         expander = self._make_expander()
         history_by_source = {
-            "france_travail": {"data": QueryYieldStats("data", 500, 5)},
+            "france_travail": {"développement logiciel": QueryYieldStats("développement logiciel", 500, 5)},
         }
         result = expander.expand_all(_IT_PROFILE, yield_history_by_source=history_by_source)
-        assert result["france_travail"][0] == "data"
+        assert result["france_travail"][0] == "développement logiciel"
 
     def test_adaptive_promoted_is_recorded_in_expansion_metadata(self) -> None:
         from src.discovery.adaptive import QueryYieldStats
 
         expander = self._make_expander()
-        history = {"data": QueryYieldStats("data", 500, 5)}
+        history = {"développement logiciel": QueryYieldStats("développement logiciel", 500, 5)}
         expander.expand(_IT_PROFILE, source="france_travail", yield_history=history)
         meta = expander._last_expansion["france_travail"]
-        assert "data" in meta.adaptive_promoted
+        assert "développement logiciel" in meta.adaptive_promoted
 
     def test_history_never_changes_which_queries_are_included(self) -> None:
         from src.discovery.adaptive import QueryYieldStats
@@ -770,6 +789,7 @@ class TestProfessionNeutralDiscovery:
         profile = _make_profile(domains=["software_development", "infirmier"])
         result = self._expander().expand(profile, source="france_travail")
         assert result[: len(_FT_BASELINE)] == _FT_BASELINE
+        assert "développement logiciel" in result
         assert "infirmier" in result
 
     def test_custom_domain_is_not_dropped_by_the_cap(self) -> None:
@@ -779,7 +799,7 @@ class TestProfessionNeutralDiscovery:
 
     def test_domain_match_is_case_insensitive(self) -> None:
         upper = _make_profile(domains=["Software_Development"])
-        assert self._expander().expand(upper, source="france_travail") == _FT_BASELINE
+        assert self._expander().expand(upper, source="france_travail") == _IT_QUERIES
 
     def test_llm_not_called_for_an_empty_profile(self) -> None:
         expander = DiscoveryQueryExpander(llm_endpoint="http://localhost:1234")
