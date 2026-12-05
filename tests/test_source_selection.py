@@ -117,7 +117,7 @@ def test_fixed_skip_reasons_carry_a_key_for_the_interface():
 
 
 def test_france_travail_login_failure_reasons_carry_a_translated_key():
-    """#303: each France Travail login failure class has a key, and both locales say it."""
+    """#303: each France Travail login failure class has a key, and the interface says it (French-only, #341)."""
     import json
     from pathlib import Path
 
@@ -129,6 +129,5 @@ def test_france_travail_login_failure_reasons_carry_a_translated_key():
     locales = Path(__file__).resolve().parents[1] / "frontend" / "src" / "locales"
     for failure_class, text in FT_AUTH_SKIP_REASONS.items():
         assert reason_key(text) == failure_class
-        for lang in ("en", "fr"):
-            strings = json.loads((locales / lang / "translation.json").read_text(encoding="utf-8"))
-            assert strings["sourceStatus"]["reason"][failure_class]
+        strings = json.loads((locales / "fr" / "translation.json").read_text(encoding="utf-8"))
+        assert strings["sourceStatus"]["reason"][failure_class]

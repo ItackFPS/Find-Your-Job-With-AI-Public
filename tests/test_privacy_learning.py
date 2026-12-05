@@ -88,15 +88,10 @@ def test_the_settings_text_names_what_pause_stops_and_keeps():
     import json
 
     root = Path(__file__).resolve().parents[1] / "frontend" / "src" / "locales"
-    en = json.loads((root / "en" / "translation.json").read_text(encoding="utf-8"))["settings"]["learning"]["pauseHelp"]
     fr = json.loads((root / "fr" / "translation.json").read_text(encoding="utf-8"))["settings"]["learning"]["pauseHelp"]
-    for word in ("ranking stops adapting", "still recorded", "Erase"):
-        assert word in en, word
     for word in ("cesse de s’adapter", "restent enregistrées", "effacement"):
         assert word in fr, word
     # the personal learning module was removed (#250): nothing it did is promised any more
-    for gone in ("personal ranking", "Découverte"):
-        assert gone not in en, gone
     for gone in ("classement personnel", "Découverte"):
         assert gone not in fr, gone
 
