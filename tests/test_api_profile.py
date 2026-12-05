@@ -88,7 +88,8 @@ class TestPutProfile:
         r = client.put("/api/profile", json=payload)
         data = r.json()
         assert data["freshness_days"] == 14
-        assert "Germany" in data["geography"]["preferred_countries"]
+        # France-only app (#343): a requested "Germany" is replaced by France.
+        assert data["geography"]["preferred_countries"] == ["France"]
 
     def test_roundtrip_get_after_put(self, client: TestClient) -> None:
         payload = self._valid_payload()

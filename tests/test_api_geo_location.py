@@ -89,8 +89,9 @@ def test_put_profile_round_trips_home_radius_and_policy(client, v1_profile):
     assert r.status_code == 200, r.text
     geo = client.get("/api/profile").json()["geography"]
     assert geo["home"] == home and geo["max_distance_km"] == 40 and geo["strict_distance"] is True
-    assert geo["remote_policy"] == {"remote_france": True, "remote_eu": True, "remote_worldwide": False,
-                                    "hybrid": False}
+    # France-only app (#343): the remote policy is forced, whatever the request asked for.
+    assert geo["remote_policy"] == {"remote_france": True, "remote_eu": False, "remote_worldwide": False,
+                                    "hybrid": True}
     assert len(geo["location_preferences"]) == 5                       # merge kept the v1 list
 
 

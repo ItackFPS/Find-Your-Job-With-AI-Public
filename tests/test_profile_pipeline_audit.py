@@ -155,9 +155,10 @@ class TestWorkModeFilter:
     # Integration with build_filter_config + filter_jobs -----------------------
 
     def test_build_filter_config_passes_work_modes(self):
+        # Every work mode is accepted (#343): a stored remote-only choice is replaced.
         profile = _profile(work_modes=["remote"])
         cfg = build_filter_config(profile, _minimal_engine_cfg())
-        assert cfg["work_modes"]["allowed"] == ["remote"]
+        assert cfg["work_modes"]["allowed"] == ["remote", "hybrid", "on-site"]
 
     def test_filter_jobs_rejects_onsite_when_remote_only(self):
         profile = _profile(
@@ -710,9 +711,10 @@ class TestProfileFieldAudit:
         assert cfg["experience_years"]["max_years"] is None
 
     def test_work_modes_in_filter_config(self):
+        # The forced work modes (#343) still reach the filter config.
         profile = _profile(work_modes=["remote"])
         cfg = build_filter_config(profile, _minimal_engine_cfg())
-        assert cfg["work_modes"]["allowed"] == ["remote"]
+        assert cfg["work_modes"]["allowed"] == ["remote", "hybrid", "on-site"]
 
     def test_target_skills_esco_not_in_filter_config(self):
         """ESCO entries are metadata only — not fed to the filter engine."""

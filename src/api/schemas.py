@@ -38,7 +38,8 @@ class HomePlaceIn(BaseModel):
 
 
 class RemotePolicyIn(BaseModel):
-    """Mirrors ``src.models.profile.RemotePolicy``."""
+    """Mirrors ``src.models.profile.RemotePolicy``. Accepted for older clients; the profile
+    model forces remote France + hybrid on and remote EU/worldwide off (#343)."""
     remote_france: bool = True
     remote_eu: bool = False
     remote_worldwide: bool = False
@@ -52,6 +53,7 @@ class GeographyIn(BaseModel):
     strict_distance: bool = False
     remote_policy: RemotePolicyIn = RemotePolicyIn()
     excluded_departments: list[str] = []
+    # Accepted for older clients; the profile model forces ["France"] and [] (#343).
     preferred_countries: list[str] = []
     allowed_regions: list[str] = []
     # Mirrors GeographyPreferences.location_preferences — ordered
@@ -157,6 +159,7 @@ class ProfileIn(BaseModel):
     target_skills_esco: list[EscoEntryIn] = []
     target_occupations: list[EscoEntryIn] = []
     geography: GeographyIn = GeographyIn()
+    # Accepted for older clients; the profile model forces every work mode (#343).
     work_modes: list[str] = []
     contract_types: list[str] = []
     experience: ExperienceIn = ExperienceIn()

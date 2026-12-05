@@ -25,8 +25,7 @@ TOULON = {"name": "Toulon", "insee": "83137", "lat": 43.1361, "lon": 5.9334, "de
 
 
 def _profile(**geo) -> JobSearchProfile:
-    geography = {"preferred_countries": ["France"], "allowed_regions": ["Europe"], "home": TOULON,
-                 "max_distance_km": 60, **geo}
+    geography = {"preferred_countries": ["France"], "home": TOULON, "max_distance_km": 60, **geo}
     return JobSearchProfile(target_domains=["software_development"], target_skills=["python"],
                             geography=geography)
 
@@ -111,7 +110,11 @@ def test_unknown_remote_is_never_a_preferred_match():
 def test_remote_kinds_score_per_policy():
     eu = _job(location="Europe", remote=True, work_mode="remote", description="Fully remote - EU timezone.")
     assert ld.assess(eu, _cfg()).score < ld.REMOTE_ACCEPTED_SCORE                       # EU not ticked
-    ticked = _cfg(remote_policy={"remote_france": True, "remote_eu": True})
+    # The profile can no longer tick EU (#343, France only), even when a file stored it.
+    assert ld.assess(eu, _cfg(remote_policy={"remote_eu": True})).score < ld.REMOTE_ACCEPTED_SCORE
+    # The scoring rule itself still honours a policy that ticks EU.
+    cfg = _cfg()
+    ticked = {**cfg, "remote_policy": {**cfg["remote_policy"], "remote_eu": True}}
     assert ld.assess(eu, ticked).score == pytest.approx(ld.REMOTE_ACCEPTED_SCORE)
 
 
@@ -134,9 +137,17 @@ def test_strict_distance_is_the_only_distance_exclusion(strict, fields, excluded
 
 
 def test_hybrid_is_excluded_when_the_policy_refuses_hybrid():
-    cfg = _cfg(strict_distance=True, remote_policy={"hybrid": False})
+    base = _cfg(strict_distance=True)
+    cfg = {**base, "remote_policy": {**base["remote_policy"], "hybrid": False}}
     job = _job(location="Lyon", description="Rythme hybride : 2 jours de télétravail.")
     assert ld.strict_distance_exclusion(ld.assess(job, cfg), cfg) is True
+
+
+def test_profile_hybrid_is_always_accepted():
+    # Every work mode is accepted (#343): a stored "hybrid: false" no longer applies.
+    cfg = _cfg(strict_distance=True, remote_policy={"hybrid": False})
+    job = _job(location="Lyon", description="Rythme hybride : 2 jours de télétravail.")
+    assert ld.strict_distance_exclusion(ld.assess(job, cfg), cfg) is False
 
 
 def test_department_precision_needs_a_margin_before_excluding():

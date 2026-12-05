@@ -162,10 +162,11 @@ class TestProfileA_FranceOnly:
 # ---------------------------------------------------------------------------
 
 class TestProfileB_FranceAndEurope:
-    """Profile B: geography includes France (preferred) and Europe (region).
+    """Profile B: a profile that STORED France plus the Europe region.
 
-    allowed_regions=[Europe] means European remote jobs with explicit EU/worldwide
-    scope are accepted.  It does NOT mean European on-site jobs are accepted.
+    The app is France-only (#343, owner decision 2026-12-04: "télétravail France only, no
+    Europe"): the stored region is ignored, so remote jobs placed abroad are rejected even
+    with an EU/worldwide scope. A remote job with no known country still passes.
     """
 
     _profile = JobSearchProfile(
@@ -189,23 +190,19 @@ class TestProfileB_FranceAndEurope:
             "Germany on-site must be rejected — physical presence abroad required"
         )
 
-    def test_germany_remote_eu_country_passes(self):
-        """Germany remote: Germany in european_countries → ACCEPT."""
+    def test_germany_remote_eu_country_rejected(self):
+        """Germany remote: the stored Europe region is ignored (France only) → REJECT."""
         job = _job(id="de-r", location="Berlin", countries=["Germany"], remote=True)
-        assert _passes(job, self._profile), (
-            "Germany remote should pass — Germany is in european_countries"
-        )
+        assert _reason(job, self._profile) == "location"
 
-    def test_germany_remote_eu_scope_passes(self):
-        """Germany remote with explicit EU scope in location → ACCEPT."""
+    def test_germany_remote_eu_scope_rejected(self):
+        """Germany remote with explicit EU scope: France only, no Europe → REJECT."""
         job = _job(id="de-eu", location="Remote, Europe", countries=["Germany"], remote=True)
-        assert _passes(job, self._profile), (
-            "Germany remote with EU scope must pass Profile B"
-        )
+        assert _reason(job, self._profile) == "location"
 
-    def test_germany_remote_worldwide_passes(self):
+    def test_germany_remote_worldwide_rejected(self):
         job = _job(id="de-ww", location="Remote (Worldwide)", countries=["Germany"], remote=True)
-        assert _passes(job, self._profile)
+        assert _reason(job, self._profile) == "location"
 
     def test_europe_keyword_remote_passes(self):
         job = _job(id="eu", location="Remote, Europe", countries=[], remote=True)
@@ -251,15 +248,15 @@ class TestProfileC_AllWorkModes:
         job = _job(id="rm", remote=True)
         assert _passes(job, self._profile), "Remote France job must pass Profile C"
 
-    def test_remote_germany_eu_scope_passes(self):
-        """Germany remote with explicit EU scope → ACCEPT even under Profile C."""
+    def test_remote_germany_eu_scope_rejected(self):
+        """Germany remote with explicit EU scope: France only (#343) → REJECT."""
         job = _job(id="de-r", location="Remote, Europe", countries=["Germany"], remote=True)
-        assert _passes(job, self._profile)
+        assert _reason(job, self._profile) == "location"
 
-    def test_remote_germany_eu_country_passes(self):
-        """Germany remote: Germany in european_countries → ACCEPT under Profile C."""
+    def test_remote_germany_eu_country_rejected(self):
+        """Germany remote: France only (#343) → REJECT under Profile C."""
         job = _job(id="de-unk", location="Berlin", countries=["Germany"], remote=True)
-        assert _passes(job, self._profile)
+        assert _reason(job, self._profile) == "location"
 
     def test_onsite_usa_still_rejected_by_location(self):
         """Work mode doesn't override location — US on-site is still rejected."""
@@ -522,8 +519,8 @@ class TestBuildFilterConfig:
             freshness_days=30,
         )
         cfg = build_filter_config(profile, _ENGINE)
-        assert "France" in cfg["locations"]["include"]
-        assert "Europe" in cfg["locations"]["include"]
+        # France only (#343): a stored "Europe" region no longer widens the location check.
+        assert cfg["locations"]["include"] == ["France"]
 
     def test_freshness_days_from_profile(self):
         profile = JobSearchProfile(
@@ -621,7 +618,7 @@ class TestToSemanticInfo:
     def test_empty_profile_uses_defaults(self):
         info = JobSearchProfile().to_semantic_info()
         assert info["seniority"] == "entry-level"
-        assert info["location"] == "Europe"
+        assert info["location"] == "France"   # France-only app (#343)
 
     def test_looking_for_folded_into_responsibilities(self):
         profile = JobSearchProfile(

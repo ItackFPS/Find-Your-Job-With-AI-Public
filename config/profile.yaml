@@ -32,8 +32,7 @@ target_skills_esco:
 geography:
   preferred_countries:
   - France
-  allowed_regions:
-  - Europe
+  allowed_regions: []
   location_preferences:
   - type: remote
     value: remote_france
@@ -81,8 +80,9 @@ matching:
   llm_eligibility_enabled: false
   llm_eligibility_reject_confidence: 0.75
 looking_for: ''
-# Profile v2 (F5.1): facts and career targets. The matching still reads
-# `experience` and `max_education` above until it moves to these fields.
+# Profile v2: career targets and the highest held diploma (education, one entry).
+# Countries, regions, remote scope and work modes are forced by the app (France only,
+# all modes); the values below are kept for older versions.
 profile_version: 2
 experiences: []
 education:

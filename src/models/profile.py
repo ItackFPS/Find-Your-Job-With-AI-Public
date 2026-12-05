@@ -18,6 +18,9 @@ from src.models.levels import CareerLevel, EducationLevel
 # already matches a declared field exactly) before enabling this.
 _STRICT_PROFILE_CONFIG = ConfigDict(extra="forbid")
 
+# Every work mode (#343): the profile no longer narrows them.
+ALL_WORK_MODES: tuple[str, ...] = ("remote", "hybrid", "on-site")
+
 
 class LocationPreference(BaseModel):
     """One entry in the candidate's ordered geographic priority list.
@@ -77,6 +80,11 @@ class RemotePolicy(BaseModel):
     offer away from home. ``hybrid``: hybrid offers beyond ``max_distance_km`` stay
     acceptable even with ``strict_distance`` (the strict exclusion targets on-site
     work only). An offer whose remote area is ``unknown`` is never a preferred match.
+
+    The app is France-only (#343, owner decision 2026-12-04: "télétravail France only, no
+    Europe"; modes de travail "all on"): whatever an older profile stored, remote work from
+    France and hybrid are accepted, remote EU/worldwide are not. The fields stay so older
+    profile files still load.
     """
 
     model_config = _STRICT_PROFILE_CONFIG
@@ -85,6 +93,18 @@ class RemotePolicy(BaseModel):
     remote_eu: bool = False
     remote_worldwide: bool = False
     hybrid: bool = True
+
+    @field_validator("remote_france", "hybrid", mode="before")
+    @classmethod
+    def _always_accepted(cls, value: object) -> bool:
+        """France-only app (#343): remote from France and hybrid are always accepted."""
+        return True
+
+    @field_validator("remote_eu", "remote_worldwide", mode="before")
+    @classmethod
+    def _never_accepted(cls, value: object) -> bool:
+        """France-only app (#343): remote open only from the EU or the world is never ticked."""
+        return False
 
 
 class GeographyPreferences(BaseModel):
@@ -99,11 +119,12 @@ class GeographyPreferences(BaseModel):
     max_distance_km: int = Field(default=50, ge=5, le=300)
     # The ONLY hard location exclusion: on-site, beyond max_distance_km, and this ticked.
     strict_distance: bool = False
-    remote_policy: RemotePolicy = RemotePolicy()
+    remote_policy: RemotePolicy = Field(default_factory=RemotePolicy)
     # v1 ``status: excluded`` départements carried over by the migration, with their v1
     # meaning: no location credit there (never a rejection), and not read by France Travail.
     excluded_departments: list[str] = []
-    preferred_countries: list[str] = []
+    # France-only app (#343): always ["France"] and no extra region, whatever was stored.
+    preferred_countries: list[str] = Field(default_factory=lambda: ["France"])
     allowed_regions: list[str] = []
     # v1 (ADR 0005). Ordered list of department/remote preferences — the source of
     # truth for location_fit scoring's priority tiers when no ``home`` is set (see
@@ -114,6 +135,18 @@ class GeographyPreferences(BaseModel):
     # location is preferred until the user configures one on the Profile
     # page.
     location_preferences: list[LocationPreference] = []
+
+    @field_validator("preferred_countries", mode="before")
+    @classmethod
+    def _france_only(cls, value: object) -> list[str]:
+        """France-only app (#343): an older profile's countries are replaced by France."""
+        return ["France"]
+
+    @field_validator("allowed_regions", mode="before")
+    @classmethod
+    def _no_region(cls, value: object) -> list[str]:
+        """France-only app (#343): no region (e.g. "Europe") widens the remote scope."""
+        return []
 
 
 class ExperiencePreferences(BaseModel):
@@ -322,8 +355,9 @@ class JobSearchProfile(BaseModel):
     # feed discovery queries (src/discovery). Absent on older profiles; empty means
     # discovery uses ``target_domains`` and ``target_skills`` only.
     target_occupations: list[EscoEntry] = []
-    geography: GeographyPreferences = GeographyPreferences()
-    work_modes: list[str] = []
+    geography: GeographyPreferences = Field(default_factory=GeographyPreferences)
+    # Every work mode is accepted (#343, owner decision 2026-12-04: modes de travail "all on").
+    work_modes: list[str] = Field(default_factory=lambda: list(ALL_WORK_MODES))
     contract_types: list[str] = []
     experience: ExperiencePreferences = ExperiencePreferences()
     # The app is French-only (#341): whatever an older profile stored, the language is French.
@@ -349,6 +383,12 @@ class JobSearchProfile(BaseModel):
     education: list[EducationEntry] = []
     targets: CareerTargets = CareerTargets()
     review: ProfileReview | None = None
+
+    @field_validator("work_modes", mode="before")
+    @classmethod
+    def _all_work_modes(cls, value: object) -> list[str]:
+        """Every work mode is accepted (#343): an older profile's selection is replaced."""
+        return list(ALL_WORK_MODES)
 
     @field_validator("languages", mode="before")
     @classmethod
