@@ -22,38 +22,38 @@ describe('ListStatusNotice', () => {
 
   it('names incomplete sources with their reason and counts carried offers', () => {
     show({ ...base, incomplete_sources: { bundesagentur: 'suspect_empty', indeed: 'failed' }, carried_by_source: { bundesagentur: 40, indeed: 3 } })
-    expect(screen.getByTestId('list-status-incomplete')).toHaveTextContent('bundesagentur returned no offer, indeed failed')
-    expect(screen.getByTestId('list-status-carried')).toHaveTextContent('43 offers in the list come from earlier searches')
+    expect(screen.getByTestId('list-status-incomplete')).toHaveTextContent('bundesagentur n’a renvoyé aucune offre, indeed a échoué')
+    expect(screen.getByTestId('list-status-carried')).toHaveTextContent('43 offres de la liste')
   })
 
   it('names a source skipped after a failed login (#321)', () => {
     show({ ...base, incomplete_sources: { 'france-travail': 'ft_outage' } })
-    expect(screen.getByTestId('list-status-incomplete')).toHaveTextContent('france-travail could not log in')
+    expect(screen.getByTestId('list-status-incomplete')).toHaveTextContent('france-travail n’a pas pu se connecter')
   })
 
   it('says the previous list was kept, and why', () => {
     show({ ...base, previous_list_kept: true, latest_run_status: 'failed' })
-    expect(screen.getByTestId('list-status-kept')).toHaveTextContent('The last search failed')
+    expect(screen.getByTestId('list-status-kept')).toHaveTextContent('La dernière recherche a échoué')
   })
 
   it('counts offers hidden by a source that is off and links to Settings', () => {
     show({ ...base, source_off: { indeed: 5, workingnomads: 1 } })
-    expect(screen.getByTestId('list-status-off')).toHaveTextContent('6 offers are hidden because their source is off (indeed, workingnomads)')
-    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings')
+    expect(screen.getByTestId('list-status-off')).toHaveTextContent('6 offres sont masquées parce que leur source est désactivée (indeed, workingnomads)')
+    expect(screen.getByRole('link', { name: 'Paramètres' })).toHaveAttribute('href', '/settings')
   })
 
   it('says which offers came back with their source, before any new search', () => {
     show({ ...base, restored_by_source: { indeed: 3 } })
-    expect(screen.getByTestId('list-status-restored')).toHaveTextContent('3 offers are back: their source was just turned on again (indeed)')
+    expect(screen.getByTestId('list-status-restored')).toHaveTextContent('3 offres réaffichées : leur source vient d’être réactivée (indeed)')
   })
 
   it('counts expired offers, stale ones apart', () => {
     show({ ...base, expired: { stale: 4, valid_through: 1 } })
-    expect(screen.getByTestId('list-status-expired')).toHaveTextContent('5 expired offers are no longer shown, 4 of them not seen for 30 days')
+    expect(screen.getByTestId('list-status-expired')).toHaveTextContent('5 offres expirées ne sont plus affichées, dont 4 non vues depuis 30 jours')
   })
 
   it('does not mention stale offers when there are none', () => {
     show({ ...base, expired: { user_report: 1 } })
-    expect(screen.getByTestId('list-status-expired')).toHaveTextContent('1 expired offer is no longer shown. Tick')
+    expect(screen.getByTestId('list-status-expired')).toHaveTextContent('1 offre expirée n’est plus affichée. Cochez')
   })
 })

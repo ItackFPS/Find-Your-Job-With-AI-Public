@@ -1,8 +1,7 @@
 // Translation catalogue check (F7.1), run by `npm run i18n:check` and the frontend CI job.
-// Fails when, compared with English (the source):
-//   - a locale is missing a key, or has a key English does not have;
-//   - a message is not valid ICU, or uses other {placeholders} than the English one;
-//   - an English key is used nowhere in src/ (a dead string).
+// The app is French-only (#341): src/locales/fr is the only catalogue. Fails when:
+//   - a message is not valid ICU;
+//   - a key is used nowhere in src/ (a dead string).
 // A key counts as used when it appears as a string literal in src/, or starts with the
 // static prefix of a template literal such as t(`status.${code}`).
 import { readFileSync, readdirSync, statSync } from 'node:fs'
@@ -39,33 +38,10 @@ function parse(message, lng) {
 
 const problems = []
 const locales = readdirSync(localesDir).filter(d => statSync(join(localesDir, d)).isDirectory())
-const catalogue = Object.fromEntries(
-  locales.map(lng => [lng, flatten(JSON.parse(readFileSync(join(localesDir, lng, 'translation.json'), 'utf8')))]),
-)
-const en = catalogue.en
-if (!en) throw new Error('src/locales/en/translation.json is missing')
-
-const enArgs = {}
-for (const [key, msg] of Object.entries(en)) {
-  try { enArgs[key] = parse(msg, 'en') } catch (e) { problems.push(`en: invalid ICU in ${key}: ${e.message}`) }
-}
-
-for (const lng of locales.filter(l => l !== 'en')) {
-  const messages = catalogue[lng]
-  const missing = Object.keys(en).filter(k => !(k in messages))
-  const extra = Object.keys(messages).filter(k => !(k in en))
-  missing.forEach(k => problems.push(`${lng}: missing ${k}`))
-  extra.forEach(k => problems.push(`${lng}: not in en ${k}`))
-  for (const [key, msg] of Object.entries(messages)) {
-    if (!(key in en)) continue
-    try {
-      const args = parse(msg, lng)
-      if (enArgs[key] !== undefined && args !== enArgs[key]) problems.push(`${lng}: ${key} uses {${args}} but en uses {${enArgs[key]}}`)
-    } catch (e) {
-      problems.push(`${lng}: invalid ICU in ${key}: ${e.message}`)
-    }
-  }
-  console.log(`${lng}: ${Object.keys(messages).length} keys, ${missing.length} missing, ${extra.length} not in en`)
+if (locales.join() !== 'fr') problems.push(`src/locales must hold French only, found: ${locales.join(', ')}`)
+const fr = flatten(JSON.parse(readFileSync(join(localesDir, 'fr', 'translation.json'), 'utf8')))
+for (const [key, msg] of Object.entries(fr)) {
+  try { parse(msg, 'fr') } catch (e) { problems.push(`fr: invalid ICU in ${key}: ${e.message}`) }
 }
 
 // Unused keys
@@ -83,9 +59,9 @@ for (const file of sourceFiles(srcDir)) {
   for (const m of text.matchAll(/''|""|'([^'\n\\]+)'|"([^"\n\\]+)"/g)) if (m[1] ?? m[2]) literals.add(m[1] ?? m[2])
   for (const m of text.matchAll(/`([^`$]*)\$\{/g)) if (m[1].includes('.')) prefixes.add(m[1])
 }
-const unused = Object.keys(en).filter(k => !literals.has(k) && ![...prefixes].some(p => k.startsWith(p)))
-unused.forEach(k => problems.push(`en: unused ${k}`))
-console.log(`en: ${Object.keys(en).length} keys, ${unused.length} unused (scanned ${relative(root, srcDir)})`)
+const unused = Object.keys(fr).filter(k => !literals.has(k) && ![...prefixes].some(p => k.startsWith(p)))
+unused.forEach(k => problems.push(`fr: unused ${k}`))
+console.log(`fr: ${Object.keys(fr).length} keys, ${unused.length} unused (scanned ${relative(root, srcDir)})`)
 
 if (problems.length) {
   console.error(`\n${problems.length} problem(s):\n  ${problems.join('\n  ')}`)

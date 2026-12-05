@@ -21,18 +21,18 @@ describe('Skills', () => {
   it('shows a gap with its evidence', () => {
     render(<GapCard gap={graph.gaps[0]} total={4} />)
     expect(screen.getByText('docker')).toBeInTheDocument()
-    expect(screen.getByText(/Asked for by 3 of 4 relevant jobs \(75%\)/)).toBeInTheDocument()
+    expect(screen.getByText(/Demandée par 3 des 4 offres pertinentes \(75 %\)/)).toBeInTheDocument()
     expect(screen.queryByText(/SERVER SENTENCE/)).toBeNull()               // built from the numbers, translated
-    expect(screen.getByText('75% of relevant jobs')).toBeInTheDocument()
-    expect(screen.getByText(/often alongside your python/)).toBeInTheDocument()
+    expect(screen.getByText('75 % des offres pertinentes')).toBeInTheDocument()
+    expect(screen.getByText(/souvent avec votre python/)).toBeInTheDocument()
     expect(screen.getByText(/Dev Python 1/)).toBeInTheDocument()
   })
 
   it('marks owned skills and lists related skills on selection', async () => {
     render(<SkillList graph={graph} />)
-    expect(screen.getByText('yours')).toBeInTheDocument()
+    expect(screen.getByText('acquise')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /docker/ }))
-    expect(screen.getByText('OFTEN ASKED WITH DOCKER')).toBeInTheDocument()
-    expect(screen.getByText(/— 3 jobs/)).toBeInTheDocument()
+    expect(screen.getByText('SOUVENT DEMANDÉE AVEC DOCKER')).toBeInTheDocument()
+    expect(screen.getByText(/— 3 offres/)).toBeInTheDocument()
   })
 })

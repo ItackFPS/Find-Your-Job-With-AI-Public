@@ -109,7 +109,7 @@ export function PersonalizationSection({ expl }: { expl: JobExplanation }) {
         {signals.map((s, i) => (
           <li key={i} style={{ fontSize: '0.85rem', padding: '0.25rem 0', display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--color-text)' }}>
-              {KNOWN_SIGNALS.has(s.signal_type) ? t(`jobDetail.personalization.signals.${s.signal_type}`) : s.signal_type}: {s.value}
+              {KNOWN_SIGNALS.has(s.signal_type) ? t(`jobDetail.personalization.signals.${s.signal_type}`) : s.signal_type} : {s.value}
               <span style={{ color: 'var(--color-muted)' }}>{t('jobDetail.personalization.feedbackCount', { count: s.feedback_count })}</span>
             </span>
             <span style={{ color: s.contribution >= 0 ? 'var(--color-success)' : 'var(--color-error)' }}>

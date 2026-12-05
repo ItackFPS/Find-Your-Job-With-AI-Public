@@ -9,7 +9,7 @@ describe('ErrorState', () => {
     render(<ErrorState message="Could not load" details="HTTP 500" onRetry={onRetry} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Could not load')
     expect(screen.getByText('HTTP 500')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 

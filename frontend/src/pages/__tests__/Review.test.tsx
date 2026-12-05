@@ -28,9 +28,9 @@ describe('ReviewCard', () => {
     render(<MemoryRouter><ReviewCard item={item()} pending={false} onAnswer={() => {}} /></MemoryRouter>)
     expect(screen.getByText('Technicien support')).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByText('Rejected at Hard Filter')).toBeInTheDocument()
+    expect(screen.getByText('Écartée à l’étape Filtre strict')).toBeInTheDocument()
     expect(screen.getByText(/explicit:interested/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Posting' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Annonce' })).toBeInTheDocument()
   })
 
   it('links a stored job to its detail page and sends the chosen answer', async () => {
@@ -38,8 +38,8 @@ describe('ReviewCard', () => {
     render(<MemoryRouter><ReviewCard item={item({ outcome: 'accepted', deciding_stage: 'ranking' }, { job_stored: true, has_snapshot: false })}
       pending={false} onAnswer={onAnswer} /></MemoryRouter>)
     expect(screen.getByRole('link', { name: 'Technicien support' })).toHaveAttribute('href', '/jobs/j1')
-    expect(screen.queryByRole('button', { name: 'Posting' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Not for me' }))
+    expect(screen.queryByRole('button', { name: 'Annonce' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Pas pour moi' }))
     expect(onAnswer).toHaveBeenCalledWith('not_interested')
   })
 
@@ -55,11 +55,11 @@ describe('ReviewCard', () => {
         span: { field: 'description', start: 0, end: 5, text: 'Bac+5 requis', extractor_id: 'education.bacp5.v1' },
       }] as never,
     })} pending={false} onAnswer={onAnswer} /></MemoryRouter>)
-    expect(screen.getByText('Audit sample')).toBeInTheDocument()
-    expect(screen.getByText('Requirements Gate · education')).toBeInTheDocument()
+    expect(screen.getByText('Échantillon d’audit')).toBeInTheDocument()
+    expect(screen.getByText('Contrôle des exigences · education')).toBeInTheDocument()
     expect(screen.getByText(/Job requires Bac\+5 \(mandatory\)/)).toBeInTheDocument()
     expect(screen.getByText(/Bac\+5 requis/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Not sure' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Je ne sais pas' }))
     expect(onAnswer).toHaveBeenCalledWith('unsure')
   })
 })

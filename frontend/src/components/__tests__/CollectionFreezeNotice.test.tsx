@@ -21,8 +21,8 @@ describe('CollectionFreezeNotice', () => {
   it('says collection is paused and that offers and applications are kept', async () => {
     getCollectionStatus.mockResolvedValue({ frozen: true, since: '2026-11-14T09:00:00+00:00', reason: 'x', collectors: [] })
     show()
-    expect(await screen.findByText('Collection is paused')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(/applications are kept/)
+    expect(await screen.findByText('Collecte en pause')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent(/candidatures sont conservées/)
   })
 
   it('shows nothing when collection runs', async () => {

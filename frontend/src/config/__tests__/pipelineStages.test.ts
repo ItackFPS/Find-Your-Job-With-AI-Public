@@ -87,7 +87,7 @@ describe('PIPELINE_STAGES', () => {
 
 describe('findPipelineStage', () => {
   it('returns the stage definition for a known key', () => {
-    expect(findPipelineStage('filter')?.label).toBe('Hard Filter')
+    expect(findPipelineStage('filter')?.label).toBe('Filtre strict')
   })
 
   it('returns undefined for an unknown key', () => {
@@ -97,17 +97,17 @@ describe('findPipelineStage', () => {
 
 describe('stageLabel', () => {
   it('returns the activity-phrase label for a known stage', () => {
-    expect(stageLabel('llm_eligibility')).toBe('Checking eligibility (AI)')
-    expect(stageLabel('requirements_gate')).toBe('Checking requirements')
+    expect(stageLabel('llm_eligibility')).toBe('Vérification de l’éligibilité (IA)')
+    expect(stageLabel('requirements_gate')).toBe('Vérification des exigences')
   })
 
   it('returns a label for the preflight pseudo-stage even though it has no funnel row', () => {
     expect(findPipelineStage('preflight')).toBeUndefined()
-    expect(stageLabel('preflight')).toBe('Preparing run')
+    expect(stageLabel('preflight')).toBe('Préparation de l’exécution')
   })
 
   it('falls back to "Working" for an empty stage', () => {
-    expect(stageLabel('')).toBe('Working')
+    expect(stageLabel('')).toBe('En cours')
   })
 
   it('falls back to the raw key for an unrecognized stage', () => {

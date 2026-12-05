@@ -16,21 +16,21 @@ function show(path = '/') {
 describe('Sidebar', () => {
   it('shows the everyday pages and keeps the advanced ones folded', () => {
     show()
-    expect(screen.getByRole('link', { name: 'Jobs' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Pipeline' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByRole('link', { name: 'Offres' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Recherches' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Avancé' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('opens the advanced group from the keyboard', async () => {
     show()
-    screen.getByRole('button', { name: 'Advanced' }).focus()
+    screen.getByRole('button', { name: 'Avancé' }).focus()
     await userEvent.keyboard('{Enter}')
-    expect(screen.getByRole('link', { name: 'Pipeline' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('link', { name: 'Recherches' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Avancé' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   it('stays open on an advanced page', () => {
     show('/stats')
-    expect(screen.getByRole('link', { name: 'Stats' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Statistiques' })).toBeInTheDocument()
   })
 })

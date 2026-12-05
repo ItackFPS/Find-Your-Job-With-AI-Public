@@ -14,7 +14,7 @@ const AGES = ['30', '90', '180'] as const
 function size(bytes: number, locale: string): string {
   const gb = bytes / 2 ** 30
   const fmt = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 })
-  return gb >= 1 ? `${fmt(gb)} GB` : `${fmt(bytes / 2 ** 20)} MB`
+  return gb >= 1 ? `${fmt(gb)} Go` : `${fmt(bytes / 2 ** 20)} Mo`
 }
 
 /**

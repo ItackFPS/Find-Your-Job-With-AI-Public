@@ -24,6 +24,6 @@ describe('StatTile', () => {
   it('renders a loading placeholder instead of the value when loading', () => {
     render(<StatTile label="Collected" value={999} loading />)
     expect(screen.queryByText('999')).not.toBeInTheDocument()
-    expect(screen.getByRole('status', { name: 'Loading Collected' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Chargement : Collected' })).toBeInTheDocument()
   })
 })

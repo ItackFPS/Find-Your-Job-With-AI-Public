@@ -9,7 +9,7 @@ describe('ThemePicker', () => {
 
   it('applies and remembers the chosen theme', async () => {
     render(<ThemePicker />)
-    const select = screen.getByLabelText('Theme')
+    const select = screen.getByLabelText('Thème')
     expect(select).toHaveValue('system')
     await userEvent.selectOptions(select, 'dark')
     expect(document.documentElement.dataset.theme).toBe('dark')

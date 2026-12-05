@@ -6,16 +6,16 @@ import { rejectionReasonLabel } from '../rejectionLabels'
 // sending these unchanged; only the display label is presentation-only.
 describe('rejectionReasonLabel', () => {
   it('maps known filter-stage codes to human-readable labels', () => {
-    expect(rejectionReasonLabel('title_keywords')).toBe('Title keywords')
-    expect(rejectionReasonLabel('seniority')).toBe('Seniority')
-    expect(rejectionReasonLabel('published_age')).toBe('Published age')
-    expect(rejectionReasonLabel('location')).toBe('Location')
+    expect(rejectionReasonLabel('title_keywords')).toBe('Mots-clés du titre')
+    expect(rejectionReasonLabel('seniority')).toBe('Séniorité')
+    expect(rejectionReasonLabel('published_age')).toBe('Ancienneté de l’annonce')
+    expect(rejectionReasonLabel('location')).toBe('Lieu')
   })
 
   it('maps known requirements-gate codes to human-readable labels', () => {
-    expect(rejectionReasonLabel('experience')).toBe('Experience')
-    expect(rejectionReasonLabel('education')).toBe('Education')
-    expect(rejectionReasonLabel('principal_skill')).toBe('Principal skill')
+    expect(rejectionReasonLabel('experience')).toBe('Expérience')
+    expect(rejectionReasonLabel('education')).toBe('Diplôme')
+    expect(rejectionReasonLabel('principal_skill')).toBe('Compétence principale')
   })
 
   it('never includes a stage suffix like "(filter)" or "(requirements gate)"', () => {

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import {
   getOnboarding, getProfile, startRun, updateOnboarding, updateProfile, type CareerLevel, type Profile,
 } from '../api/client'
-import { Button, Card, ErrorState, LanguagePicker, LoadingState, Stepper } from '../components'
+import { Button, Card, ErrorState, LoadingState, Stepper } from '../components'
 import { BackgroundCard, ModelDownloadCard, ONBOARDING_QUERY_KEY, SourcesCard } from '../components/settings'
 import { CheckboxGroup } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
@@ -129,7 +129,6 @@ export default function Onboarding() {
       {name === 'welcome' && (
         <Card title={t('onboarding.welcome.title')}>
           <div style={{ ...stack, marginTop: 'var(--space-3)' }}>
-            <LanguagePicker />
             <p style={{ margin: 0 }}>{t('onboarding.welcome.intro')}</p>
             <p style={{ margin: 0, color: 'var(--color-muted)' }}>{t('onboarding.welcome.scope')}</p>
           </div>

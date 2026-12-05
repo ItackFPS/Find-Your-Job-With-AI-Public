@@ -43,15 +43,15 @@ describe('ScannerStatusCard — Resume', () => {
     const wrap = (el: ReactElement) => <QueryClientProvider client={client}>{el}</QueryClientProvider>
 
     const { rerender } = render(wrap(card(pausedStatus, resumeFn)))
-    await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
     expect(resumeFn).toHaveBeenCalledTimes(1)
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled())
 
     // A refetch still returning the paused scan must not end the hold.
     rerender(wrap(card({ ...pausedStatus }, resumeFn)))
-    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Resume' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Reprendre' })).toBeNull()
 
     // Backend confirmation: the scan is running → Pause.
     rerender(wrap(card({
@@ -66,7 +66,7 @@ describe('ScannerStatusCard — Resume', () => {
 // Query and waitFor keep their real setTimeout, so nothing waits for real.
 describe('ScannerStatusCard — Starting… hold timing', () => {
   const T0 = new Date('2026-09-26T09:00:00Z').getTime()
-  const ETA_TEXT = /remaining \(estimated\)|Taking longer than usual|Finishing up/
+  const ETA_TEXT = /restantes \(estimation\)|Plus long que d’habitude|Finalisation/
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
@@ -86,8 +86,8 @@ describe('ScannerStatusCard — Starting… hold timing', () => {
       </QueryClientProvider>
     )
     const { rerender } = render(wrap(status))
-    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled())
     return (s: Record<string, unknown>) => rerender(wrap(s))
   }
 
@@ -96,10 +96,10 @@ describe('ScannerStatusCard — Starting… hold timing', () => {
 
     act(() => { vi.advanceTimersByTime(START_HOLD_SAFETY_MS - 5_000) })
     rerender({ ...pausedStatus })  // a poll still reporting the paused scan
-    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled()
 
     act(() => { vi.advanceTimersByTime(10_000) })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Reprendre' })).toBeEnabled())
   })
 
   it("shows no ETA from the previous scan during Starting…, and the normal one once running", async () => {
@@ -108,7 +108,7 @@ describe('ScannerStatusCard — Starting… hold timing', () => {
     const rerender = await clickResume({ ...pausedStatus, last_scan: oldScan }, 300)
 
     act(() => { vi.advanceTimersByTime(2_000) })
-    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled()
     expect(screen.queryByText(ETA_TEXT)).toBeNull()
     expect(screen.queryByText(/^~\d+%$/)).toBeNull()
 
@@ -121,7 +121,7 @@ describe('ScannerStatusCard — Starting… hold timing', () => {
       },
     })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled())
-    expect(screen.getByText(/remaining \(estimated\)/)).toBeInTheDocument()
+    expect(screen.getByText(/restantes \(estimation\)/)).toBeInTheDocument()
     expect(screen.getByText('~20%')).toBeInTheDocument()  // 60 s of a 300 s average
   })
 })
@@ -164,9 +164,9 @@ describe('ScannerStatusCard — before any scan', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const neverScanned = { enabled: true, is_scanning: false, state: 'idle', progress: null, last_scan: null }
     render(<QueryClientProvider client={client}>{card(neverScanned, vi.fn())}</QueryClientProvider>)
-    expect(screen.getByText('No scans yet.')).toBeTruthy()
-    expect(screen.queryByText('Completed')).toBeNull()
-    expect(screen.getByText('Idle')).toBeTruthy()
+    expect(screen.getByText('Aucune collecte pour l’instant.')).toBeTruthy()
+    expect(screen.queryByText('Terminé')).toBeNull()
+    expect(screen.getByText('Inactif')).toBeTruthy()
   })
 })
 
@@ -196,7 +196,7 @@ describe('ScannerStatusCard — collector frozen', () => {
   it('disables Scan now and never triggers a scan', async () => {
     const triggerFn = vi.fn().mockResolvedValue({ scan_id: 's1' })
     frozenCard(idleStatus, { triggerFn })
-    const button = screen.getByRole('button', { name: 'Scan now' })
+    const button = screen.getByRole('button', { name: 'Lancer la collecte' })
     expect(button).toBeDisabled()
     await userEvent.click(button)
     expect(triggerFn).not.toHaveBeenCalled()
@@ -205,7 +205,7 @@ describe('ScannerStatusCard — collector frozen', () => {
   it('disables Resume and never resumes', async () => {
     const resumeFn = vi.fn().mockResolvedValue({ scan_id: null, exec_id: 'e1' })
     frozenCard(pausedStatus, { resumeFn })
-    const button = screen.getByRole('button', { name: 'Resume' })
+    const button = screen.getByRole('button', { name: 'Reprendre' })
     expect(button).toBeDisabled()
     await userEvent.click(button)
     expect(resumeFn).not.toHaveBeenCalled()

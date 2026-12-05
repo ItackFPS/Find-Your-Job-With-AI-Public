@@ -18,8 +18,8 @@ describe('Lab', () => {
     }
     render(<ExperimentCard exp={exp} />)
     expect(screen.getByText("exclude 'defense'")).toBeInTheDocument()
-    expect(screen.getByText('insufficient evidence')).toBeInTheDocument()
-    expect(screen.queryByText('eligible for human approval')).toBeNull()
+    expect(screen.getByText('preuves insuffisantes')).toBeInTheDocument()
+    expect(screen.queryByText('éligible à une approbation humaine')).toBeNull()
     expect(screen.getByText('✓ no new unsafe rejection')).toBeInTheDocument()
     expect(screen.getByText('✗ latency')).toBeInTheDocument()
     expect(screen.getByText(/Δfp -4/)).toBeInTheDocument()
@@ -35,13 +35,13 @@ describe('Lab', () => {
       promotion_evidence: 'exploratory_only', independently_validated: false, evidence_basis: 'not_independent',
     }
     const { unmount } = render(<ExperimentCard exp={base} />)
-    expect(screen.getByText('eligible for human approval')).toBeInTheDocument()
-    expect(screen.getByText('exploratory only — not independently validated')).toBeInTheDocument()
-    expect(screen.queryByText('independently supported')).toBeNull()
+    expect(screen.getByText('éligible à une approbation humaine')).toBeInTheDocument()
+    expect(screen.getByText('exploratoire uniquement — non validé de manière indépendante')).toBeInTheDocument()
+    expect(screen.queryByText('soutenu de manière indépendante')).toBeNull()
     unmount()
     render(<ExperimentCard exp={{ ...base, promotion_evidence: 'independently_supported', independently_validated: true }} />)
-    expect(screen.getByText('independently supported')).toBeInTheDocument()
-    expect(screen.queryByText(/exploratory only/)).toBeNull()
+    expect(screen.getByText('soutenu de manière indépendante')).toBeInTheDocument()
+    expect(screen.queryByText(/exploratoire uniquement — non validé de manière indépendante/)).toBeNull()
   })
 
   it('renders a run row with its unsafe rejection rate', () => {
@@ -55,7 +55,7 @@ describe('Lab', () => {
     render(<table><tbody><RunRow run={run} /></tbody></table>)
     expect(screen.getByText('real-v1@2')).toBeInTheDocument()
     expect(screen.getByText('30%')).toBeInTheDocument()
-    expect(screen.getByText('tp 7 · fp 116 · fn 3 · tn 115')).toBeInTheDocument()
+    expect(screen.getByText('vp 7 · fp 116 · fn 3 · vn 115')).toBeInTheDocument()
   })
 
   it('says which strategy the pipeline actually runs', () => {
@@ -66,11 +66,11 @@ describe('Lab', () => {
         action: 'approve', approved_by: 'reviewer', approval_basis: 'independently_supported' },
     }
     const { unmount } = render(<ActiveStrategyView data={stale} />)
-    expect(screen.getByText(/Pointer ptr-1 → bundle abcdef123456/)).toBeInTheDocument()
-    expect(screen.getByText('pipeline: config/ (stale)')).toBeInTheDocument()
+    expect(screen.getByText(/Pointeur ptr-1 → lot abcdef123456/)).toBeInTheDocument()
+    expect(screen.getByText('pipeline : config/ (stale)')).toBeInTheDocument()
     unmount()
     render(<ActiveStrategyView data={{ ...stale, pipeline: { ...stale.pipeline, status: 'active' } }} />)
-    expect(screen.getByText('pipeline: approved bundle (active)')).toBeInTheDocument()
+    expect(screen.getByText('pipeline : lot approuvé (active)')).toBeInTheDocument()
     expect(screen.queryByText(/exploratory evidence|not recorded/)).toBeNull()
   })
 
@@ -82,15 +82,15 @@ describe('Lab', () => {
         action: 'approve', approved_by: 'reviewer', approval_basis: 'exploratory_only' },
     }
     const { unmount } = render(<ActiveStrategyView data={live} />)
-    expect(screen.getByText('approved on exploratory evidence — not independently validated')).toBeInTheDocument()
+    expect(screen.getByText('approuvé sur des preuves exploratoires — non validé de manière indépendante')).toBeInTheDocument()
     unmount()
     render(<ActiveStrategyView data={{ ...live, pipeline: { ...live.pipeline, approval_basis: 'unrecorded' } }} />)
-    expect(screen.getByText('approval evidence not recorded')).toBeInTheDocument()
+    expect(screen.getByText('preuves d’approbation non enregistrées')).toBeInTheDocument()
   })
 
   it('says when no self-check has been recorded', () => {
     render(<SelfCheckView data={{ latest: null, history: [], unreadable: 0 }} />)
-    expect(screen.getByText(/No self-check recorded yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Aucun auto\-contrôle enregistré pour l’instant\. Lancez\-le depuis le menu Démarrer \(Find Your Job With AI self\-check\), ou depuis les sources : python \-m src\.evaluation self\-check/)).toBeInTheDocument()
   })
 
   it('shows a self-check safety violation, its patterns, and actions apart from suggestions', () => {
@@ -118,13 +118,13 @@ describe('Lab', () => {
         { file: 'a.json', created_at: '2026-10-17T10:00:00+00:00', status: 'pass', datasets: {} }],
     }
     render(<SelfCheckView data={data} />)
-    expect(screen.getAllByText('safety violation')).toHaveLength(2)
-    expect(screen.getByText(/0 fixed · 1 broken/)).toBeInTheDocument()
+    expect(screen.getAllByText('atteinte à la sûreté')).toHaveLength(2)
+    expect(screen.getByText(/0 corrigées · 1 dégradées/)).toBeInTheDocument()
     expect(screen.getByText('filter:title_keywords')).toBeInTheDocument()
-    expect(screen.getByText(/Ranking quality: not measured/)).toBeInTheDocument()
+    expect(screen.getByText(/Qualité du classement : non mesurée —/)).toBeInTheDocument()
     expect(screen.getByText('action')).toBeInTheDocument()
     expect(screen.getByText('suggestion')).toBeInTheDocument()
-    expect(screen.getByText(/Earlier: 2026-10-17 pass/)).toBeInTheDocument()
+    expect(screen.getByText(/Précédemment : 2026-10-17/)).toBeInTheDocument()
   })
 
   it('shows feedback as signals, with disagreements as leads, never as labels', () => {
@@ -136,15 +136,15 @@ describe('Lab', () => {
         accepted_but_not_interested: { count: 0, job_ids: [] } },
       note: 'signals',
     }} />)
-    expect(screen.getByText(/4 of 40 decided \(10%\)/)).toBeInTheDocument()
-    expect(screen.getByText(/2 interested, 1 not interested, 1 unsure/)).toBeInTheDocument()
-    expect(screen.getByText(/1 rejected but interested/)).toBeInTheDocument()
-    expect(screen.getByText(/signals, not verified labels/)).toBeInTheDocument()
+    expect(screen.getByText(/4 sur 40 décidées \(10\s?%\)/)).toBeInTheDocument()
+    expect(screen.getByText(/2 intéressé, 1 pas intéressé, 1 incertain/)).toBeInTheDocument()
+    expect(screen.getByText(/1 écartées mais intéressantes/)).toBeInTheDocument()
+    expect(screen.getByText(/Vos réponses sont des signaux, pas des étiquettes vérifiées : un désaccord est une offre à examiner, pas la preuve d’une erreur\./)).toBeInTheDocument()
   })
 
   it('says when feedback could not be measured', () => {
     render(<SelfCheckFeedbackView fb={{ status: 'unavailable', why: 'database not found: jobs.db' }} />)
-    expect(screen.getByText(/Feedback: not measured \(database not found/)).toBeInTheDocument()
+    expect(screen.getByText(/Avis : non mesurés \(database not found/)).toBeInTheDocument()
   })
 
   it('tells a human what an experiment recommends without acting on it', () => {
@@ -155,6 +155,6 @@ describe('Lab', () => {
       promotion_evidence: 'not_eligible', independently_validated: false, evidence_basis: null, next_action: 'reject',
     }
     render(<ExperimentCard exp={exp} />)
-    expect(screen.getByText('next: discard')).toBeInTheDocument()
+    expect(screen.getByText('suite : abandonner')).toBeInTheDocument()
   })
 })

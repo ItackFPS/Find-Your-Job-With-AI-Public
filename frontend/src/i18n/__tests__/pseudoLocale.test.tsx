@@ -110,7 +110,7 @@ async function renderPage(path: string) {
 }
 
 describe('the untranslated-string detector', () => {
-  it('flags plain English and ignores data, code and translate="no"', () => {
+  it('flags plain text and ignores data, code and translate="no"', () => {
     const { container } = render(
       <div>
         <p>Hello world</p><p>[!! Ĥéééļļöö !!]</p><p>Acme</p><code>logs</code><span translate="no">senior</span>
@@ -128,7 +128,7 @@ describe('pseudo-locale shows no untranslated UI string', () => {
   })
   afterAll(async () => {
     vi.unstubAllGlobals()
-    await i18n.changeLanguage('en')
+    await i18n.changeLanguage('fr')
   })
 
   for (const mode of ['data', 'empty', 'error'] as Mode[]) {

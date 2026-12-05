@@ -10,7 +10,7 @@ function renderGuide() {
 describe('GettingStarted', () => {
   it('says the daily search waits for a saved profile', () => {
     renderGuide()
-    expect(screen.getByText(/Once you have saved your profile, the app searches by itself/)).toBeInTheDocument()
+    expect(screen.getByText(/Une fois votre profil enregistré, l’application cherche d’elle\-même une fois par jour\. D’ici là, elle ne collecte rien\./)).toBeInTheDocument()
   })
 
   it('asks for no file edit and no credential', () => {
@@ -20,11 +20,11 @@ describe('GettingStarted', () => {
 
   it('states that any line of work can be searched', () => {
     renderGuide()
-    expect(screen.getByText(/any line of work can be searched/)).toBeInTheDocument()
+    expect(screen.getByText(/La recherche part de votre profil : tous les métiers peuvent être cherchés\./)).toBeInTheDocument()
   })
 
   it('links to the profile page', () => {
     renderGuide()
-    expect(screen.getByRole('link', { name: 'Profile' })).toHaveAttribute('href', '/profile')
+    expect(screen.getByRole('link', { name: 'profil' })).toHaveAttribute('href', '/profile')
   })
 })

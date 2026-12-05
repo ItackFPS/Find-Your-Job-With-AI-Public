@@ -52,8 +52,8 @@ describe('Jobs page list status (issue #253)', () => {
     listed = [job('a')]
     count = 1
     renderJobs()
-    expect(await screen.findByTestId('list-status-incomplete')).toHaveTextContent('bundesagentur returned no offer')
-    expect(screen.getByTestId('list-status-carried')).toHaveTextContent('12 offers in the list come from earlier searches')
+    expect(await screen.findByTestId('list-status-incomplete')).toHaveTextContent('bundesagentur n’a renvoyé aucune offre')
+    expect(screen.getByTestId('list-status-carried')).toHaveTextContent('12 offres de la liste viennent des recherches précédentes')
   })
 
   it('stops paging at the real count, even when the last page is full', async () => {
@@ -61,7 +61,7 @@ describe('Jobs page list status (issue #253)', () => {
     count = 50
     renderJobs()
     expect(await screen.findByText('Offre j49')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Next/ })).not.toBeInTheDocument()   // was enabled, led to an empty page
+    expect(screen.queryByRole('button', { name: /Suivant/ })).not.toBeInTheDocument()   // was enabled, led to an empty page
   })
 
   it('shows the total next to the page range', async () => {
@@ -69,15 +69,15 @@ describe('Jobs page list status (issue #253)', () => {
     count = 120
     renderJobs()
     expect(await screen.findByText('1–50 / 120')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Next/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Suivant/ })).toBeEnabled()
   })
 
   it('lists tracked applications, with an expired offer marked', async () => {
     renderJobs()
     listed = [job('t1', { status: 'expired', expiry_reason: 'stale', application_status: 'applied', source_off: true })]
     count = 1
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Tracked applications only' }))
-    expect(await screen.findByTestId('badge-expired')).toHaveTextContent('not seen for 30 days')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Candidatures suivies uniquement' }))
+    expect(await screen.findByTestId('badge-expired')).toHaveTextContent('non vue depuis 30 jours')
     expect(screen.getByTestId('badge-source-off')).toBeInTheDocument()
     expect(calls.some(c => c.url === '/jobs' && c.params?.tracked_only === true)).toBe(true)
     expect(screen.queryByTestId('list-status')).not.toBeInTheDocument()   // a personal view, not the list
@@ -85,7 +85,7 @@ describe('Jobs page list status (issue #253)', () => {
 
   it('says why the tracked view is empty', async () => {
     renderJobs()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Tracked applications only' }))
-    expect(await screen.findByText('No offer in the application tracker.')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Candidatures suivies uniquement' }))
+    expect(await screen.findByText('Aucune offre dans le suivi des candidatures.')).toBeInTheDocument()
   })
 })

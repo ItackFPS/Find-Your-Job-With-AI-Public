@@ -1,4 +1,4 @@
-// Pseudo-locale (en-XA): every letter accented, vowels doubled (about 35 % longer, like
+// Pseudo-locale (fr-XA, tests only): every letter accented, vowels doubled (about 35 % longer, like
 // German), the whole message wrapped in [!! … !!]. Any plain ASCII word left on screen under
 // this locale was not translated; any clipped bracket shows a layout that cannot grow.
 // ICU syntax ({name}, {n, plural, one {…} other {…}}, #) and <0>…</0> tags are kept intact.

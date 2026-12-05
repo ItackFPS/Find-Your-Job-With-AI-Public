@@ -50,7 +50,7 @@ describe('Jobs page outside-your-criteria lane', () => {
     expect(lane).not.toHaveAttribute('open')
     expect(within(lane).getByText('Offre ancienne')).toBeInTheDocument()
     expect(within(lane).getByTestId('outside-criteria-misses').textContent)
-      .toMatch(/older than your limit, a seniority word in the title/)
+      .toMatch(/plus ancienne que votre limite, un mot de séniorité dans le titre/)
     expect(within(lane).queryByText('Liste principale')).not.toBeInTheDocument()
   })
 

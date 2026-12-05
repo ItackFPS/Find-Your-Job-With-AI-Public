@@ -13,16 +13,16 @@ describe('AgreementReport', () => {
       education: { precision: rate(0, 0), recall: rate(0, 0), disagreement: rate(0, 0) },
     }
     render(<AgreementReport a={a} />)
-    expect(screen.getByText('120 of 120 France Travail offers carry an occupation code (ROME): 100 %.')).toBeInTheDocument()
-    expect(screen.getByText('80 % (40 of 50, likely between 50 % and 90 %)')).toBeInTheDocument()
-    expect(screen.getAllByText('not enough offers')).toHaveLength(2)
-    expect(screen.getByText(/read as asking for 2 years or more: 3/)).toBeInTheDocument()
+    expect(screen.getByText('120 offres France Travail sur 120 portent un code métier (ROME) : 100 %.')).toBeInTheDocument()
+    expect(screen.getByText('80 % (40 sur 50, probablement entre 50 % et 90 %)')).toBeInTheDocument()
+    expect(screen.getAllByText('pas assez d’offres')).toHaveLength(2)
+    expect(screen.getByText(/lues comme demandant 2 ans ou plus : 3/)).toBeInTheDocument()
   })
 
   it('says there is nothing to compare without France Travail offers', () => {
     render(<AgreementReport a={{ status: 'no_france_travail_offers', offers: 0, limit: 2000, years_tolerance: 1,
       rome_coverage: rate(0, 0), experience: { precision: rate(0, 0), recall: rate(0, 0), disagreement: rate(0, 0),
         beginner_conflicts: 0 }, education: { precision: rate(0, 0), recall: rate(0, 0), disagreement: rate(0, 0) } }} />)
-    expect(screen.getByText(/No France Travail offer is stored yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Aucune offre France Travail n’est encore enregistrée : rien à comparer\./)).toBeInTheDocument()
   })
 })

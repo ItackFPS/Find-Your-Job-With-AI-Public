@@ -5,7 +5,7 @@ import { LoadingState } from '../LoadingState'
 describe('LoadingState', () => {
   it('renders the default loading message', () => {
     render(<LoadingState />)
-    expect(screen.getByText('Loading…')).toBeInTheDocument()
+    expect(screen.getByText('Chargement…')).toBeInTheDocument()
   })
 
   it('renders a custom message when supplied', () => {

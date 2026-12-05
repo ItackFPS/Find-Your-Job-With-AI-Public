@@ -53,7 +53,7 @@ function show() {
     </QueryClientProvider>,
   )
 }
-const next = () => userEvent.click(screen.getByRole('button', { name: 'Next' }))
+const next = () => userEvent.click(screen.getByRole('button', { name: 'Suivant' }))
 const onboardingPuts = () => net.puts.filter(p => p.url === '/settings/onboarding').map(p => p.body)
 
 beforeEach(() => {
@@ -66,20 +66,20 @@ beforeEach(() => {
 describe('Onboarding', () => {
   it('states that any line of work can be searched and marks the setup as begun at once', async () => {
     show()
-    expect(await screen.findByText(/any line of work can be searched/)).toBeInTheDocument()
+    expect(await screen.findByText(/La recherche part de votre profil : tous les métiers peuvent être cherchés\./)).toBeInTheDocument()
     await waitFor(() => expect(onboardingPuts()).toContainEqual({ step: 0 }))
   })
 
   it('resumes at the stored step', async () => {
     net.onboarding = { started: true, step: 5, completed: false }
     show()
-    expect(await screen.findByRole('button', { name: 'Start my first search' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Lancer ma première recherche' })).toBeInTheDocument()
   })
 
   it('will not leave the profile step without a field and a home town', async () => {
     net.onboarding = { started: true, step: 1, completed: false }
     show()
-    expect(await screen.findByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Suivant' })).toBeDisabled()
     expect(net.puts.some(p => p.url === '/profile')).toBe(false)
   })
 
@@ -87,7 +87,7 @@ describe('Onboarding', () => {
     net.onboarding = { started: true, step: 1, completed: false, profile_saved: false }
     net.profile = { ...v2, target_domains: ['software_development'], geography: { ...v2.geography, home } as ProfileT['geography'] }
     show()
-    expect(await screen.findByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Suivant' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /software_development/ })).not.toBeInTheDocument()
   })
 
@@ -95,7 +95,7 @@ describe('Onboarding', () => {
     net.onboarding = { started: true, step: 1, completed: false, profile_saved: true }
     net.profile = { ...v2, target_domains: ['healthcare'], geography: { ...v2.geography, home } as ProfileT['geography'] }
     show()
-    await screen.findByRole('button', { name: 'Next' })
+    await screen.findByRole('button', { name: 'Suivant' })
     expect(net.puts.some(p => p.url === '/profile')).toBe(false)
     await next()
     await waitFor(() => expect(net.puts.some(p => p.url === '/profile')).toBe(true))
@@ -104,7 +104,7 @@ describe('Onboarding', () => {
 
   it('skipping completes the setup and starts no search', async () => {
     show()
-    await userEvent.click(await screen.findByRole('button', { name: 'Skip setup' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ignorer la configuration' }))
     await waitFor(() => expect(onboardingPuts()).toContainEqual({ completed: true }))
     expect(net.posts).not.toContain('/pipeline/run')
   })
@@ -112,7 +112,7 @@ describe('Onboarding', () => {
   it('the last step can start the first search', async () => {
     net.onboarding = { started: true, step: 5, completed: false }
     show()
-    await userEvent.click(await screen.findByRole('button', { name: 'Start my first search' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lancer ma première recherche' }))
     await waitFor(() => expect(net.posts).toContain('/pipeline/run'))
     expect(onboardingPuts()).toContainEqual({ completed: true })
   })

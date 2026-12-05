@@ -18,14 +18,14 @@ describe('SeenOn', () => {
       { source: 'france-travail-web', url: 'https://candidat.francetravail.fr/offres/1', first_seen_at: '2026-10-29T08:00:00Z', last_seen_at: '2026-10-30T08:00:00Z' },
       { source: 'bundesagentur', url: null, first_seen_at: '2026-10-30T08:00:00Z', last_seen_at: '2026-10-30T08:00:00Z' },
     ] }} />)
-    expect(screen.getByText(/seen on/i)).toHaveTextContent('Seen on France Travail (website), Bundesagentur für Arbeit')
-    expect(screen.getByRole('link', { name: 'France Travail (website)' })).toHaveAttribute('href', 'https://candidat.francetravail.fr/offres/1')
+    expect(screen.getByText(/Vue sur/i)).toHaveTextContent('Vue sur France Travail (site web), Bundesagentur für Arbeit')
+    expect(screen.getByRole('link', { name: 'France Travail (site web)' })).toHaveAttribute('href', 'https://candidat.francetravail.fr/offres/1')
     expect(screen.queryByRole('link', { name: 'Bundesagentur für Arbeit' })).not.toBeInTheDocument()
   })
 
   it('falls back to the offer source without provenance', () => {
     render(<SeenOn job={base} />)
-    expect(screen.getByText(/seen on/i)).toHaveTextContent('Seen on France Travail (website)')
+    expect(screen.getByText(/Vue sur/i)).toHaveTextContent('Vue sur France Travail (site web)')
   })
 
   it('never links an address that is not http(s)', () => {

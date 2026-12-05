@@ -80,7 +80,7 @@ describe('list surfaces (B9-A)', () => {
     wrap(<Jobs />)
     await screen.findByText('Liste principale')
     tracked.length = 0
-    await userEvent.click(screen.getByLabelText('Saved offers only'))
+    await userEvent.click(screen.getByLabelText('Offres enregistrées uniquement'))
     await waitFor(() => expect(tracked.some(t => t.surface === 'saved' && t.jobId === 'm1')).toBe(true))
     expect(tracked.filter(t => t.jobId === 'm1').every(t => t.surface === 'saved')).toBe(true)
   })
@@ -89,7 +89,7 @@ describe('list surfaces (B9-A)', () => {
     wrap(<Review />)
     await screen.findByText('Technicien support')
     expect(tracked).toContainEqual({ surface: 'review', jobId: 'j1', position: 0 })
-    await userEvent.click(screen.getByRole('button', { name: 'Not for me' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pas pour moi' }))
     await waitFor(() => expect(posts.length).toBe(1))
     expect(posts[0].url).toBe('/jobs/j1/feedback')
     expect(posts[0].body).toMatchObject({

@@ -41,6 +41,6 @@ describe('DecisionPanel', () => {
     render(<MemoryRouter><DecisionPanel decision={decision} /></MemoryRouter>)
     const labels = screen.getAllByTestId('evidence-provenance')
     expect(labels).toHaveLength(1)
-    expect(labels[0]).toHaveTextContent('read in the offer text')
+    expect(labels[0]).toHaveTextContent('lu dans le texte de l’offre')
   })
 })

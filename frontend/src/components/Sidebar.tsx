@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { getHealth } from '../api/client'
 import { AppLogo } from './AppLogo'
 import { ThemePicker } from './ThemePicker'
-import { LanguagePicker } from './LanguagePicker'
 
 // `label` is a translation key under app.nav.
 const NAV_ITEMS: { to: string; label: string; icon: React.ReactNode; end?: boolean }[] = [
@@ -191,7 +190,6 @@ export function Sidebar() {
         <div style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: '0.6rem 0.75rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
           <StatusRow label={backendConnected ? t('app.backend.connected') : t('app.backend.offline')} connected={backendConnected} />
         </div>
-        <LanguagePicker />
         <ThemePicker />
       </div>
     </div>

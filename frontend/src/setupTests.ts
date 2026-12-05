@@ -10,6 +10,5 @@ afterEach(() => {
   cleanup()
 })
 
-// Translations: tests render the English source strings unless they switch language.
-import i18n from './i18n'
-void i18n.changeLanguage('en')
+// Translations: tests render the French interface (the app's only language, #341).
+import './i18n'

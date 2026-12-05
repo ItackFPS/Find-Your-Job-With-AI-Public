@@ -71,7 +71,7 @@ describe('Dashboard — end of a run (#283)', () => {
   it('keeps checking quickly until the server says the run is over', async () => {
     routes = { 'GET /dashboard': running }
     const { rerender } = render(page())
-    expect(await screen.findByRole('button', { name: 'Running…' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'En cours…' })).toBeDisabled()
     expect(dashboardCalls()).toBe(1)
 
     // The end event arrives first; the runner is still doing its post-run work.
@@ -80,20 +80,20 @@ describe('Dashboard — end of a run (#283)', () => {
     rerender(page())
     await waitFor(() => expect(dashboardCalls()).toBe(2))  // the immediate check: still running
     await act(async () => { await Promise.resolve() })
-    expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'En cours…' })).toBeDisabled()
 
     // The runner frees its slot: the next quick check sees it.
     routes = { 'GET /dashboard': released }
     await act(async () => { await vi.advanceTimersByTimeAsync(600) })
     await waitFor(() => expect(dashboardCalls()).toBeGreaterThanOrEqual(3))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Running…' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'En cours…' })).toBeNull())
     expect(Date.now() - eventAt).toBeLessThan(2000)
   })
 
   it('keeps the 5 s poll when no run just ended', async () => {
     routes = { 'GET /dashboard': released }
     render(page())
-    expect(await screen.findByRole('button', { name: 'Run pipeline' })).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Lancer la recherche' })).toBeEnabled()
     expect(dashboardCalls()).toBe(1)
 
     await act(async () => { await vi.advanceTimersByTimeAsync(600) })
@@ -105,7 +105,7 @@ describe('Dashboard — end of a run (#283)', () => {
   it('keeps the 5 s poll while another run holds the slot', async () => {
     routes = { 'GET /dashboard': { ...running, current_run_id: 'r2' } }
     const { rerender } = render(page())
-    expect(await screen.findByRole('button', { name: 'Running…' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'En cours…' })).toBeDisabled()
     expect(dashboardCalls()).toBe(1)
 
     // r1's end event arrives while r2 is the run in progress: no quick checks for r1.

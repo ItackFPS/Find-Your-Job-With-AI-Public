@@ -8,14 +8,14 @@ describe('SourceStatus', () => {
 
   it('shows a skipped source with what to set up', () => {
     render(<SourceStatus status="skipped" reason="INDEED_API_KEY is not set." />)
-    expect(screen.getByText('Skipped')).toBeInTheDocument()
+    expect(screen.getByText('Ignoré')).toBeInTheDocument()
     expect(screen.getByText('INDEED_API_KEY is not set.')).toBeInTheDocument()
   })
 
   it('says a fixed skip reason in the interface language, from its key', () => {
     // Phase B B11: the server's English text reached the French UI.
     render(<SourceStatus status="skipped" reason="SERVER TEXT" reasonKey="frozen" />)
-    expect(screen.getByText(/Collection is paused while each source is checked/)).toBeInTheDocument()
+    expect(screen.getByText(/Collecte en pause le temps de vérifier chaque source \(temporaire\)\. Vos offres enregistrées, vos offres sauvegardées et vos candidatures sont conservées\. Une source ne revient qu’après avoir passé ses vérifications et que vous l’avez réactivée\./)).toBeInTheDocument()
     expect(screen.queryByText('SERVER TEXT')).not.toBeInTheDocument()
   })
 
@@ -26,24 +26,24 @@ describe('SourceStatus', () => {
 
   it('tells a failed source apart from a completed one', () => {
     const { rerender } = render(<SourceStatus status="failed" />)
-    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getByText('Échec')).toBeInTheDocument()
     rerender(<SourceStatus status="completed" />)
-    expect(screen.getByText('Completed')).toBeInTheDocument()
-    expect(screen.queryByText('Failed')).not.toBeInTheDocument()
+    expect(screen.getByText('Terminé')).toBeInTheDocument()
+    expect(screen.queryByText('Échec')).not.toBeInTheDocument()
   })
 
   it('claims nothing for runs recorded before statuses existed', () => {
     render(<SourceStatus status={undefined} />)
     expect(screen.getByText('-')).toBeInTheDocument()
-    expect(screen.queryByText('Completed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Terminé')).not.toBeInTheDocument()
   })
 
   it('says a breaker pause in the interface language with the last error', async () => {
     // #274: the paused row's English text reached the French UI.
     render(<SourceStatus status="paused" reason="SERVER TEXT" reasonKey="breaker_paused" consecutiveFailures={3}
       pausedUntil="2026-12-02T18:00:00+00:00" lastError="HTTP 403" />)
-    expect(screen.getByText(/Paused after 3 failures in a row, tried again on/)).toBeInTheDocument()
-    expect(screen.getByText('Last error: HTTP 403')).toBeInTheDocument()
+    expect(screen.getByText(/En pause après 3 échecs, nouvel essai le/)).toBeInTheDocument()
+    expect(screen.getByText('Dernière erreur : HTTP 403')).toBeInTheDocument()
     expect(screen.queryByText('SERVER TEXT')).not.toBeInTheDocument()
 
     await act(async () => { await i18n.changeLanguage('fr') })

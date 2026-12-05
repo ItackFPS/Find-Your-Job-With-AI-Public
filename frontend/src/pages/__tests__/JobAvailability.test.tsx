@@ -36,25 +36,25 @@ beforeEach(() => { posts.length = 0 })
 describe('AvailabilitySection', () => {
   it('lets the user report an open offer as no longer available', async () => {
     renderSection(base)
-    await userEvent.click(screen.getByRole('button', { name: /no longer available/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Plus disponible/i }))
     expect(posts).toEqual([{ url: '/jobs/j1/availability', body: { available: false } }])
   })
 
   it('says why an offer expired, and offers no undo for an automatic expiry', () => {
     renderSection({ ...base, status: 'expired', expiry_reason: 'not_seen', expired_at: '2026-10-30T08:00:00Z' })
-    expect(screen.getByRole('status')).toHaveTextContent(/no longer listed in recent searches/i)
+    expect(screen.getByRole('status')).toHaveTextContent(/Probablement expirée : elle n'apparaît plus dans les dernières recherches\./i)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
   it('undoes the user report', async () => {
     renderSection({ ...base, status: 'expired', expiry_reason: 'user_report', expired_at: '2026-10-30T08:00:00Z' })
-    expect(screen.getByRole('status')).toHaveTextContent(/you marked this offer/i)
-    await userEvent.click(screen.getByRole('button', { name: /still available/i }))
+    expect(screen.getByRole('status')).toHaveTextContent(/Vous avez indiqué que cette offre n'est plus disponible\./i)
+    await userEvent.click(screen.getByRole('button', { name: /Elle est toujours disponible/i }))
     expect(posts).toEqual([{ url: '/jobs/j1/availability', body: { available: true } }])
   })
 
   it('shows the closing date of an open offer', () => {
     renderSection({ ...base, valid_through: '2026-11-30T22:59:59Z' })
-    expect(screen.getByText(/open until/i)).toBeInTheDocument()
+    expect(screen.getByText(/Ouverte jusqu/i)).toBeInTheDocument()
   })
 })

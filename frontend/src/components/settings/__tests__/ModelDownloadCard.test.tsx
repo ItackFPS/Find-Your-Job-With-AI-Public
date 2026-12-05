@@ -26,29 +26,29 @@ describe('ModelDownloadCard', () => {
     getEmbeddingModel.mockResolvedValue(status({}))
     startEmbeddingModelDownload.mockResolvedValue(status({ state: 'downloading' }))
     show()
-    expect(await screen.findByText(/457 MB/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Download the model' }))
+    expect(await screen.findByText(/457 Mo/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Télécharger le modèle' }))
     await waitFor(() => expect(startEmbeddingModelDownload).toHaveBeenCalled())
   })
 
   it('shows progress while downloading', async () => {
     getEmbeddingModel.mockResolvedValue(status({ state: 'downloading', downloaded_bytes: 100 * MB }))
     show()
-    expect(await screen.findByText('100 / 457 MB')).toBeInTheDocument()
-    expect(screen.getByText(/searches still work/i)).toBeInTheDocument()
+    expect(await screen.findByText('100 / 457 Mo')).toBeInTheDocument()
+    expect(screen.getByText(/Vous pouvez continuer à utiliser l’application\. Les recherches fonctionnent sans le modèle : les offres sont alors classées par les règles seules\./i)).toBeInTheDocument()
   })
 
   it('explains an offline failure and offers a retry', async () => {
     getEmbeddingModel.mockResolvedValue(status({ state: 'failed', error: 'offline' }))
     show()
-    expect((await screen.findByRole('alert')).textContent).toMatch(/internet connection/i)
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/connexion internet/i)
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
   it('offers nothing when the model is ready', async () => {
     getEmbeddingModel.mockResolvedValue(status({ state: 'ready', downloaded_bytes: 457 * MB }))
     show()
-    expect(await screen.findByText(/is installed/)).toBeInTheDocument()
+    expect(await screen.findByText(/Le modèle est installé\./)).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 })

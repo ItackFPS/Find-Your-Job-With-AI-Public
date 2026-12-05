@@ -20,11 +20,11 @@ describe('ProfileReviewCard', () => {
   it('lists the converted levels and every note, and confirms once', async () => {
     const onConfirm = vi.fn()
     render(<ProfileReviewCard profile={migrated} onConfirm={onConfirm} saving={false} />)
-    expect(screen.getByText('Graduate / entry level, Junior')).toBeInTheDocument()
-    expect(screen.getByText('level 6')).toBeInTheDocument()
+    expect(screen.getByText('Jeune diplômé / débutant, Junior')).toBeInTheDocument()
+    expect(screen.getByText('niveau 6')).toBeInTheDocument()
     expect(screen.getByText('maximum distance is the 150 km cap')).toBeInTheDocument()
     expect(screen.getByText('excluded départements kept as exclusions: 13')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }))
+    await userEvent.click(screen.getByRole('button', { name: "C'est correct" }))
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 

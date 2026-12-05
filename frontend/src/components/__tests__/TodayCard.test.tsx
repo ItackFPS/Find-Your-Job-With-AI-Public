@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('TodayCard', () => {
   it('asks only for strong matches, five at most', async () => {
     show(dashboard)
-    await screen.findByText(/Next search/)
+    await screen.findByText(/Prochaine recherche :/)
     expect(listJobs).toHaveBeenCalledWith({ min_tier: 'strong', limit: 5 })
   })
 
@@ -55,7 +55,7 @@ describe('TodayCard', () => {
     const down = { collected: 0, accepted: 0, errors: 1, status: 'failed', network_outage: true }
     const stats = { ...dashboard.latest_run!.stats, by_source: { bundesagentur: down, indeed: down } }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
-    expect(await screen.findByText(/internet connection/)).toBeInTheDocument()
+    expect(await screen.findByText(/connexion internet/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /2 sources/ })).not.toBeInTheDocument()
   })
 
@@ -69,9 +69,9 @@ describe('TodayCard', () => {
   })
 
   it.each([
-    ['no_successful_source', /previous search/],
-    ['no_new_offers', /Nothing new/],
-    ['first_run_empty', /first search found no offer/],
+    ['no_successful_source', /recherche précédente/],
+    ['no_new_offers', /Rien de nouveau/],
+    ['first_run_empty', /première recherche n’a trouvé aucune offre/],
   ] as const)('says what a %s run means for the list', async (outcome, text) => {
     const stats = { ...dashboard.latest_run!.stats, outcome }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
@@ -80,13 +80,13 @@ describe('TodayCard', () => {
 
   it('adds nothing for a successful run or one recorded before outcomes', async () => {
     show(dashboard)
-    await screen.findByText(/Next search/)
+    await screen.findByText(/Prochaine recherche :/)
     expect(screen.queryByTestId('run-outcome')).toBeNull()
   })
 
   it('announces the number the Jobs list shows by default (P-017)', async () => {
     show(dashboard)
-    expect(await screen.findByText(/7 offers are relevant or better/)).toBeInTheDocument()
+    expect(await screen.findByText(/7 offres sont pertinentes ou mieux/)).toBeInTheDocument()
     expect(countJobs).toHaveBeenCalledWith({ min_tier: 'relevant' })
   })
 
@@ -94,7 +94,7 @@ describe('TodayCard', () => {
     const stats = { ...dashboard.latest_run!.stats, outcome: 'partial' as const, carried: 42,
       incomplete_sources: { indeed: 'suspect_empty' as const, bundesagentur: 'suspect_empty' as const } }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
-    expect(await screen.findByTestId('suspect-sources')).toHaveTextContent('2 sources returned no offer although they found some before (bundesagentur, indeed)')
+    expect(await screen.findByTestId('suspect-sources')).toHaveTextContent('2 sources n’ont renvoyé aucune offre alors qu’elles en trouvaient avant (bundesagentur, indeed)')
     // what entered the run is not what the list holds: the Jobs notice counts carried offers
     expect(screen.queryByTestId('carried')).not.toBeInTheDocument()
   })
@@ -102,7 +102,7 @@ describe('TodayCard', () => {
   it('words a single suspect source in the singular', async () => {
     const stats = { ...dashboard.latest_run!.stats, outcome: 'partial' as const, incomplete_sources: { bundesagentur: 'suspect_empty' as const } }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
-    expect(await screen.findByTestId('suspect-sources')).toHaveTextContent('One source returned no offer although it found some before (bundesagentur); its offers stay in the list.')
+    expect(await screen.findByTestId('suspect-sources')).toHaveTextContent('Une source n’a renvoyé aucune offre alors qu’elle en trouvait avant (bundesagentur) : ses offres restent dans la liste.')
   })
 
   it('names a source skipped after a failed login, with its failure class (#321)', async () => {
@@ -110,13 +110,13 @@ describe('TodayCard', () => {
       incomplete_sources: { 'france-travail': 'ft_auth_invalid_client' as const } }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
     const row = await screen.findByTestId('login-failed-source')
-    expect(row).toHaveTextContent('france-travail was skipped: its login failed.')
-    expect(row).toHaveTextContent(/refused the API credentials \(invalid_client\)/)
-    expect(screen.getByRole('link', { name: /its login failed/ })).toHaveAttribute('href', '/settings')
+    expect(row).toHaveTextContent('france-travail a été ignoré : sa connexion a échoué.')
+    expect(row).toHaveTextContent(/a refusé les identifiants de l’API \(invalid_client\)/)
+    expect(screen.getByRole('link', { name: /a été ignoré : sa connexion a échoué\./ })).toHaveAttribute('href', '/settings')
   })
 
   it('says so before any search', async () => {
     show({ ...dashboard, latest_run: null })
-    expect(await screen.findByText(/No search yet/)).toBeInTheDocument()
+    expect(await screen.findByText(/Aucune recherche pour le moment\./)).toBeInTheDocument()
   })
 })

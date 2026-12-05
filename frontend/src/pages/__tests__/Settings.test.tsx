@@ -109,7 +109,7 @@ beforeEach(() => {
 describe('Settings › Sources and background', () => {
   it('turns background collection off', async () => {
     renderPage()
-    const toggle = await screen.findByRole('switch', { name: /collect in the background/i })
+    const toggle = await screen.findByRole('switch', { name: /Collecter en arrière\-plan/i })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
     await userEvent.click(toggle)
     expect(calls).toContainEqual({ method: 'PUT', url: '/settings/background', body: { enabled: false } })
@@ -117,23 +117,23 @@ describe('Settings › Sources and background', () => {
 
   it('saves the daily time', async () => {
     renderPage()
-    const input = await screen.findByLabelText(/daily time/i)
+    const input = await screen.findByLabelText(/Heure quotidienne \(heure locale\)/i)
     await userEvent.clear(input)
     await userEvent.type(input, '07:30')
-    await userEvent.click(screen.getByRole('button', { name: /save time/i }))
+    await userEvent.click(screen.getByRole('button', { name: /Enregistrer l'heure/i }))
     expect(calls).toContainEqual({ method: 'PUT', url: '/settings/background', body: { daily_time: '07:30' } })
   })
 
   it('shows each daily run in plain words and starts one now', async () => {
     renderPage()
-    const search = await screen.findByRole('listitem', { name: 'Daily search' })
-    expect(within(search).getByText(/next run:/i)).toBeInTheDocument()
-    const scan = screen.getByRole('listitem', { name: 'HelloWork scan' })
-    expect(within(scan).getByText(/turn the source on below/i)).toBeInTheDocument()
-    expect(within(scan).getByText(/it did not finish/i)).toBeInTheDocument()
+    const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
+    expect(within(search).getByText(/Prochaine exécution :/i)).toBeInTheDocument()
+    const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
+    expect(within(scan).getByText(/Seulement quand vous la lancez : activez la source ci\-dessous pour une exécution quotidienne\./i)).toBeInTheDocument()
+    expect(within(scan).getByText(/Elle n'a pas abouti\. Elle sera relancée automatiquement, ou relancez\-la maintenant\./i)).toBeInTheDocument()
     expect(within(scan).queryByText(/run_ref/)).not.toBeInTheDocument()
 
-    await userEvent.click(within(search).getByRole('button', { name: /run now/i }))
+    await userEvent.click(within(search).getByRole('button', { name: /Lancer maintenant/i }))
     expect(calls).toContainEqual({ method: 'POST', url: '/scheduler/run/pipeline_daily', body: undefined })
   })
 
@@ -143,20 +143,20 @@ describe('Settings › Sources and background', () => {
       schedules: scheduler.schedules.map(s => ({ ...s, daily: false, next_run_at: null })),
     }
     renderPage()
-    const search = await screen.findByRole('listitem', { name: 'Daily search' })
-    expect(within(search).getByText(/background collection is off/i)).toBeInTheDocument()
+    const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
+    expect(within(search).getByText(/La collecte en arrière\-plan est désactivée : seulement quand vous la lancez\./i)).toBeInTheDocument()
     expect(within(search).queryByText(/saved your profile/i)).not.toBeInTheDocument()
-    const scan = screen.getByRole('listitem', { name: 'HelloWork scan' })
-    expect(within(scan).queryByText(/turn the source on below/i)).not.toBeInTheDocument()
+    const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
+    expect(within(scan).queryByText(/Seulement quand vous la lancez : activez la source ci\-dessous pour une exécution quotidienne\./i)).not.toBeInTheDocument()
   })
 
   it('groups sources by kind with their latest result', async () => {
     renderPage()
-    const official = await screen.findByRole('region', { name: /official and public sources/i })
-    const ftw = within(official).getByRole('listitem', { name: 'France Travail (website)' })
-    expect(within(ftw).getByText('Public pages')).toBeInTheDocument()
-    expect(within(ftw).getByText('40 found, 12 kept')).toBeInTheDocument()
-    const unofficial = screen.getByRole('region', { name: /unofficial sources/i })
+    const official = await screen.findByRole('region', { name: /Sources officielles et publiques/i })
+    const ftw = within(official).getByRole('listitem', { name: 'France Travail (site web)' })
+    expect(within(ftw).getByText('Pages publiques')).toBeInTheDocument()
+    expect(within(ftw).getByText('40 trouvées, 12 retenues')).toBeInTheDocument()
+    const unofficial = screen.getByRole('region', { name: /Sources non officielles/i })
     expect(within(unofficial).getByRole('listitem', { name: 'Indeed' })).toBeInTheDocument()
     expect(within(official).queryByRole('listitem', { name: 'Indeed' })).not.toBeInTheDocument()
   })
@@ -164,17 +164,17 @@ describe('Settings › Sources and background', () => {
   it('records the choice for an unofficial source after showing its risk', async () => {
     renderPage()
     const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
-    expect(within(indeed).getByText(/does not allow automated searches/i)).toBeInTheDocument()
-    expect(within(indeed).getByText(/never turned on/i)).toBeInTheDocument()
-    await userEvent.click(within(indeed).getByRole('switch', { name: /collect from indeed/i }))
+    expect(within(indeed).getByText(/Indeed n'autorise pas les recherches automatisées : il peut bloquer l'application un temps, et les recherches utilisent les mots\-clés de votre profil\./i)).toBeInTheDocument()
+    expect(within(indeed).getByText(/Désactivée : jamais activée/i)).toBeInTheDocument()
+    await userEvent.click(within(indeed).getByRole('switch', { name: /Collecter depuis Indeed/i }))
     expect(calls).toContainEqual({ method: 'PUT', url: '/sources/indeed/choice', body: { enabled: true } })
   })
 
   it('lets the user retry a paused source', async () => {
     renderPage()
     const official = await screen.findByRole('listitem', { name: 'Bundesagentur für Arbeit' })
-    expect(within(official).getByText(/paused after 3 failures in a row/i)).toBeInTheDocument()
-    await userEvent.click(within(official).getByRole('button', { name: /try again now/i }))
+    expect(within(official).getByText(/En pause après 3 échecs/i)).toBeInTheDocument()
+    await userEvent.click(within(official).getByRole('button', { name: /Réessayer maintenant/i }))
     expect(calls).toContainEqual({ method: 'POST', url: '/sources/bundesagentur/breaker/reset', body: undefined })
   })
 
@@ -182,10 +182,10 @@ describe('Settings › Sources and background', () => {
     // #274 (owner): the last-run reason is hidden while the breaker line says the pause.
     renderPage()
     const official = await screen.findByRole('listitem', { name: 'Bundesagentur für Arbeit' })
-    expect(within(official).getByText(/paused after 3 failures in a row/i)).toBeInTheDocument()
-    expect(within(official).getByText('Last error: timeout')).toBeInTheDocument()
+    expect(within(official).getByText(/En pause après 3 échecs/i)).toBeInTheDocument()
+    expect(within(official).getByText('Dernière erreur : timeout')).toBeInTheDocument()
     expect(within(official).queryByText('The site did not answer')).not.toBeInTheDocument()
-    expect(within(official).getByRole('button', { name: /try again now/i })).toBeInTheDocument()
+    expect(within(official).getByRole('button', { name: /Réessayer maintenant/i })).toBeInTheDocument()
   })
 
   describe('collection freeze (#320)', () => {
@@ -202,15 +202,15 @@ describe('Settings › Sources and background', () => {
       routes['POST /collection/indeed/reactivate'] = { type: 'indeed', reactivated_at: '2026-11-30T09:00:00+00:00' }
       renderPage()
       const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
-      expect(await within(indeed).findByText(/passed its checks/i)).toBeInTheDocument()
+      expect(await within(indeed).findByText(/a passé ses vérifications/i)).toBeInTheDocument()
       routes['GET /collection/status'] = collection({ allowed: true, reactivated_at: '2026-11-30T09:00:00+00:00' })
-      await userEvent.click(within(indeed).getByRole('button', { name: /turn back on/i }))
+      await userEvent.click(within(indeed).getByRole('button', { name: /Réactiver/i }))
       expect(calls).toContainEqual({ method: 'POST', url: '/collection/indeed/reactivate', body: undefined })
-      expect(await within(indeed).findByText(/turned back on on/i)).toBeInTheDocument()
-      expect(within(indeed).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+      expect(await within(indeed).findByText(/Réactivée le/i)).toBeInTheDocument()
+      expect(within(indeed).queryByRole('button', { name: /Réactiver/i })).not.toBeInTheDocument()
       // Indeed's own switch is still off, so the toast must not promise collection.
-      expect(await screen.findByText(/turn on “collect from indeed” below to collect from it/i)).toBeInTheDocument()
-      expect(screen.queryByText(/collected in the next search/i)).not.toBeInTheDocument()
+      expect(await screen.findByText(/Activez « Collecter depuis Indeed » ci-dessous pour la collecter/i)).toBeInTheDocument()
+      expect(screen.queryByText(/Elle sera collectée lors de la prochaine recherche\./i)).not.toBeInTheDocument()
     })
 
     it('says a reactivated source that is switched on will be collected in the next search', async () => {
@@ -223,27 +223,27 @@ describe('Settings › Sources and background', () => {
       routes['POST /collection/indeed/reactivate'] = { type: 'indeed', reactivated_at: '2026-11-30T09:00:00+00:00' }
       renderPage()
       const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
-      await userEvent.click(await within(indeed).findByRole('button', { name: /turn back on/i }))
-      expect(await screen.findByText(/collected in the next search/i)).toBeInTheDocument()
+      await userEvent.click(await within(indeed).findByRole('button', { name: /Réactiver/i }))
+      expect(await screen.findByText(/Elle sera collectée lors de la prochaine recherche\./i)).toBeInTheDocument()
     })
 
     it('explains why a collector that is not validated cannot be turned back on', async () => {
       routes['GET /collection/status'] = collection({})
       renderPage()
-      const ftw = await screen.findByRole('listitem', { name: 'France Travail (website)' })
-      expect(await within(ftw).findByText(/not passed its checks yet/i)).toBeInTheDocument()
-      expect(within(ftw).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+      const ftw = await screen.findByRole('listitem', { name: 'France Travail (site web)' })
+      expect(await within(ftw).findByText(/En pause : cette source n'a pas encore passé ses vérifications, elle ne peut pas être réactivée\./i)).toBeInTheDocument()
+      expect(within(ftw).queryByRole('button', { name: /Réactiver/i })).not.toBeInTheDocument()
     })
 
     it('says a frozen source is paused, not collected', async () => {
       routes['GET /collection/status'] = collection({})
       const { unmount } = renderPage()
-      const ftw = await screen.findByRole('listitem', { name: 'France Travail (website)' })
-      expect(await within(ftw).findByText('Paused')).toBeInTheDocument()
-      expect(within(ftw).queryByText('Collected')).not.toBeInTheDocument()
+      const ftw = await screen.findByRole('listitem', { name: 'France Travail (site web)' })
+      expect(await within(ftw).findByText('En pause')).toBeInTheDocument()
+      expect(within(ftw).queryByText('Collectée')).not.toBeInTheDocument()
       // A source that is not configured keeps its label; one with no collector entry too.
-      expect(within(screen.getByRole('listitem', { name: 'Indeed' })).getByText('Not collected')).toBeInTheDocument()
-      expect(within(screen.getByRole('listitem', { name: 'Bundesagentur für Arbeit' })).getByText('Collected')).toBeInTheDocument()
+      expect(within(screen.getByRole('listitem', { name: 'Indeed' })).getByText('Non collectée')).toBeInTheDocument()
+      expect(within(screen.getByRole('listitem', { name: 'Bundesagentur für Arbeit' })).getByText('Collectée')).toBeInTheDocument()
       unmount()
 
       // An allowed collector is collected as before.
@@ -252,57 +252,57 @@ describe('Settings › Sources and background', () => {
         collectors: [{ type: 'france_travail_web', validated: true, reactivated_at: '2026-11-20T09:00:00+00:00', allowed: true }],
       }
       renderPage()
-      const allowed = await screen.findByRole('listitem', { name: 'France Travail (website)' })
-      expect(await within(allowed).findByText(/turned back on on/i)).toBeInTheDocument()
-      expect(within(allowed).getByText('Collected')).toBeInTheDocument()
-      expect(within(allowed).queryByText('Paused')).not.toBeInTheDocument()
+      const allowed = await screen.findByRole('listitem', { name: 'France Travail (site web)' })
+      expect(await within(allowed).findByText(/Réactivée le/i)).toBeInTheDocument()
+      expect(within(allowed).getByText('Collectée')).toBeInTheDocument()
+      expect(within(allowed).queryByText('En pause')).not.toBeInTheDocument()
     })
 
     it('shows when an allowed collector was turned back on, with no action', async () => {
       routes['GET /collection/status'] = collection({ allowed: true, reactivated_at: '2026-11-20T09:00:00+00:00' })
       renderPage()
       const indeed = await screen.findByRole('listitem', { name: 'Indeed' })
-      expect(await within(indeed).findByText(/turned back on on/i)).toBeInTheDocument()
-      expect(within(indeed).queryByRole('button', { name: /turn back on/i })).not.toBeInTheDocument()
+      expect(await within(indeed).findByText(/Réactivée le/i)).toBeInTheDocument()
+      expect(within(indeed).queryByRole('button', { name: /Réactiver/i })).not.toBeInTheDocument()
     })
   })
 
   it('removes old expired offers only after a confirmation', async () => {
     renderPage()
-    const remove = await screen.findByRole('button', { name: 'Remove 120 offers' })
-    expect(screen.getByText(/3\.5 GB/)).toBeInTheDocument()
+    const remove = await screen.findByRole('button', { name: 'Supprimer 120 offres' })
+    expect(screen.getByText(/3,5 Go/)).toBeInTheDocument()
     await userEvent.click(remove)
     expect(calls.some(c => c.url === '/settings/data/cleanup')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: /confirm removal/i })
-    expect(dialog).toHaveTextContent(/cannot be undone/i)
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }))
+    const dialog = screen.getByRole('alertdialog', { name: /Confirmer la suppression/i })
+    expect(dialog).toHaveTextContent(/irréversible/i)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
   })
 
   it('pauses learning', async () => {
     renderPage()
-    const toggle = await screen.findByRole('switch', { name: /pause learning/i })
+    const toggle = await screen.findByRole('switch', { name: /Mettre l’apprentissage en pause/i })
     await userEvent.click(toggle)
     expect(calls).toContainEqual({ method: 'PUT', url: '/privacy/learning/pause', body: { paused: true } })
   })
 
   it('resets learning only after a confirmation', async () => {
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Reset learning' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Réinitialiser l’apprentissage' }))
     expect(calls.some(c => c.url === '/privacy/learning/reset')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: 'Reset learning' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Reset' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Réinitialiser l’apprentissage' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Réinitialiser' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/privacy/learning/reset', body: { confirm: true } })
   })
 
   it('keeps the tracker and the calibration answers by default (owner decision D6)', async () => {
     renderPage()
-    expect(await screen.findByRole('checkbox', { name: 'Keep my application tracker' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Also erase my calibration answers' })).not.toBeChecked()
-    await userEvent.click(screen.getByRole('button', { name: 'Erase my activity' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'Erase my activity' })
+    expect(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Effacer aussi mes réponses de calibration' })).not.toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
     routes['GET /privacy/erase'] = routes['POST /privacy/erase']
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Erase' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
     expect(calls).toContainEqual({
       method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: true, erase_calibration: false },
     })
@@ -310,17 +310,17 @@ describe('Settings › Sources and background', () => {
 
   it('erases activity only after a confirmation, with the chosen options', async () => {
     renderPage()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Keep my application tracker' }))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Also erase my calibration answers' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Erase my activity' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Effacer aussi mes réponses de calibration' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
     expect(calls.some(c => c.method === 'POST' && c.url === '/privacy/erase')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: 'Erase my activity' })
+    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
     routes['GET /privacy/erase'] = routes['POST /privacy/erase']
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Erase' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
     expect(calls).toContainEqual({
       method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: false, erase_calibration: true },
     })
-    expect(await screen.findByText(/Erasure complete/)).toBeInTheDocument()
+    expect(await screen.findByText(/\) : toutes les vérifications sont passées\./)).toBeInTheDocument()
   })
 
   it('shows a blocked erasure and retries it', async () => {
@@ -329,19 +329,19 @@ describe('Settings › Sources and background', () => {
     }
     renderPage()
     expect(await screen.findByText(/file_locked: jobs-1.db/)).toBeInTheDocument()
-    expect(screen.queryByText(/Erasure complete/)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Retry the erasure' }))
+    expect(screen.queryByText(/\) : toutes les vérifications sont passées\./)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reprendre l’effacement' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/privacy/erase/retry', body: undefined })
   })
 
   it('offers the lab purge only when a lab exists, with its own confirmation', async () => {
     routes['GET /privacy/erase'] = { state: null, pending: false, running: false, lab_present: true }
     renderPage()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Also erase the laboratory data' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Erase my activity' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'Erase my activity' })
-    expect(within(dialog).getByText(/laboratory databases/)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Erase' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Effacer aussi les données du laboratoire' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
+    expect(within(dialog).getByText(/Les bases du laboratoire, ses expériences et ses rapports sont aussi supprimés\. La production doit utiliser la stratégie par défaut\./)).toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
     expect(calls).toContainEqual({
       method: 'POST', url: '/privacy/erase',
       body: { confirm: true, keep_tracker: true, erase_calibration: false, purge_lab: true, confirm_lab: true },
@@ -350,12 +350,12 @@ describe('Settings › Sources and background', () => {
 
   it('deletes all data only after a confirmation and asks for a restart', async () => {
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete all application data' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer toutes les données de l’application' }))
     expect(calls.some(c => c.method === 'POST' && c.url === '/privacy/delete-all')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: 'Delete all application data' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete everything' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Supprimer toutes les données de l’application' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tout supprimer' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/privacy/delete-all', body: { confirm: true } })
-    expect(await screen.findByText(/All application data was deleted/)).toBeInTheDocument()
+    expect(await screen.findByText(/Toutes les données de l’application ont été supprimées/)).toBeInTheDocument()
   })
 
   it('explains a blocked deletion resumes at the next start', async () => {
@@ -364,7 +364,7 @@ describe('Settings › Sources and background', () => {
     }
     renderPage()
     expect(await screen.findByText(/file_locked: jobs.db/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retry the deletion' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer la suppression' })).toBeInTheDocument()
   })
 
   it('follows a deletion across the backend restart and clears local data only once confirmed', async () => {
@@ -374,21 +374,21 @@ describe('Settings › Sources and background', () => {
       auto_restarts: 1, last_error: 'file_locked: jobs.db',
     }
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete all application data' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer toutes les données de l’application' }))
     delete routes['GET /privacy/delete-all']                       // the backend is restarting
-    const dialog = screen.getByRole('alertdialog', { name: 'Delete all application data' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete everything' }))
-    expect(await screen.findByText(/the app restarts to release its files/i)).toBeInTheDocument()
+    const dialog = screen.getByRole('alertdialog', { name: 'Supprimer toutes les données de l’application' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tout supprimer' }))
+    expect(await screen.findByText(/Fin de la suppression : l’application redémarre pour libérer ses fichiers\. Cela prend quelques secondes\./i)).toBeInTheDocument()
     expect(screen.queryByText(/file_locked/)).not.toBeInTheDocument()   // no raw error on the normal path
     await new Promise(r => setTimeout(r, 2500))                    // a poll fails meanwhile
-    expect(screen.getByText(/the app restarts to release its files/i)).toBeInTheDocument()
-    expect(screen.queryByText(/could not load this section/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Fin de la suppression : l’application redémarre pour libérer ses fichiers\. Cela prend quelques secondes\./i)).toBeInTheDocument()
+    expect(screen.queryByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).not.toBeInTheDocument()
     expect(cleared).not.toHaveBeenCalled()
     routes['GET /privacy/delete-all'] = {
       state: 'COMPLETE', pending: false, running: false, restart_required: false, restarting: false,
       completed_at: '2026-11-06T12:00:00+00:00',
     }
-    expect(await screen.findByText(/The app restarted/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText(/Toutes les données de l’application ont été supprimées\. L’application a redémarré et démarre comme au premier lancement\./, {}, { timeout: 5000 })).toBeInTheDocument()
     expect(cleared).toHaveBeenCalled()
   }, 15000)
 
@@ -400,12 +400,12 @@ describe('Settings › Sources and background', () => {
       completed_at: '2026-11-06T12:00:00+00:00',
     }
     const first = renderPage()
-    expect(await screen.findByText(/The app restarted/)).toBeInTheDocument()
+    expect(await screen.findByText(/Toutes les données de l’application ont été supprimées\. L’application a redémarré et démarre comme au premier lancement\./)).toBeInTheDocument()
     await vi.waitFor(() => expect(localStorage.getItem('fyj-delete-all-cleared')).toBe('2026-11-06T12:00:00+00:00'))
     expect(cleared).toHaveBeenCalledTimes(1)
     first.unmount()
     renderPage()
-    expect(await screen.findByText(/The app restarted/)).toBeInTheDocument()
+    expect(await screen.findByText(/Toutes les données de l’application ont été supprimées\. L’application a redémarré et démarre comme au premier lancement\./)).toBeInTheDocument()
     expect(cleared).toHaveBeenCalledTimes(1)
   })
 
@@ -414,13 +414,13 @@ describe('Settings › Sources and background', () => {
       state: 'REQUESTED', pending: true, running: true, restart_required: false, restarting: false,
     }
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete all application data' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer toutes les données de l’application' }))
     delete routes['GET /privacy/delete-all']                       // gone before any poll
-    const dialog = screen.getByRole('alertdialog', { name: 'Delete all application data' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete everything' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Supprimer toutes les données de l’application' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tout supprimer' }))
     await new Promise(r => setTimeout(r, 2500))
-    expect(screen.getByText(/the app restarts to release its files/i)).toBeInTheDocument()
-    expect(screen.queryByText(/could not load this section/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/Fin de la suppression : l’application redémarre pour libérer ses fichiers\. Cela prend quelques secondes\./i)).toBeInTheDocument()
+    expect(screen.queryByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).not.toBeInTheDocument()
   }, 10000)
 
   it('follows a retry until the server reports its result', async () => {
@@ -433,12 +433,12 @@ describe('Settings › Sources and background', () => {
       last_error: 'file_locked: jobs.db',
     }
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Retry the deletion' }))
-    expect(await screen.findByText(/Deleting/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Réessayer la suppression' }))
+    expect(await screen.findByText(/Suppression en cours… L’application est indisponible jusqu’à la fin\./)).toBeInTheDocument()
     routes['GET /privacy/delete-all'] = {
       state: 'COMPLETE', pending: false, running: false, restart_required: true, completed_at: '2026-11-06T13:19:43+00:00',
     }
-    expect(await screen.findByText(/Close the application and start it again/, {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(await screen.findByText(/Fermez l’application puis relancez-la/, {}, { timeout: 5000 })).toBeInTheDocument()
   }, 10000)
 
   it('explains what to do when the deletion is still blocked after a restart', async () => {
@@ -447,13 +447,13 @@ describe('Settings › Sources and background', () => {
       auto_restarts: 1, last_error: 'file_locked: jobs.db',
     }
     renderPage()
-    expect(await screen.findByText(/still not finished after a restart/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retry the deletion' })).toBeInTheDocument()
+    expect(await screen.findByText(/\. Fermez tout autre programme qui utilise le dossier de l’application, puis réessayez\. Ou fermez l’application et relancez\-la : elle reprend au démarrage\./)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer la suppression' })).toBeInTheDocument()
   })
 
   it('reports a section that cannot load', async () => {
     delete routes['GET /sources/overview']
     renderPage()
-    expect(await screen.findByText(/could not load this section/i)).toBeInTheDocument()
+    expect(await screen.findByText(/Impossible de charger cette section\. L'application est\-elle toujours lancée \?/i)).toBeInTheDocument()
   })
 })

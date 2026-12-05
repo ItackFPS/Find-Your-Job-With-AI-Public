@@ -46,11 +46,11 @@ describe('MatchFactorsSection', () => {
         }}
       />
     )
-    expect(screen.getByText('Location')).toBeInTheDocument()
+    expect(screen.getByText('Lieu')).toBeInTheDocument()
     expect(screen.getByText('90%')).toBeInTheDocument()
-    expect(screen.getByText('Domain')).toBeInTheDocument()
+    expect(screen.getByText('Domaine')).toBeInTheDocument()
     expect(screen.getByText('50%')).toBeInTheDocument()
-    expect(screen.getByText('Skills')).toBeInTheDocument()
+    expect(screen.getByText('Compétences')).toBeInTheDocument()
     expect(screen.getByText('25%')).toBeInTheDocument()
   })
 
@@ -61,7 +61,7 @@ describe('MatchFactorsSection', () => {
 
   it('ignores non-numeric entries instead of crashing (malformed/legacy payload)', () => {
     render(<MatchFactorsSection factors={{ location_fit: 0.7, note: 'n/a' as unknown as number }} />)
-    expect(screen.getByText('Location')).toBeInTheDocument()
+    expect(screen.getByText('Lieu')).toBeInTheDocument()
     expect(screen.queryByText('note')).not.toBeInTheDocument()
   })
 })
@@ -69,7 +69,7 @@ describe('MatchFactorsSection', () => {
 describe('PersonalizationSection', () => {
   it('shows the empty state when no signals are present (cold start / no feedback yet)', () => {
     render(<PersonalizationSection expl={makeExplanation()} />)
-    expect(screen.getByText(/No personalization applied yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Aucune personnalisation appliquée pour l’instant\. Vos retours sur une offre sont enregistrés pour évaluer et améliorer le rapprochement\./)).toBeInTheDocument()
   })
 
   it('renders each real signal with its contribution, never fabricating extra ones', () => {
@@ -84,8 +84,8 @@ describe('PersonalizationSection', () => {
         })}
       />
     )
-    expect(screen.getByText(/Company: Acme Corp/)).toBeInTheDocument()
-    expect(screen.getByText(/Skill: python/)).toBeInTheDocument()
+    expect(screen.getByText(/Entreprise : Acme Corp/)).toBeInTheDocument()
+    expect(screen.getByText(/Compétence : python/)).toBeInTheDocument()
     expect(screen.getByText('+8.3 pts')).toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('PersonalizationSection', () => {
         })}
       />
     )
-    expect(screen.getByText(/future_signal: x/)).toBeInTheDocument()
+    expect(screen.getByText(/future_signal : x/)).toBeInTheDocument()
   })
 })
 
@@ -146,52 +146,52 @@ function evt(overrides: Partial<FeedbackEvent> = {}): FeedbackEvent {
 describe('FeedbackPanel', () => {
   it('offers the server-provided feedback types and only the reasons allowed for the chosen type', async () => {
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Interested' })).toBeInTheDocument()
-    expect(screen.queryByText('Too far')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Not interested' }))
-    expect(screen.getByRole('button', { name: 'Too far' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Interested' }))
-    expect(screen.queryByRole('button', { name: 'Too far' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Interesting despite low score' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Intéressé' })).toBeInTheDocument()
+    expect(screen.queryByText('Trop loin')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
+    expect(screen.getByRole('button', { name: 'Trop loin' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
+    expect(screen.queryByRole('button', { name: 'Trop loin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Intéressante malgré un score faible' })).toBeInTheDocument()
   })
 
   it('submits the type, the selected reasons and the note, then resets', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Not interested' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Too far' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Too senior' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Too senior' })) // toggled off
-    await userEvent.type(screen.getByLabelText('Feedback note'), ' long commute ')
-    await userEvent.click(screen.getByRole('button', { name: 'Save feedback' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Trop loin' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Trop senior' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Trop senior' })) // toggled off
+    await userEvent.type(screen.getByLabelText('Note sur votre avis'), ' long commute ')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
     expect(onSubmit).toHaveBeenCalledWith({ type: 'not_interested', reasons: ['too_far'], note: 'long commute' })
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save feedback' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer mon avis' })).not.toBeInTheDocument())
   })
 
   it('omits the note when empty', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Interested' }))
-    await userEvent.type(screen.getByLabelText('Feedback note'), '   ')
-    await userEvent.click(screen.getByRole('button', { name: 'Save feedback' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
+    await userEvent.type(screen.getByLabelText('Note sur votre avis'), '   ')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
     expect(onSubmit).toHaveBeenCalledWith({ type: 'interested', reasons: [], note: undefined })
   })
 
   it('keeps the selection and the note and shows an error when saving fails', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('boom'))
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Not interested' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Too far' }))
-    await userEvent.type(screen.getByLabelText('Feedback note'), 'keep me')
-    await userEvent.click(screen.getByRole('button', { name: 'Save feedback' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
-    expect(screen.getByLabelText('Feedback note')).toHaveValue('keep me')
-    expect(screen.getByRole('button', { name: 'Too far' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Trop loin' }))
+    await userEvent.type(screen.getByLabelText('Note sur votre avis'), 'keep me')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible d’enregistrer votre avis')
+    expect(screen.getByLabelText('Note sur votre avis')).toHaveValue('keep me')
+    expect(screen.getByRole('button', { name: 'Trop loin' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('says plainly that feedback does not change the ranking yet', () => {
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={vi.fn()} />)
-    expect(screen.getByText(/does not change your ranking yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Enregistré localement pour évaluer et améliorer le rapprochement — cela ne modifie pas encore votre classement\./)).toBeInTheDocument()
   })
 
   it('shows the last explicit feedback only', () => {
@@ -203,13 +203,13 @@ describe('FeedbackPanel', () => {
         onSubmit={vi.fn()}
       />
     )
-    expect(screen.getByText(/Last: Not interested/)).toHaveTextContent('Too far')
+    expect(screen.getByText(/Dernier avis : Pas intéressé/)).toHaveTextContent('Trop loin')
   })
 
   it('disables saving while a submission is pending', async () => {
     render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={true} onSubmit={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Interested' }))
-    expect(screen.getByRole('button', { name: 'Save feedback' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
+    expect(screen.getByRole('button', { name: 'Enregistrer mon avis' })).toBeDisabled()
   })
 })
 
@@ -249,15 +249,15 @@ describe('DecisionPanel — confidence and review', () => {
 
   it('shows the agreement-based confidence as uncalibrated and the shadow review suggestion', () => {
     render(<DecisionPanel decision={withAssessment({})} />)
-    expect(screen.getByText(/Decision confidence 0\.43 \(agreement-based, not calibrated\)/)).toBeInTheDocument()
-    expect(screen.getByRole('note')).toHaveTextContent('Would be flagged for review (shadow mode)')
+    expect(screen.getByText(/Confiance de la décision 0\.43 \(fondée sur l’accord des signaux, non calibrée\)/)).toBeInTheDocument()
+    expect(screen.getByRole('note')).toHaveTextContent('Serait signalée pour vérification (mode observation)')
     expect(screen.getByRole('note')).toHaveTextContent('signals disagree')
-    expect(screen.getByRole('note')).toHaveTextContent('stays ranked and visible')
+    expect(screen.getByRole('note')).toHaveTextContent('L’offre reste classée et visible')
   })
 
   it('says "Flagged for review" once the outcome itself is review, and shows nothing for accept', () => {
     const { rerender } = render(<DecisionPanel decision={withAssessment({ outcome: 'review' })} />)
-    expect(screen.getByRole('note')).toHaveTextContent('Flagged for review')
+    expect(screen.getByRole('note')).toHaveTextContent('Signalée pour vérification')
     rerender(<DecisionPanel decision={withAssessment({ signals: { assessment: { state: 'accept', confidence: 0.9, reasons: [],
       unknowns: [], mode: 'shadow', calibrated: false } } })} />)
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
@@ -268,10 +268,10 @@ describe('DecisionPanel', () => {
   it('shows the headline and groups evidence into supporting / against / unknown / conflicts', () => {
     render(<DecisionPanel decision={DECISION} />)
     expect(screen.getByText(/accepted at ranking/)).toBeInTheDocument()
-    expect(screen.getByText('SUPPORTING (1)')).toBeInTheDocument()
-    expect(screen.getByText('AGAINST (1)')).toBeInTheDocument()
-    expect(screen.getByText('UNKNOWN (1)')).toBeInTheDocument()
-    expect(screen.getByText('CONFLICTS (1)')).toBeInTheDocument()
+    expect(screen.getByText('EN FAVEUR (1)')).toBeInTheDocument()
+    expect(screen.getByText('EN DÉFAVEUR (1)')).toBeInTheDocument()
+    expect(screen.getByText('INCONNU (1)')).toBeInTheDocument()
+    expect(screen.getByText('CONFLITS (1)')).toBeInTheDocument()
     expect(screen.getByText(/Too senior/)).toHaveTextContent('5 ans')       // the quoted evidence span
     expect(screen.getByText(/No salary data/)).toBeInTheDocument()
     expect(screen.getByText('Remote vs on-site')).toBeInTheDocument()
@@ -279,8 +279,8 @@ describe('DecisionPanel', () => {
 
   it('omits empty groups and shows the decision/run ids', () => {
     render(<DecisionPanel decision={{ ...DECISION, evidence: [ev({})], conflicts: [] }} />)
-    expect(screen.queryByText(/AGAINST/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/CONFLICTS/)).not.toBeInTheDocument()
-    expect(screen.getByText(/Decision abcdef12 · run run00000/)).toBeInTheDocument()
+    expect(screen.queryByText(/EN DÉFAVEUR \(/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/CONFLITS \(/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Décision abcdef12 · exécution run00000/)).toBeInTheDocument()
   })
 })

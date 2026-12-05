@@ -28,7 +28,7 @@ describe('AutostartSwitch', () => {
     getAutostart.mockResolvedValue({ supported: true, enabled: false })
     updateAutostart.mockResolvedValue({ supported: true, enabled: true })
     show()
-    await userEvent.click(await screen.findByRole('switch', { name: /Start with Windows/ }))
+    await userEvent.click(await screen.findByRole('switch', { name: /Démarrer avec Windows/ }))
     await waitFor(() => expect(updateAutostart).toHaveBeenCalledWith(true))
   })
 

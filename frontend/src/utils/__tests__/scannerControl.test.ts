@@ -34,25 +34,25 @@ describe('scannerControl', () => {
   it('disables the control while the pause is being honoured', () => {
     const c = scannerControl({ is_scanning: true, state: 'pausing' })
     expect(c.action).toBe('none')
-    expect(c.label).toBe('Pausing…')
+    expect(c.label).toBe('Mise en pause…')
     expect(c.disabled).toBe(true)
   })
 
   it.each(['paused', 'interrupted', 'rate_limited'] as const)('offers Resume when %s', (state) => {
     const c = scannerControl({ is_scanning: false, state })
     expect(c.action).toBe('resume')
-    expect(c.label).toBe('Resume')
-    expect(scannerControl({ is_scanning: false, state }, true).label).toBe('Resuming…')
+    expect(c.label).toBe('Reprendre')
+    expect(scannerControl({ is_scanning: false, state }, true).label).toBe('Reprise…')
   })
 
   it('offers Scan now when idle', () => {
     expect(scannerControl({ is_scanning: false, state: 'idle' }).action).toBe('scan')
-    expect(scannerControl({ is_scanning: false, state: 'idle' }, true).label).toBe('Starting…')
+    expect(scannerControl({ is_scanning: false, state: 'idle' }, true).label).toBe('Démarrage…')
   })
 
   it('shows a disabled Starting… until the backend is actually scanning', () => {
     expect(scannerControl({ is_scanning: false, state: 'paused' }, false, true)).toEqual({
-      state: 'running', action: 'none', label: 'Starting…', disabled: true,
+      state: 'running', action: 'none', label: 'Démarrage…', disabled: true,
     })
   })
 
@@ -64,8 +64,8 @@ describe('scannerControl', () => {
 
 describe('scannerProgressLabel', () => {
   it('describes HelloWork progress as a count, never a percentage', () => {
-    expect(scannerProgressLabel({ slugs_completed: 1, updated_at: null })).toBe('1 metier page done')
-    expect(scannerProgressLabel({ slugs_completed: 42, updated_at: null })).toBe('42 metier pages done')
+    expect(scannerProgressLabel({ slugs_completed: 1, updated_at: null })).toBe('1 page métier traitée')
+    expect(scannerProgressLabel({ slugs_completed: 42, updated_at: null })).toBe('42 pages métier traitées')
   })
 
   it('returns null without a checkpoint', () => {

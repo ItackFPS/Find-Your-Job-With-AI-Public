@@ -53,17 +53,17 @@ describe('Dashboard — empty state while collection is frozen (#279)', () => {
   it('shows no run link and never starts a run', async () => {
     routes = { 'GET /dashboard': noRuns, 'GET /collection/status': collection(true) }
     render(page())
-    expect(await screen.findByText(/No pipeline runs yet\./)).toBeTruthy()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Collection paused' })).toBeDisabled())
-    expect(screen.queryByRole('button', { name: 'Run the pipeline' })).toBeNull()
-    await userEvent.click(screen.getByText('Run the pipeline'))
+    expect(await screen.findByText(/Aucune recherche pour l’instant\./)).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Collecte en pause' })).toBeDisabled())
+    expect(screen.queryByRole('button', { name: 'Lancez la recherche' })).toBeNull()
+    await userEvent.click(screen.getByText('Lancez la recherche'))
     expect(calls.filter(c => c.startsWith('POST'))).toEqual([])
   })
 
   it('keeps the run link when collection is allowed', async () => {
     routes = { 'GET /dashboard': noRuns, 'GET /collection/status': collection(false) }
     render(page())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Run the pipeline' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lancez la recherche' })).toBeEnabled())
   })
 
   it('disables the HelloWork Scan now while that collector is frozen', async () => {
@@ -74,6 +74,6 @@ describe('Dashboard — empty state while collection is frozen (#279)', () => {
       'GET /collection/status': { ...collection(true), frozen: false },
     }
     render(page())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan now' })).toBeDisabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Lancer la collecte' })).toBeDisabled())
   })
 })

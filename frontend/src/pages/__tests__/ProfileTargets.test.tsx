@@ -43,11 +43,11 @@ describe('Profile career targets', () => {
   it('edits target levels and stretch on a v2 profile, without the keyword lists', async () => {
     net.profile = v2
     renderPage()
-    expect(await screen.findByText('Target career levels')).toBeInTheDocument()
-    expect(screen.queryByText('Excluded seniority keywords')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Mid-level' }))
-    await userEvent.click(screen.getByText('Show stretch roles'))
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText('Niveaux de carrière visés')).toBeInTheDocument()
+    expect(screen.queryByText('Mots-clés de séniorité exclus')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmé' }))
+    await userEvent.click(screen.getByText('Afficher les postes un cran au-dessus'))
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
     const saved = net.put.at(-1) as ProfileT
     expect(saved.targets).toEqual({ levels: ['junior', 'mid'], stretch: true, years_override: null })
   })
@@ -55,8 +55,8 @@ describe('Profile career targets', () => {
   it('keeps the v1 keyword lists for a profile not yet converted', async () => {
     net.profile = v1Profile
     renderPage()
-    expect(await screen.findByText('Excluded seniority keywords')).toBeInTheDocument()
-    expect(screen.queryByText('Target career levels')).not.toBeInTheDocument()
+    expect(await screen.findByText('Mots-clés de séniorité exclus')).toBeInTheDocument()
+    expect(screen.queryByText('Niveaux de carrière visés')).not.toBeInTheDocument()
   })
 })
 
@@ -64,19 +64,19 @@ describe('Profile education levels', () => {
   it('derives the level from a French qualification and lets a foreign degree pick one', async () => {
     net.profile = { ...v2, education: [] }
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a qualification' }))
-    await userEvent.selectOptions(screen.getByLabelText('Qualification'), 'BUT')
-    expect(screen.getByText('level 6')).toBeInTheDocument()
-    expect(screen.queryByText('Maximum education level (Bac+N)')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Add a qualification' }))
-    const second = screen.getAllByLabelText('Qualification')[1]
-    await userEvent.selectOptions(second, 'Other / foreign degree')
-    const name = screen.getByLabelText('Name of the degree')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un diplôme' }))
+    await userEvent.selectOptions(screen.getByLabelText('Diplôme'), 'BUT')
+    expect(screen.getByText('niveau 6')).toBeInTheDocument()
+    expect(screen.queryByText('Niveau de diplôme maximum (Bac+N)')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter un diplôme' }))
+    const second = screen.getAllByLabelText('Diplôme')[1]
+    await userEvent.selectOptions(second, 'Autre / diplôme étranger')
+    const name = screen.getByLabelText('Intitulé du diplôme')
     expect(name).toHaveValue('Licence')               // never left empty
     await userEvent.clear(name)
     await userEvent.type(name, 'MSc')
-    await userEvent.selectOptions(screen.getByLabelText('Level'), '7')
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
+    await userEvent.selectOptions(screen.getByLabelText('Niveau'), '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
     const saved = net.put.at(-1) as ProfileT
     expect(saved.education?.map(e => [e.qualification, e.level, e.foreign])).toEqual([['BUT', 6, false], ['MSc', 7, true]])
   })
@@ -87,8 +87,8 @@ describe('Profile education levels (migrated entry)', () => {
     net.profile = { ...v2, education: [{ id: 'edu-1', qualification: 'master', level: 7, field: null,
       institution: null, year: null, in_progress: false, foreign: false }] }
     renderPage()
-    expect(await screen.findByLabelText('Qualification')).toHaveValue('Master')
-    expect(screen.queryByLabelText('Name of the degree')).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Diplôme')).toHaveValue('Master')
+    expect(screen.queryByLabelText('Intitulé du diplôme')).not.toBeInTheDocument()
   })
 })
 
@@ -96,10 +96,10 @@ describe('Profile work history', () => {
   it('adds a job and saves it', async () => {
     net.profile = v2
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a job' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Job title' }), 'Nurse')
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }))
-    await screen.findByText(/saved/i)
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un poste' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Intitulé du poste' }), 'Nurse')
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
+    await screen.findByText('Enregistré !')
     const body = net.put.at(-1) as ProfileT
     expect(body.experiences).toHaveLength(1)
     expect(body.experiences?.[0]).toMatchObject({ id: 'exp-1', role: 'Nurse', end: null, relevant: true })
@@ -108,6 +108,6 @@ describe('Profile work history', () => {
   it('asks for a home town when none is set', async () => {
     net.profile = { ...v2, geography: { ...v2.geography, home: null } }
     renderPage()
-    expect(await screen.findByRole('note')).toHaveTextContent(/home town/)
+    expect(await screen.findByRole('note')).toHaveTextContent(/votre commune/)
   })
 })

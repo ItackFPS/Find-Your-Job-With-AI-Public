@@ -26,7 +26,7 @@ describe('Toast', () => {
     act(() => screen.getByText('show').click())
     act(() => { vi.advanceTimersByTime(60_000) })
     expect(screen.getByRole('alert')).toHaveTextContent('Failed')
-    act(() => screen.getByRole('button', { name: 'Dismiss notification' }).click())
+    act(() => screen.getByRole('button', { name: 'Fermer la notification' }).click())
     expect(screen.queryByText('Failed')).not.toBeInTheDocument()
   })
 
