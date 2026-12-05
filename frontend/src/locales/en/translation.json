@@ -443,6 +443,7 @@
   },
   "rejectionReasons": {
     "location": "Location",
+    "posting_language": "Offer written in English",
     "remote": "Remote",
     "work_mode": "Work mode",
     "seniority": "Seniority",

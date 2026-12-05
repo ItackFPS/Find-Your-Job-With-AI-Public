@@ -25,6 +25,7 @@ from src.geo.places import COMMUNE
 from src.models.job import Job
 from src.pipeline.domain_scope import groups_outside_profile
 from src.pipeline.domain_vocabulary import profile_labels, resolve_domains, title_has_stem_set
+from src.pipeline.posting_language import detect_posting_language, function_word_counts
 from src.pipeline.location_distance import (
     assess,
     describe,
@@ -293,6 +294,9 @@ def build_filter_config(profile: "JobSearchProfile", engine_cfg: dict[str, Any])
             "non_it_functions": _flatten_ungrouped(engine_cfg.get("non_it_title_functions", {})),
         },
         "posted_within_days": profile.freshness_days,
+        # The app is French-only: offers written in English are rejected (#341). filters.yaml may
+        # set ``posting_language: null`` to switch the check off (evaluation experiments).
+        "posting_language": engine_cfg.get("posting_language", "fr"),
         "salary_requirements": {},
         "experience_years": {"max_years": profile.experience.max_years},
         # Read by the title check: a source's own occupation in one of these domains
@@ -581,6 +585,15 @@ def matches_published_age(job: Job, config: dict[str, Any]) -> bool:
     if dt is None:
         return True  # Unknown date → allow through
     return dt >= cutoff
+
+
+def matches_posting_language(job: Job, config: dict[str, Any]) -> bool:
+    """False for an offer written in English when the app targets French offers (#341).
+
+    Bilingual offers and texts too short to tell pass. Inert without ``posting_language``."""
+    if config.get("posting_language") != "fr":
+        return True
+    return detect_posting_language(job.title, job.description) != "en"
 
 
 def matches_salary(job: Job, config: dict[str, Any]) -> bool:
@@ -985,6 +998,11 @@ def _published_age_severity(job: Job, config: dict[str, Any]) -> float:
     return min(1.0, max(0.0, (age - days) / (2 * days)))
 
 
+def _posting_language_observed(job: Job, config: dict[str, Any]) -> str | None:
+    french, english = function_word_counts(job.title, job.description)
+    return f"language={detect_posting_language(job.title, job.description)} french_words={french} english_words={english}"
+
+
 def _title_observed(job: Job, config: dict[str, Any]) -> str | None:
     return f"title={job.title!r}"
 
@@ -996,6 +1014,9 @@ HARD_CHECKS: tuple[HardCheck, ...] = (
         observed=lambda j, c: (f"location={j.location!r} department={j.department!r} "
                                f"countries={j.countries} remote={j.remote}"),
         expected=_config_slice("locations")),
+    HardCheck(
+        "posting_language", matches_posting_language, strength=_always_strong,   # the offer's own text
+        observed=_posting_language_observed, expected=_config_slice("posting_language")),
     HardCheck(
         "distance", matches_distance, strength=_distance_strength, rankable=True,
         observed=_distance_observed, expected=_distance_expected),

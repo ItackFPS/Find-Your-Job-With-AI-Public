@@ -177,7 +177,7 @@ def generate_explanation(
 # ---------------------------------------------------------------------------
 
 _FILTER_LABELS = {
-    "location": "location", "distance": "distance from home (strict)", "remote_policy": "remote area",
+    "location": "location", "posting_language": "offer written in French", "distance": "distance from home (strict)", "remote_policy": "remote area",
     "remote": "remote policy", "work_mode": "work mode", "seniority": "seniority",
     "published_age": "posting age", "salary": "salary", "title_keywords": "role / domain keywords",
     "contract_type": "contract type",
@@ -412,6 +412,13 @@ def _explain_rejection(
         blocking.append(ExplanationReason(
             emoji="🔴",
             text=f"Posted more than {days} days ago — outside your freshness window",
+            kind="rejection",
+        ))
+
+    elif rejection_detail == "posting_language":
+        blocking.append(ExplanationReason(
+            emoji="🔴",
+            text="Offre rédigée en anglais : l'application ne retient que les offres en français",
             kind="rejection",
         ))
 

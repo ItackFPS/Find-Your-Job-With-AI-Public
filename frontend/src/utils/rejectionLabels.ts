@@ -12,7 +12,7 @@ import i18n from '../i18n'
 //     (education, experience, principal_skill, mandatory_skill,
 //     mandatory_secondary_skill)
 const REJECTION_REASON_CODES = new Set([
-  'location', 'remote', 'work_mode', 'seniority', 'published_age', 'salary', 'title_keywords',
+  'location', 'posting_language', 'remote', 'work_mode', 'seniority', 'published_age', 'salary', 'title_keywords',
   'education', 'experience', 'principal_skill', 'mandatory_skill', 'mandatory_secondary_skill',
 ])
 

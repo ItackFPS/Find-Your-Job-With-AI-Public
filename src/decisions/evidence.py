@@ -26,10 +26,11 @@ from src.pipeline.filter import (
     freshness_reference,
 )
 from src.pipeline.location_distance import assess
+from src.pipeline.posting_language import detect_posting_language
 from src.requirements.models import GateResult, HardRejectionReason
 
 FILTER_DIMENSION: dict[str, Dimension] = {
-    "location": "location", "distance": "location", "remote_policy": "location", "remote": "work_mode", "work_mode": "work_mode", "seniority": "seniority",
+    "location": "location", "posting_language": "language", "distance": "location", "remote_policy": "location", "remote": "work_mode", "work_mode": "work_mode", "seniority": "seniority",
     "published_age": "freshness", "salary": "salary", "title_keywords": "domain", "contract_type": "contract",
 }
 GATE_DIMENSION: dict[str, Dimension] = {
@@ -102,6 +103,10 @@ def applicability(code: str, job: Any, config: dict[str, Any]) -> str:
         if not any(has("title_keywords", k) for k in ("include", "exclude", "non_it_functions")):
             return "not_applicable"
         return "satisfied" if job.title else "unknown"
+    if code == "posting_language":
+        if config.get("posting_language") != "fr":
+            return "not_applicable"
+        return "satisfied" if detect_posting_language(job.title, job.description) else "unknown"
     if code == "contract_type":
         if not has("contract_type", "exclude_title_keywords"):
             return "not_applicable"

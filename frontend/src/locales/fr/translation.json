@@ -443,6 +443,7 @@
   },
   "rejectionReasons": {
     "location": "Lieu",
+    "posting_language": "Offre rédigée en anglais",
     "remote": "Télétravail",
     "work_mode": "Mode de travail",
     "seniority": "Séniorité",

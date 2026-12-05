@@ -476,20 +476,16 @@
   },
   {
    "assessment": null,
-   "extraction_method": "heuristic",
-   "factors": {
-    "domain_relevance": 1.0,
-    "experience_fit": 0.5,
-    "location_fit": 0.3,
-    "seniority_match": 0.5,
-    "skills_match": 0.64
-   },
+   "extraction_method": null,
+   "factors": null,
    "flags": [],
    "job_id": "bm31",
-   "reasons": [],
-   "score": 0.593,
-   "stage": "passed",
-   "verdict": "accept"
+   "reasons": [
+    "filter:posting_language"
+   ],
+   "score": null,
+   "stage": "filter",
+   "verdict": "reject"
   },
   {
    "assessment": null,
@@ -511,7 +507,7 @@
    "flags": [],
    "job_id": "bm33",
    "reasons": [
-    "filter:seniority"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -524,7 +520,7 @@
    "flags": [],
    "job_id": "bm34",
    "reasons": [
-    "filter:title_keywords"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -537,7 +533,7 @@
    "flags": [],
    "job_id": "bm35",
    "reasons": [
-    "filter:seniority"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -563,7 +559,7 @@
    "flags": [],
    "job_id": "bm37",
    "reasons": [
-    "filter:title_keywords"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -576,7 +572,7 @@
    "flags": [],
    "job_id": "bm38",
    "reasons": [
-    "filter:seniority"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -584,20 +580,16 @@
   },
   {
    "assessment": null,
-   "extraction_method": "heuristic",
-   "factors": {
-    "domain_relevance": 1.0,
-    "experience_fit": 0.5,
-    "location_fit": 0.3,
-    "seniority_match": 0.5,
-    "skills_match": 0.4
-   },
+   "extraction_method": null,
+   "factors": null,
    "flags": [],
    "job_id": "bm39",
-   "reasons": [],
-   "score": 0.545,
-   "stage": "passed",
-   "verdict": "accept"
+   "reasons": [
+    "filter:posting_language"
+   ],
+   "score": null,
+   "stage": "filter",
+   "verdict": "reject"
   },
   {
    "assessment": null,
@@ -606,7 +598,7 @@
    "flags": [],
    "job_id": "bm40",
    "reasons": [
-    "filter:title_keywords"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -632,7 +624,7 @@
    "flags": [],
    "job_id": "bm42",
    "reasons": [
-    "filter:seniority"
+    "filter:posting_language"
    ],
    "score": null,
    "stage": "filter",
@@ -640,15 +632,15 @@
   },
   {
    "assessment": null,
-   "extraction_method": "heuristic",
+   "extraction_method": null,
    "factors": null,
    "flags": [],
    "job_id": "bm43",
    "reasons": [
-    "Job requires at least 5 years experience (mandatory); candidate maximum is 2 years."
+    "filter:posting_language"
    ],
    "score": null,
-   "stage": "requirements_gate",
+   "stage": "filter",
    "verdict": "reject"
   },
   {

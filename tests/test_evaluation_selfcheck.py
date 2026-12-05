@@ -37,6 +37,25 @@ def committed(dataset):
     return check_dataset(dataset, CONFIG, read_golden(GOLDEN))
 
 
+@pytest.fixture(scope="module")
+def with_fp(dataset):
+    """The dataset with one accepted, accept-labelled job relabelled reject: a false positive.
+
+    The committed benchmark has none since English offers are rejected (#341); the pattern and
+    regression logic below needs one. The manifest (and its labels hash) is unchanged, so the
+    recorded baseline still applies."""
+    golden = {d.job_id: d for d in read_golden(GOLDEN).decisions}
+    job_id = next(j for j, lab in sorted(dataset.labels.items())
+                  if lab.expected == "accept" and golden[j].verdict == "accept")
+    labels = {**dataset.labels, job_id: dataset.labels[job_id].model_copy(update={"expected": "reject"})}
+    return type(dataset)(dataset.path, dataset.manifest, dataset.job_dicts, labels, ())
+
+
+@pytest.fixture(scope="module")
+def with_fp_checked(with_fp):
+    return check_dataset(with_fp, CONFIG, read_golden(GOLDEN))
+
+
 def test_committed_benchmark_matches_its_recorded_baseline(committed):
     assert committed["status"] == "pass"
     assert committed["baseline"]["status"] == "identical"
@@ -53,17 +72,17 @@ def test_report_states_its_evidence_and_limits(committed):
     assert committed["ranking"]["score_separation"]["status"] in ("diagnostic", "not_measured")
 
 
-def test_errors_are_grouped_into_patterns_with_a_lever(committed, dataset):
-    fp_ids = {j for p in committed["patterns"] if p["kind"] == "false_positive" for j in p["job_ids"]}
-    assert fp_ids and all(dataset.labels[j].expected == "reject" for j in fp_ids)
-    assert committed["eligibility"]["fp"] == len(fp_ids)
-    assert all(p["lever"]["kind"] in ("lab", "code") for p in committed["patterns"])
+def test_errors_are_grouped_into_patterns_with_a_lever(with_fp_checked, with_fp):
+    fp_ids = {j for p in with_fp_checked["patterns"] if p["kind"] == "false_positive" for j in p["job_ids"]}
+    assert fp_ids and all(with_fp.labels[j].expected == "reject" for j in fp_ids)
+    assert with_fp_checked["eligibility"]["fp"] == len(fp_ids)
+    assert all(p["lever"]["kind"] in ("lab", "code") for p in with_fp_checked["patterns"])
 
 
-def test_the_lab_lever_does_not_promise_a_candidate(committed):
-    # The lab agent mines a false-positive candidate only from a title word several such jobs share; on the
-    # committed benchmark it finds none, so the report must not say it "can attribute" the pattern.
-    fp = next(p for p in committed["patterns"] if p["kind"] == "false_positive")
+def test_the_lab_lever_does_not_promise_a_candidate(with_fp_checked):
+    # The lab agent mines a false-positive candidate only from a title word several such jobs share; with a
+    # single false positive it finds none, so the report must not say it "can attribute" the pattern.
+    fp = next(p for p in with_fp_checked["patterns"] if p["kind"] == "false_positive")
     assert "can attribute" not in fp["lever"]["detail"]
     assert "human-written hypothesis" in fp["lever"]["detail"]
 
@@ -76,10 +95,10 @@ def _golden_copy(tmp_path, **changes):
     return path
 
 
-def test_a_job_the_baseline_got_right_and_now_wrong_is_a_regression(committed, dataset, tmp_path):
-    fp = committed["patterns"][0]["job_ids"][0]          # currently accepted, labelled reject
+def test_a_job_the_baseline_got_right_and_now_wrong_is_a_regression(with_fp_checked, with_fp, tmp_path):
+    fp = with_fp_checked["patterns"][0]["job_ids"][0]          # currently accepted, labelled reject
     path = _golden_copy(tmp_path, **{fp: {"verdict": "reject", "stage": "filter", "reasons": ["filter:x"]}})
-    entry = check_dataset(dataset, CONFIG, read_golden(path))
+    entry = check_dataset(with_fp, CONFIG, read_golden(path))
     assert entry["status"] == "regression"
     assert entry["baseline"]["flips"]["broken"] == [fp]
     assert entry["baseline"]["delta"]["precision"] < 0

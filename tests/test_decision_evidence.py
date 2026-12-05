@@ -12,7 +12,7 @@ from src.evaluation.models import StrategyRef
 from src.evaluation.runner import frozen_clock, run_decisions
 from src.models.job import Job
 from src.pipeline.filter import (
-    build_filter_config, explain_filter_checks, filter_jobs, load_filters, load_profile,
+    HARD_CHECKS, build_filter_config, explain_filter_checks, filter_jobs, load_filters, load_profile,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,7 +51,7 @@ def test_full_evaluation_is_a_superset_and_has_facts(world):
         full = explain_filter_checks(job, world["cfg"])
         assert [o.code for o in full[: len(first)]] == [o.code for o in first]
         # the pinned v1 profile has no home: the distance-model checks are inert and observe nothing
-        assert len(full) == 10
+        assert len(full) == len(HARD_CHECKS)
         assert all(o.observed for o in full if o.code not in ("distance", "remote_policy"))
     assert any(len([o for o in explain_filter_checks(j, world["cfg"]) if not o.passed]) > 1 for j in rejected)
 

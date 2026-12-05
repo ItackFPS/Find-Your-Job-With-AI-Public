@@ -133,10 +133,13 @@ def test_baseline_replayed_through_the_lab_reproduces_the_plain_evaluation(datas
 
 
 def test_a_scoring_only_change_is_invisible_to_the_verdict_but_not_to_the_ranking(dataset, tmp_path):
-    """Scores never flip a gate decision: the comparison's ranking is where such a change shows."""
-    _, path = create_bundle(ROOT / "config", {"scoring.yaml": {"scoring": {"skills_match": {"weight": 0.0}}}},
-                            tmp_path)
-    res = run_experiment(dataset, StrategyRef(config_dir=str(ROOT / "config")), path)
+    """Scores never flip a gate decision: the comparison's ranking is where such a change shows.
+
+    The ranking compares accepted jobs of both labels; on this benchmark the reject-labelled ones that
+    reach ranking are written in English, so both sides switch the language check off (#341)."""
+    _, base = create_bundle(ROOT / "config", {"filters.yaml": {"posting_language": None}}, tmp_path / "base")
+    _, path = create_bundle(base, {"scoring.yaml": {"scoring": {"skills_match": {"weight": 0.0}}}}, tmp_path)
+    res = run_experiment(dataset, StrategyRef(config_dir=str(base)), path)
     assert res["fixed"] == res["broken"] == 0 and res["verdict"] == "insufficient_evidence"
     ranking = res["comparison"]["ranking"]
     assert ranking["delta"]["auc"] == pytest.approx(ranking["candidate"]["auc"] - ranking["baseline"]["auc"])
