@@ -60,6 +60,18 @@ describe('Profile career targets', () => {
   })
 })
 
+describe('Profile page sections (France only, #343)', () => {
+  it('shows home and distance but no countries, remote scope, remote choices, location priorities or work modes', async () => {
+    net.profile = v2
+    renderPage()
+    expect(await screen.findByText('Domicile')).toBeInTheDocument()
+    expect(screen.getByRole('slider')).toBeInTheDocument()
+    for (const gone of ['Pays préférés', 'Périmètre du télétravail', 'Télétravail accepté', 'Priorités de lieu', 'Modes de travail']) {
+      expect(screen.queryByText(gone)).not.toBeInTheDocument()
+    }
+  })
+})
+
 describe('Profile education levels', () => {
   it('derives the level from a French qualification and lets a foreign degree pick one', async () => {
     net.profile = { ...v2, education: [] }

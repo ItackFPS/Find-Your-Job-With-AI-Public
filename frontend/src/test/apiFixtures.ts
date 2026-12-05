@@ -100,7 +100,7 @@ export const profile: Profile = {
     preferred_countries: ['France'], allowed_regions: [],
     location_preferences: [{ type: 'department', value: '83', status: 'preferred', label: 'Var' }],
   },
-  work_modes: ['remote', 'hybrid'], contract_types: ['CDI'],
+  work_modes: ['remote', 'hybrid', 'on-site'], contract_types: ['CDI'],
   experience: { preferred_levels: ['junior'], max_years: 3, excluded_seniority: ['senior'] },
   languages: ['French', 'English'], freshness_days: 30, max_education: 'bac+5',
   matching: { education_hard_constraint: false, education_preferred_penalty: 0.1, principal_skill_gate: true,

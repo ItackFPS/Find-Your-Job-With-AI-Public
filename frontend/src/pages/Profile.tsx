@@ -1,22 +1,20 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getProfile, updateProfile, confirmProfileReview, type Profile, type RemotePolicy, type CareerLevel } from '../api/client'
+import { getProfile, updateProfile, confirmProfileReview, type Profile, type CareerLevel } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { Card, LoadingState, Switch } from '../components'
 import { ProfileReviewCard } from './ProfileReviewCard'
 import { EducationEditor } from './EducationEditor'
 import { ExperienceEditor } from './ExperienceEditor'
-import { AutocompleteTagList, TagList } from './profile/TagInputs'
+import { AutocompleteTagList } from './profile/TagInputs'
 import type { SkillsState } from './profile/TagInputs'
-import { CheckboxGroup, CountBadge, SegmentedControl } from './profile/Controls'
+import { CheckboxGroup, CountBadge } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
-import { HomePicker, LocationPreferencesEditor } from './profile/LocationEditors'
+import { HomePicker } from './profile/LocationEditors'
 import { fieldGroup, inputStyle, label, sectionDivider } from './profile/shared'
 
 // Kept importable from this page (existing tests import it from here).
 export { DomainPicker }
-
-const REMOTE_POLICY_KEYS: (keyof RemotePolicy)[] = ['remote_france', 'remote_eu', 'remote_worldwide', 'hybrid']
 
 const EDUCATION_LEVELS = ['bac', 'bac+1', 'bac+2', 'bac+3', 'bac+4', 'bac+5', 'bac+8']
 
@@ -77,7 +75,6 @@ export default function ProfilePage() {
   const setSkillsState = (s: SkillsState) =>
     setProfile(p => p ? { ...p, target_skills: s.skills, target_skills_esco: s.escoEntries } : p)
 
-  const workModeOptions = ['remote', 'hybrid', 'on-site']
   const contractOptions = ['full-time', 'part-time', 'internship', 'freelance']
   const seniorityOptions = ['junior', 'mid', 'senior', 'lead', 'director', 'executive']
   const levelOptions = ['junior', 'mid', 'senior', 'lead']
@@ -144,28 +141,10 @@ export default function ProfilePage() {
 
       </Card>
 
+      {/* France only, every work mode (#343): countries, remote scope, remote choices, location
+          priorities and work modes are set by the app, so the page no longer asks for them. */}
       <Card style={{ marginBottom: '1rem' }} title={t('profile.sections.geography')}>
         <div style={{ ...fieldGroup, marginTop: 'var(--space-4)' }}>
-          <span style={label}>{t('profile.fields.countries')}</span>
-          <TagList values={profile.geography.preferred_countries} onChange={v => setGeo('preferred_countries', v)} placeholder={t('profile.fields.countriesPlaceholder')} />
-        </div>
-
-        <div style={fieldGroup}>
-          <span style={label}>{t('profile.fields.remoteScope')}</span>
-          <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.5rem' }}>
-            {t('profile.fields.remoteScopeHint')}
-          </div>
-          <SegmentedControl
-            value={profile.geography.allowed_regions.includes('Europe') ? 'europe' : 'same_country'}
-            onChange={v => setGeo('allowed_regions', v === 'europe' ? ['Europe'] : [])}
-            options={[
-              { value: 'same_country', label: t('profile.fields.sameCountry') },
-              { value: 'europe', label: t('profile.fields.europe') },
-            ]}
-          />
-        </div>
-
-        <div style={fieldGroup}>
           <span style={label}>{t('profile.fields.home')}</span>
           <HomePicker value={profile.geography.home} onChange={v => setGeo('home', v)} />
           {!profile.geography.home && (
@@ -194,44 +173,10 @@ export default function ProfilePage() {
             {t('profile.fields.strictDistance')}
           </label>
         </div>
-
-        <div style={fieldGroup}>
-          <span style={label}>{t('profile.fields.remoteAccepted')}</span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.9rem' }}>
-            {REMOTE_POLICY_KEYS.map(key => (
-              <label key={key} style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', fontSize: '0.87rem' }}>
-                <input
-                  type="checkbox"
-                  checked={profile.geography.remote_policy[key]}
-                  onChange={e => setGeo('remote_policy', { ...profile.geography.remote_policy, [key]: e.target.checked })}
-                />
-                {t(`profile.fields.remotePolicy.${key}`)}
-              </label>
-            ))}
-          </div>
-        </div>
-
-        <div style={fieldGroup}>
-          <span style={label}>
-            {t('profile.fields.locationPriorities')}<CountBadge count={profile.geography.location_preferences.length} />
-          </span>
-          <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.5rem' }}>
-            {t('profile.fields.locationHomeNote')} {t('profile.fields.locationHint')}
-          </div>
-          <LocationPreferencesEditor
-            values={profile.geography.location_preferences}
-            onChange={v => setGeo('location_preferences', v)}
-          />
-        </div>
       </Card>
 
       <Card style={{ marginBottom: '1rem' }} title={t('profile.sections.work')}>
         <div style={{ ...fieldGroup, marginTop: 'var(--space-4)' }}>
-          <span style={label}>{t('profile.fields.workModes')}</span>
-          <CheckboxGroup options={workModeOptions} values={profile.work_modes} onChange={v => set('work_modes', v)} labelFor={optionLabel} />
-        </div>
-
-        <div style={fieldGroup}>
           <span style={label}>{t('profile.fields.contractTypes')}</span>
           <CheckboxGroup options={contractOptions} values={profile.contract_types} onChange={v => set('contract_types', v)} labelFor={optionLabel} />
         </div>
