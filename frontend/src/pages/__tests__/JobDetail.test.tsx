@@ -273,6 +273,7 @@ describe('DecisionPanel', () => {
     expect(screen.getByText('INCONNU (1)')).toBeInTheDocument()
     expect(screen.getByText('CONFLITS (1)')).toBeInTheDocument()
     expect(screen.getByText(/Too senior/)).toHaveTextContent('5 ans')       // the quoted evidence span
+    expect(screen.getByText('[niveau]')).toBeInTheDocument()                // the dimension, in French
     expect(screen.getByText(/No salary data/)).toBeInTheDocument()
     expect(screen.getByText('Remote vs on-site')).toBeInTheDocument()
   })

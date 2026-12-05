@@ -75,6 +75,9 @@ export function MatchFactorsSection({ factors }: { factors: Record<string, numbe
 const KNOWN_SIGNALS = new Set(['company', 'skill', 'title_keyword', 'remote'])
 // Canonical Job.employment_type values (src/pipeline/normalize.py), shown in French.
 const EMPLOYMENT_TYPES = new Set(['full-time', 'part-time', 'contract', 'internship'])
+// Evidence dimensions of the decision journal (src/decisions/models.py Dimension).
+const DIMENSIONS = new Set(['location', 'domain', 'skills', 'seniority', 'experience', 'education', 'work_mode',
+  'contract', 'salary', 'freshness', 'language', 'data_quality', 'other'])
 
 export function PersonalizationSection({ expl }: { expl: JobExplanation }) {
   const { t } = useTranslation()
@@ -374,7 +377,7 @@ export function DecisionPanel({ decision }: { decision: DecisionRecord }) {
         <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
           {items.map((e, i) => (
             <li key={`${e.source.rule_id}-${i}`} style={{ fontSize: '0.82rem', padding: '0.15rem 0' }}>
-              <span style={{ color: 'var(--color-muted)' }}>[{e.dimension}]</span> {e.message}
+              <span style={{ color: 'var(--color-muted)' }}>[{DIMENSIONS.has(e.dimension) ? t(`jobDetail.decision.dimensions.${e.dimension}`) : e.dimension}]</span> {e.message}
               {e.span && e.span.text && <span style={{ color: 'var(--color-muted)' }}> — “{e.span.text}”</span>}
               {provenanceOf(e) && (
                 <span data-testid="evidence-provenance" style={{ color: 'var(--color-muted)', fontSize: '0.75rem' }}>

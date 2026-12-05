@@ -393,6 +393,21 @@
       "unavailable": "Les avis sont indisponibles pour le moment."
     },
     "decision": {
+      "dimensions": {
+        "location": "lieu",
+        "domain": "domaine",
+        "skills": "compétences",
+        "seniority": "niveau",
+        "experience": "expérience",
+        "education": "diplôme",
+        "work_mode": "mode de travail",
+        "contract": "contrat",
+        "salary": "salaire",
+        "freshness": "ancienneté",
+        "language": "langue",
+        "data_quality": "qualité des données",
+        "other": "autre"
+      },
       "title": "Dossier de décision",
       "confidence": "Confiance de la décision {value}",
       "notCalibrated": " (fondée sur l’accord des signaux, non calibrée)",
