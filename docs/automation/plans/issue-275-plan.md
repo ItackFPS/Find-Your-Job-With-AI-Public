@@ -184,8 +184,7 @@ Verification at implementation time:
 6. Suite: `python -m pytest -m "not network" -q`, since CI runs this. Advisory:
    `ruff check tests/test_api_pipeline.py`, reporting new findings on touched lines only.
 
-The scratch plugins are in
-`C:\Users\angel\AppData\Local\Temp\claude\735c243555c35ff3\4c44eeb7-efa9-4128-a7cd-6cc10e6112ea\scratchpad\repro275\`.
+The scratch plugins were in a local scratch folder (`repro275/`), not committed.
 If the scratchpad has been cleared, recreate `repeat_plugin.py`. It is a `_repeat_idx` indirect
 fixture plus a `pytest_generate_tests` that parametrizes it over `range(int(os.environ["REPEAT"]))`.
 Recreate `slow_reader_plugin.py` the same way: an autouse fixture that adds `time.sleep(0.3)` to
