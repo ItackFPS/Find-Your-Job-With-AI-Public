@@ -8,7 +8,7 @@ because the matching still reads them until F5.2/F5.3:
   level, every level the exclusions leave; with neither, none (every level is shown);
 * education: ``max_education`` becomes one held qualification at its French/EQF level
   (bac+3 → 6, see ``src.models.levels.bac_plus_to_level``);
-* experiences stay empty (v1 never stored them): the review screen asks for them;
+* experiences stay empty (v1 never stored them; no stage reads them, #343);
 * review: pending, with notes on what changed and on the location settings in effect
   (the 150 km cap and the kept excluded départements).
 
@@ -111,8 +111,6 @@ def migrate_v2_data(data: dict[str, Any], *, now: datetime | None = None) -> tup
     if exp.get("max_years") is not None:
         notes.append(f"offers asking more than {exp['max_years']} years of experience stay excluded")
     education = data.get("education") or _education(data, notes)
-    if not data.get("experiences"):
-        notes.append("add your experiences: your years of experience are computed from them")
     notes.extend(_location_notes(data))
 
     migrated = dict(data)

@@ -104,17 +104,27 @@ describe('Profile education levels (migrated entry)', () => {
   })
 })
 
-describe('Profile work history', () => {
-  it('adds a job and saves it', async () => {
+describe('Profile experience card', () => {
+  it('has no Parcours professionnel (nothing reads it, #343)', async () => {
     net.profile = v2
     renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un poste' }))
-    await userEvent.type(screen.getByRole('textbox', { name: 'Intitulé du poste' }), 'Nurse')
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
-    await screen.findByText('Enregistré !')
-    const body = net.put.at(-1) as ProfileT
-    expect(body.experiences).toHaveLength(1)
-    expect(body.experiences?.[0]).toMatchObject({ id: 'exp-1', role: 'Nurse', end: null, relevant: true })
+    expect(await screen.findByText('Niveaux de carrière visés')).toBeInTheDocument()
+    expect(screen.queryByText('Parcours professionnel')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter un poste' })).not.toBeInTheDocument()
+  })
+
+  it('max years sits in the experience card next to the target levels', async () => {
+    net.profile = v2
+    renderPage()
+    const stretch = await screen.findByText('Afficher les postes un cran au-dessus')
+    const maxYears = screen.getByText('Années d’expérience maximum (facultatif)')
+    // The max-years field comes right after the stretch switch, no other field in between.
+    expect(stretch.compareDocumentPosition(maxYears) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const between = screen.getAllByText(/./).filter(el =>
+      (stretch.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && (el.compareDocumentPosition(maxYears) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && el.tagName === 'SPAN' && el.getAttribute('style')?.includes('font-weight'))
+    expect(between).toHaveLength(0)
   })
 
   it('asks for a home town when none is set', async () => {

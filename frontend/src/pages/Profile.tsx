@@ -5,7 +5,6 @@ import { useTranslation } from 'react-i18next'
 import { Card, LoadingState, Switch } from '../components'
 import { ProfileReviewCard } from './ProfileReviewCard'
 import { EducationEditor } from './EducationEditor'
-import { ExperienceEditor } from './ExperienceEditor'
 import { AutocompleteTagList } from './profile/TagInputs'
 import type { SkillsState } from './profile/TagInputs'
 import { CheckboxGroup, CountBadge } from './profile/Controls'
@@ -208,10 +207,6 @@ export default function ProfilePage() {
             <div style={fieldGroup}>
               <Switch checked={targets.stretch} onChange={v => set('targets', { ...targets, stretch: v })}
                 label={t('profile.fields.stretch')} description={t('profile.fields.stretchHint')} />
-            </div>
-            <div style={fieldGroup}>
-              <span style={label}>{t('profile.experiences.title')}</span>
-              <ExperienceEditor entries={profile.experiences ?? []} onChange={v => set('experiences', v)} />
             </div>
           </>
         ) : (

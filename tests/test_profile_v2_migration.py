@@ -38,6 +38,8 @@ def test_junior_profile_becomes_targets_and_a_level_6():
     assert migrated["experiences"] == []
     assert migrated["review"] == {"pending": True, "notes": notes, "migrated_at": "2026-10-25T00:00:00+00:00"}
     assert "offers asking more than 3 years of experience stay excluded" in notes
+    # No pipeline stage reads experiences (#343): the review no longer asks for them.
+    assert not any("experiences" in n for n in notes)
     # v1 fields the matching still reads are kept exactly
     assert migrated["experience"] == data["experience"] and migrated["max_education"] == "bac+3"
     profile = JobSearchProfile(**migrated)

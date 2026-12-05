@@ -1164,19 +1164,6 @@
         "manager": "Manager"
       }
     },
-    "experiences": {
-      "title": "Parcours professionnel",
-      "empty": "Aucun poste ajouté pour le moment.",
-      "entry": "Poste {n}",
-      "role": "Intitulé du poste",
-      "employer": "Employeur",
-      "start": "De",
-      "end": "À",
-      "relevant": "Compte dans mon expérience",
-      "add": "Ajouter un poste",
-      "remove": "Retirer",
-      "hint": "Vos années d’expérience sont calculées à partir de ces dates. Laissez « À » vide pour votre poste actuel."
-    },
     "education": {
       "empty": "Aucun diplôme pour l'instant.",
       "entry": "Diplôme {n}",
