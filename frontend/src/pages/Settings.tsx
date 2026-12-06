@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
-import { CollectionFreezeNotice } from '../components'
-import { BackgroundCard, DailyRunsCard, DataCard, DeleteAllCard, EraseCard, LearningCard, ModelDownloadCard, SourcesCard } from '../components/settings'
+import { BackgroundCard, DailyRunsCard, DataCard, DeleteAllCard, EraseCard, LearningCard, ModelDownloadCard } from '../components/settings'
 
-// Settings › Sources and background (issue #82, owner decisions R-Q3, R-C2, R-C5):
+// Settings: background collection and the user's data (issue #82; Sources removed by #344):
 // everything about collection, without a terminal or a settings file.
 export default function Settings() {
   const { t } = useTranslation()
@@ -12,10 +11,8 @@ export default function Settings() {
         <h1 style={{ marginBottom: 'var(--space-1)' }}>{t('settings.title')}</h1>
         <p style={{ margin: 0, color: 'var(--color-muted)' }}>{t('settings.subtitle')}</p>
       </div>
-      <CollectionFreezeNotice />
       <BackgroundCard />
       <DailyRunsCard />
-      <SourcesCard />
       <ModelDownloadCard />
       <DataCard />
       <LearningCard />

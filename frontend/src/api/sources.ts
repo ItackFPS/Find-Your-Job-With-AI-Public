@@ -57,7 +57,7 @@ export const resumeHelloWorkScan = () =>
 export const listHelloWorkScans = (limit = 10) =>
   api.get<HelloWorkScanRun[]>(`/hellowork/scans?limit=${limit}`).then(r => r.data)
 
-// ---- Settings › Sources and background (issue #82) -------------------------
+// ---- Settings › background (issue #82) -----------------------------------
 
 // data/settings.json "background": every automatic run on/off, and the local time each
 // day's runs become due (src/scheduler/service.py, issue #80).
@@ -92,38 +92,6 @@ export interface SchedulerStatus {
   schedules: ScheduleStatus[]
   paused: boolean
   background: BackgroundSettings | null
-}
-
-export interface SourceBreaker {
-  source: string
-  consecutive_failures: number
-  paused: boolean
-  paused_until: string | null
-  last_failure_reason: string | null
-}
-
-export interface SourceOverview {
-  name: string
-  /** Collector type: what the collection freeze (`/collection/status`) is keyed by. */
-  type: string | null
-  access_class: 'official' | 'public_page' | 'unofficial' | null
-  available: boolean
-  collected: boolean
-  choice: { enabled: boolean; chosen_at: string | null } | null
-  last_run: {
-    started_at: string | null
-    status: string | null
-    reason: string | null
-    reason_key?: string | null
-    // a circuit-breaker pause (#274); absent on older runs
-    paused_until?: string | null
-    consecutive_failures?: number | null
-    last_failure_reason?: string | null
-    collected: number | null
-    accepted: number | null
-    errors: number | null
-  } | null
-  breaker: SourceBreaker | null
 }
 
 export interface EmbeddingModelStatus {
@@ -162,12 +130,6 @@ export const getSchedulerStatus = () =>
   api.get<SchedulerStatus>('/scheduler/status').then(r => r.data)
 export const runScheduleNow = (id: string) =>
   api.post<{ exec_id: string }>(`/scheduler/run/${id}`).then(r => r.data)
-export const getSourcesOverview = () =>
-  api.get<{ sources: SourceOverview[] }>('/sources/overview').then(r => r.data)
-export const setSourceChoice = (name: string, enabled: boolean) =>
-  api.put<{ enabled: boolean; chosen_at: string }>(`/sources/${name}/choice`, { enabled }).then(r => r.data)
-export const resetSourceBreaker = (name: string) =>
-  api.post<SourceBreaker>(`/sources/${name}/breaker/reset`).then(r => r.data)
 
 // Settings › Data (issue #86): database size and removing old expired offers.
 export interface DataSettings {
@@ -189,23 +151,3 @@ export interface DataSettings {
 export const getDataSettings = () => api.get<DataSettings>('/settings/data').then(r => r.data)
 export const startDataCleanup = (olderThanDays: number) =>
   api.post<DataSettings['cleanup']>('/settings/data/cleanup', { older_than_days: olderThanDays }).then(r => r.data)
-
-// ---- Collection freeze (owner decision D7, ADR 0032) ---------------------
-
-export interface CollectionCollector {
-  type: string
-  validated: boolean
-  reactivated_at: string | null
-  allowed: boolean
-}
-export interface CollectionStatus {
-  frozen: boolean
-  since: string | null
-  reason: string
-  collectors: CollectionCollector[]
-}
-export const getCollectionStatus = () =>
-  api.get<CollectionStatus>('/collection/status').then(r => r.data)
-/** The user's explicit reactivation of one validated collector (409 when it is not validated). */
-export const reactivateCollector = (type: string) =>
-  api.post<{ type: string; reactivated_at: string }>(`/collection/${type}/reactivate`).then(r => r.data)

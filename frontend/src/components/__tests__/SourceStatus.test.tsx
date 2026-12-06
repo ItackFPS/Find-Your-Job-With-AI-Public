@@ -14,8 +14,8 @@ describe('SourceStatus', () => {
 
   it('says a fixed skip reason in the interface language, from its key', () => {
     // Phase B B11: the server's English text reached the French UI.
-    render(<SourceStatus status="skipped" reason="SERVER TEXT" reasonKey="frozen" />)
-    expect(screen.getByText(/Collecte en pause le temps de vérifier chaque source \(temporaire\)\. Vos offres enregistrées, vos offres sauvegardées et vos candidatures sont conservées\. Une source ne revient qu’après avoir passé ses vérifications et que vous l’avez réactivée\./)).toBeInTheDocument()
+    render(<SourceStatus status="skipped" reason="SERVER TEXT" reasonKey="removed" />)
+    expect(screen.getByText(/Cette source a été retirée de l’application ; elle est ignorée, et les offres qu’elle a trouvées restent enregistrées\./)).toBeInTheDocument()
     expect(screen.queryByText('SERVER TEXT')).not.toBeInTheDocument()
   })
 

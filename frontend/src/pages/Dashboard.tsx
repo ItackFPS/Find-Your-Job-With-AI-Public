@@ -9,8 +9,7 @@ import {
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Card, StatTile, StatusBadge, SourceStatus, Chip, ProgressBar, EmptyState, LoadingState, DataTable, GettingStarted, TodayCard, CollectionFreezeNotice, type DataTableColumn } from '../components'
-import { useCollectionFrozen, useCollectorFrozen } from '../hooks/useCollectionFrozen'
+import { Card, StatTile, StatusBadge, SourceStatus, Chip, ProgressBar, EmptyState, LoadingState, DataTable, GettingStarted, TodayCard, type DataTableColumn } from '../components'
 import { PIPELINE_STAGES, type PipelineStageDef } from '../config/pipelineStages'
 import { usePipelineEvents, stageLabel, type ConnectionState, type ActivityEntry } from '../hooks/usePipelineEvents'
 import {
@@ -64,7 +63,7 @@ function formatEta(seconds: number): string {
   return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`
 }
 
-export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn, status, avgDurationSeconds, frozen = false }: {
+export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn, status, avgDurationSeconds }: {
   name: string
   queryKey: string
   triggerFn: () => Promise<{ scan_id: string }>
@@ -72,8 +71,6 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
   resumeFn: () => Promise<unknown>
   status: ScannerStatus | undefined
   avgDurationSeconds: number | null
-  // The collector is frozen: the backend refuses Scan now / Resume (issue #279).
-  frozen?: boolean
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -121,7 +118,6 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
     status,
     scanPending || pausePending || resumePending,
     startHold !== null && !status.is_scanning,
-    frozen,
   )
   const progressLabel = scannerProgressLabel(status.progress)
   const onControl = () => {
@@ -211,13 +207,12 @@ function ScannerStatusRow() {
   const { t } = useTranslation()
   const { data: hwStatus } = useQuery({ queryKey: ['hellowork-status'], queryFn: getHelloWorkStatus, refetchInterval: 5000 })
   const { data: hwScans } = useQuery({ queryKey: ['hellowork-scans'], queryFn: () => listHelloWorkScans(20), enabled: hwStatus?.enabled === true })
-  const hwFrozen = useCollectorFrozen('hellowork')
 
   if (!hwStatus || !hwStatus.enabled) return null
 
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)', marginBottom: 'var(--space-5)' }}>
-      <ScannerStatusCard name={t('dashboard.scanner.hellowork')} queryKey="hellowork-status" triggerFn={triggerHelloWorkScan} pauseFn={pauseHelloWorkScan} resumeFn={resumeHelloWorkScan} status={hwStatus} avgDurationSeconds={averageDurationSeconds(hwScans)} frozen={hwFrozen === true} />
+      <ScannerStatusCard name={t('dashboard.scanner.hellowork')} queryKey="hellowork-status" triggerFn={triggerHelloWorkScan} pauseFn={pauseHelloWorkScan} resumeFn={resumeHelloWorkScan} status={hwStatus} avgDurationSeconds={averageDurationSeconds(hwScans)} />
     </div>
   )
 }
@@ -486,7 +481,6 @@ function ActivityLog({ entries }: { entries: ActivityEntry[] }) {
 
 export default function Dashboard() {
   const { t } = useTranslation()
-  const collectionFrozen = useCollectionFrozen()
   const queryClient = useQueryClient()
   const { connection, liveEvent, activity } = usePipelineEvents()
   // Issue #283: the end event arrives before the runner frees its slot, so the server may still
@@ -541,8 +535,8 @@ export default function Dashboard() {
       : null
   const matchedCount = listed.data ?? 0
   const isAlreadyRunning = currentRun?.status === 'running' || d.is_running
-  // The backend refuses a run while collection is frozen or a run holds the slot (issue #279).
-  const runBlocked = runPending || isAlreadyRunning || collectionFrozen === true
+  // The backend refuses a run while another run holds the slot (issue #279).
+  const runBlocked = runPending || isAlreadyRunning
 
   return (
     <div>
@@ -579,13 +573,10 @@ export default function Dashboard() {
               cursor: runBlocked ? 'not-allowed' : 'pointer',
             }}
           >
-            {runPending ? t('dashboard.run.starting') : isAlreadyRunning ? t('dashboard.run.running')
-              : collectionFrozen === true ? t('dashboard.run.paused') : t('dashboard.run.start')}
+            {runPending ? t('dashboard.run.starting') : isAlreadyRunning ? t('dashboard.run.running') : t('dashboard.run.start')}
           </button>
         </div>
       </div>
-
-      <CollectionFreezeNotice />
 
       {!currentRun && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TodayCard dashboard={d} />}
 

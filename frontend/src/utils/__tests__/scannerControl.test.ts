@@ -73,24 +73,3 @@ describe('scannerProgressLabel', () => {
     expect(scannerProgressLabel(undefined)).toBeNull()
   })
 })
-
-// Issue #279: the backend refuses Scan now and Resume while HelloWork is frozen (409).
-describe('scannerControl — collector frozen', () => {
-  it('disables Scan now', () => {
-    const c = scannerControl({ is_scanning: false, state: 'idle' }, false, false, true)
-    expect(c.action).toBe('scan')
-    expect(c.disabled).toBe(true)
-  })
-
-  it.each(['paused', 'interrupted', 'rate_limited'] as const)('disables Resume when %s', state => {
-    const c = scannerControl({ is_scanning: false, state }, false, false, true)
-    expect(c.action).toBe('resume')
-    expect(c.disabled).toBe(true)
-  })
-
-  it('keeps Pause enabled while a scan runs', () => {
-    expect(scannerControl({ is_scanning: true, state: 'running' }, false, false, true)).toEqual({
-      state: 'running', action: 'pause', label: 'Pause', disabled: false,
-    })
-  })
-})

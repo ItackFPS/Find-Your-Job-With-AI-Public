@@ -9,8 +9,6 @@ import i18n from '../i18n'
 //   interrupted → Resume
 //   rate_limited → Resume (the scheduler also resumes it after its cooldown, F6.4)
 //   idle        → Scan now
-// While the collector is frozen (issue #279) the backend refuses Scan now and
-// Resume with a 409, so both are disabled; Pause stays available.
 // Older backends without `state` fall back to is_scanning.
 // Interrupted scans are also resumed by the scheduler on its own when the
 // source has an enabled daily schedule.
@@ -34,7 +32,6 @@ export function scannerControl(
   // A Scan now/Resume was just accepted but the backend is not scanning yet:
   // no control until it is, since a pause would have nothing to stop.
   starting: boolean = false,
-  frozen: boolean = false,
 ): ScannerControl {
   const t = i18n.t.bind(i18n)
   if (starting) return { state: 'running', action: 'none', label: t('scanner.starting'), disabled: true }
@@ -47,9 +44,9 @@ export function scannerControl(
     case 'paused':
     case 'interrupted':
     case 'rate_limited': // resumes by itself after the cooldown; "Resume" is the user's override
-      return { state, action: 'resume', label: pending ? t('scanner.resuming') : t('scanner.resume'), disabled: pending || frozen }
+      return { state, action: 'resume', label: pending ? t('scanner.resuming') : t('scanner.resume'), disabled: pending }
     default:
-      return { state, action: 'scan', label: pending ? t('scanner.starting') : t('scanner.scanNow'), disabled: pending || frozen }
+      return { state, action: 'scan', label: pending ? t('scanner.starting') : t('scanner.scanNow'), disabled: pending }
   }
 }
 

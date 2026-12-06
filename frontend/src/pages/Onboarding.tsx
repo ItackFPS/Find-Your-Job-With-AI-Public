@@ -6,7 +6,7 @@ import {
   getOnboarding, getProfile, startRun, updateOnboarding, updateProfile, type CareerLevel, type Profile,
 } from '../api/client'
 import { Button, Card, ErrorState, LoadingState, Stepper } from '../components'
-import { BackgroundCard, ModelDownloadCard, ONBOARDING_QUERY_KEY, SourcesCard } from '../components/settings'
+import { BackgroundCard, ModelDownloadCard, ONBOARDING_QUERY_KEY } from '../components/settings'
 import { CheckboxGroup } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
 import { HomePicker } from './profile/LocationEditors'
@@ -140,7 +140,6 @@ export default function Onboarding() {
         </Card>
       )}
       {name === 'profile' && <ProfileStep draft={draft} onChange={setDraft} />}
-      {name === 'sources' && <SourcesCard />}
       {name === 'model' && <ModelDownloadCard />}
       {name === 'background' && <BackgroundCard />}
       {name === 'done' && (

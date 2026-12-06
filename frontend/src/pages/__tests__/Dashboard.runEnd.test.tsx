@@ -94,6 +94,7 @@ describe('Dashboard — end of a run (#283)', () => {
     routes = { 'GET /dashboard': released }
     render(page())
     expect(await screen.findByRole('button', { name: 'Lancer la recherche' })).toBeEnabled()
+    expect(calls).not.toContain('GET /collection/status')     // #344: no freeze to ask about
     expect(dashboardCalls()).toBe(1)
 
     await act(async () => { await vi.advanceTimersByTimeAsync(600) })

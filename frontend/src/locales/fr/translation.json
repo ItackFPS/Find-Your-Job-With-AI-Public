@@ -2,8 +2,6 @@
   "sourceStatus": {
     "reason": {
       "ft_api_restricted": "Pas nécessaire. L’API France Travail est réservée et aucun accès n’est configuré ici ; le site France Travail et les autres sources fonctionnent quand même.",
-      "indeed_off": "Indeed est désactivé. C’est une source non officielle (Indeed n’a pas d’API publique) : elle ne fonctionne que si vous la choisissez dans Paramètres › Sources ; les autres sources fonctionnent quand même.",
-      "frozen": "Collecte en pause le temps de vérifier chaque source (temporaire). Vos offres enregistrées, vos offres sauvegardées et vos candidatures sont conservées. Une source ne revient qu’après avoir passé ses vérifications et que vous l’avez réactivée.",
       "removed": "Cette source a été retirée de l’application ; elle est ignorée, et les offres qu’elle a trouvées restent enregistrées.",
       "ft_auth_invalid_client": "France Travail a refusé les identifiants de l’API (invalid_client) : vérifiez l’identifiant client et le secret sur francetravail.io. France Travail est ignoré pour cette collecte ; les autres sources fonctionnent quand même.",
       "ft_auth_invalid_scope": "France Travail a refusé l’abonnement à l’API (invalid_scope) : l’application a peut-être perdu l’accès à l’API des offres. France Travail est ignoré pour cette collecte ; les autres sources fonctionnent quand même.",
@@ -156,8 +154,7 @@
       "failed": "La recherche n’a pas pu démarrer. Réessayez.",
       "start": "Lancer la recherche",
       "starting": "Démarrage…",
-      "running": "En cours…",
-      "paused": "Collecte en pause"
+      "running": "En cours…"
     },
     "noRuns": "Aucune recherche pour l’instant. <run>Lancez la recherche</run> pour voir les résultats ici.",
     "browseMatched": "Parcourir les {count, number} offres pertinentes →",
@@ -1298,54 +1295,6 @@
       "paused": "Les analyses sont en pause depuis l'icône de la zone de notification : rien ne démarre seul tant que vous ne les reprenez pas."
     },
     "sources": {
-      "title": "Sources",
-      "subtitle": "D'où viennent les offres, et le résultat de chaque source lors de la dernière recherche.",
-      "groups": {
-        "official": "Sources officielles et publiques",
-        "unofficial": "Sources non officielles"
-      },
-      "groupHelp": {
-        "official": "Sites d'emploi publics et API officielles, collectés à chaque recherche.",
-        "unofficial": "Sites qui ne proposent pas d'accès pour ce type d'application. Ils restent désactivés tant que vous ne les activez pas."
-      },
-      "access": {
-        "official": "API officielle",
-        "public_page": "Pages publiques",
-        "unofficial": "Non officielle"
-      },
-      "collected": "Collectée",
-      "notCollected": "Non collectée",
-      "pausedLabel": "En pause",
-      "choose": "Collecter depuis {name}",
-      "risk": {
-        "indeed": "Indeed n'autorise pas les recherches automatisées : il peut bloquer l'application un temps, et les recherches utilisent les mots-clés de votre profil.",
-        "hellowork": "HelloWork ne propose pas d'accès pour les applications : l'application lit ses offres lentement (environ 30 minutes) et le site peut la bloquer.",
-        "default": "Ce site ne propose pas d'accès pour les applications : il peut bloquer l'application un temps."
-      },
-      "chosenOn": "Activée le {when}",
-      "declinedOn": "Désactivée le {when}",
-      "neverChosen": "Désactivée : jamais activée",
-      "unavailable": "non installée sur cet ordinateur",
-      "lastSearch": "Dernière recherche :",
-      "noResult": "pas encore de résultat",
-      "counts": "{collected} trouvées, {accepted} retenues",
-      "paused": "En pause après des échecs répétés.",
-      "pausedUntil": "{count, plural, one {En pause après # échec, jusqu'au {when}.} other {En pause après # échecs consécutifs, jusqu'au {when}.}}",
-      "retryNow": "Réessayer maintenant",
-      "lastError": "Dernière erreur : {error}",
-      "resetDone": "Elle sera essayée lors de la prochaine recherche.",
-      "resetFailed": "Réinitialisation impossible. Réessayez.",
-      "choiceFailed": "Impossible d'enregistrer votre choix. Réessayez.",
-      "freeze": {
-        "pausedValidated": "En pause : cette source a passé ses vérifications. Réactivez-la pour collecter à nouveau.",
-        "pausedNotValidated": "En pause : cette source n'a pas encore passé ses vérifications, elle ne peut pas être réactivée.",
-        "reactivate": "Réactiver",
-        "reactivatedOn": "Réactivée le {when}",
-        "reactivateDone": "Elle sera collectée lors de la prochaine recherche.",
-        "reactivateDoneChoiceOff": "Réactivée. Activez « {choose} » ci-dessous pour la collecter.",
-        "reactivateDoneNotCollected": "Réactivée.",
-        "reactivateFailed": "Réactivation impossible. Réessayez."
-      },
       "names": {
         "france-travail": "France Travail (API officielle)",
         "france-travail-web": "France Travail (site web)",
@@ -1499,11 +1448,5 @@
     "erased": "Non enregistré : votre activité a été effacée depuis le chargement de la page. Rechargez la page.",
     "rejected": "Non enregistré : le serveur a refusé cette action.",
     "failed": "Non enregistré : une erreur est survenue."
-  },
-  "collection": {
-    "frozen": {
-      "title": "Collecte en pause",
-      "body": "Aucun site d’offres n’est consulté pour l’instant, le temps de vérifier chaque source. Vos offres enregistrées, vos offres sauvegardées et vos candidatures sont conservées. Une source ne revient qu’après avoir passé ses vérifications et que vous l’avez réactivée."
-    }
   }
 }

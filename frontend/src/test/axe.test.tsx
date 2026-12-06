@@ -13,7 +13,6 @@ vi.mock('axios', () => {
   const answer = async (url: string) => {
     const p = url.replace(/^\/api/, '').split('?')[0]
     if (p === '/settings/onboarding') return { data: { started: true, step: 0, completed: true } }
-    if (p === '/sources/overview') return { data: { sources: [] } }
     if (p === '/settings/data') return { data: {
       database_bytes: 3.5 * 2 ** 30, offers: { active: 1200, expired: 340 },
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
