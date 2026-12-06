@@ -145,3 +145,33 @@ def test_the_api_reports_and_starts(hub: Hub, isolated_app, monkeypatch):
     assert client.post("/api/embedding-model/download").status_code == 202
     d.join(5)
     assert client.get("/api/embedding-model").json()["state"] == "ready"
+
+
+def test_app_start_downloads_a_missing_model_once(hub: Hub, isolated_app, monkeypatch):
+    """Issue #344 (owner 2026-12-05: the model downloads by itself): the backend starts the download
+    at start when the model is missing, and does nothing when it is there. No network: fake hub."""
+    from src.embeddings import model_download
+
+    monkeypatch.setattr(model_download, "AUTO_DOWNLOAD", True)
+    d = hub.downloader()
+    monkeypatch.setitem(isolated_app.state._state, "model_downloader", d)
+    with TestClient(isolated_app):
+        d.join(5)
+    assert hub.calls == ["onnx/model.onnx"]
+    assert d.status()["state"] == "ready"
+
+    with TestClient(isolated_app):          # ready now: a second start downloads nothing
+        d.join(5)
+    assert hub.calls == ["onnx/model.onnx"]
+
+
+def test_tests_never_start_the_download_at_app_start(hub: Hub, isolated_app, monkeypatch):
+    """The conftest flag keeps every other test from downloading the real model."""
+    from src.embeddings import model_download
+
+    assert model_download.AUTO_DOWNLOAD is False
+    d = hub.downloader()
+    monkeypatch.setitem(isolated_app.state._state, "model_downloader", d)
+    with TestClient(isolated_app):
+        pass
+    assert hub.calls == []

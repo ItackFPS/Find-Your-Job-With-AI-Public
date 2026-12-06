@@ -202,6 +202,15 @@ def _offline_collectors(monkeypatch):
                         lambda _url, **_kw: (200, "User-agent: *\nAllow: /\n"))
 
 
+@pytest.fixture(autouse=True)
+def _no_model_download_at_app_start(monkeypatch):
+    """The backend downloads the embedding model at start when it is missing (issue #344): never in a
+    test. A test that checks the start-up download turns it back on with a fake hub."""
+    from src.embeddings import model_download
+
+    monkeypatch.setattr(model_download, "AUTO_DOWNLOAD", False)
+
+
 @pytest.fixture
 def isolated_app(tmp_path, monkeypatch):
     """The FastAPI app with everything its lifespan uses pointed at tmp paths.

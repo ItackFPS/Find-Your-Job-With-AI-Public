@@ -32,7 +32,6 @@ vi.mock('axios', () => {
       const p = path(url)
       if (p === '/settings/onboarding') return { data: net.onboarding }
       if (p === '/profile') return { data: net.profile }
-      if (p === '/sources/overview') return { data: { sources: [] } }
       if (p === '/geo/places') return { data: [{ ...home, department_name: 'Rhône' }] }
       return { data: resolveFixture(p) ?? [] }
     },
@@ -82,8 +81,19 @@ describe('Onboarding', () => {
     await waitFor(() => expect(onboardingPuts()).toContainEqual({ step: 0 }))
   })
 
+  it('shows four steps, without Sources and Rapprochement', async () => {
+    // Issue #344 (owner Q8, 2026-12-05): the wizard drops the Sources and Modèle steps.
+    show()
+    await screen.findByText(/La recherche part de votre profil/)
+    for (const label of ['Bienvenue', 'Votre recherche', 'Recherche quotidienne', 'Terminer']) {
+      expect(screen.getAllByText(label).length).toBeGreaterThan(0)
+    }
+    expect(screen.queryByText('Rapprochement')).not.toBeInTheDocument()
+    expect(screen.queryByText('Sources')).not.toBeInTheDocument()
+  })
+
   it('resumes at the stored step', async () => {
-    net.onboarding = { started: true, step: 5, completed: false }
+    net.onboarding = { started: true, step: 3, completed: false }
     show()
     expect(await screen.findByRole('button', { name: 'Lancer ma première recherche' })).toBeInTheDocument()
   })
@@ -143,7 +153,7 @@ describe('Onboarding', () => {
   })
 
   it('the last step can start the first search', async () => {
-    net.onboarding = { started: true, step: 5, completed: false }
+    net.onboarding = { started: true, step: 3, completed: false }
     show()
     await userEvent.click(await screen.findByRole('button', { name: 'Lancer ma première recherche' }))
     await waitFor(() => expect(net.posts).toContain('/pipeline/run'))

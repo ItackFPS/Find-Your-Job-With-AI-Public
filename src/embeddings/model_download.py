@@ -1,8 +1,9 @@
 """Download the embedding model on request, with progress, integrity check and retry (M3).
 
 Before this, the first pipeline run downloaded about 470 MB with no sign of it. The pipeline still
-fetches the model if it has to, and fails open to the deterministic ranking if it cannot; this
-module only lets the user do it first and see it happen.
+fetches the model if it has to, and fails open to the deterministic ranking if it cannot. Since issue
+#344 the backend starts this download at start when the model is missing (``AUTO_DOWNLOAD``); its
+progress is in the backend log and in ``GET /api/embedding-model``.
 
 Exactly one download runs at a time. Progress comes from the partial files Hugging Face writes in
 its cache, so nothing here reimplements the transfer.
@@ -23,6 +24,10 @@ from typing import Any
 from src.embeddings.onnx_encoder import SUPPORTED_MODELS, OnnxModelSpec
 
 logger = logging.getLogger(__name__)
+
+# The backend starts the download at start when the model is missing (issue #344, owner Q10). The test suite
+# turns it off (tests/conftest.py) so no test downloads the real model.
+AUTO_DOWNLOAD = True
 
 SPEC: OnnxModelSpec = SUPPORTED_MODELS["paraphrase-multilingual-MiniLM-L12-v2"]
 

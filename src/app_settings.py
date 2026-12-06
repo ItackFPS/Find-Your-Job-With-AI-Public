@@ -50,8 +50,10 @@ NOTIFICATION_AVAILABLE: dict[str, bool] = {
     "saved_expiring": False,  # TODO(F6.6)
 }
 
-# The first-run setup's last step (frontend/src/pages/Onboarding.tsx).
-ONBOARDING_MAX_STEP = 5
+# The first-run setup's last step (frontend/src/pages/Onboarding.tsx: welcome, profile, background, done).
+# Issue #344 removed the Sources and Rapprochement steps: a step stored by the older six-step setup reads as
+# this last step (see onboarding_state).
+ONBOARDING_MAX_STEP = 3
 
 _lock = threading.Lock()
 
@@ -116,9 +118,12 @@ def onboarding_state(path: Path | None, profile_saved: bool) -> dict[str, Any]:
     if not isinstance(stored, dict):
         return {"started": False, "step": 0, "completed": profile_saved, "profile_saved": profile_saved}
     step = stored.get("step")
+    if not isinstance(step, int) or isinstance(step, bool) or step < 0:
+        step = 0
     return {
         "started": True,
-        "step": step if isinstance(step, int) and not isinstance(step, bool) and 0 <= step <= ONBOARDING_MAX_STEP else 0,
+        # A step above the last one (stored by the six-step setup before #344) is clamped to the last.
+        "step": min(step, ONBOARDING_MAX_STEP),
         "completed": stored.get("completed") is True,
         "profile_saved": profile_saved,
     }

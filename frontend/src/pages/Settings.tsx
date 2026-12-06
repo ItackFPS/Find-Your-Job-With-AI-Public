@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { BackgroundCard, DailyRunsCard, DataCard, DeleteAllCard, EraseCard, LearningCard, ModelDownloadCard } from '../components/settings'
+import { BackgroundCard, DailyRunsCard, DataCard, DeleteAllCard, EraseCard, LearningCard } from '../components/settings'
 
 // Settings: background collection and the user's data (issue #82; Sources removed by #344):
 // everything about collection, without a terminal or a settings file.
@@ -13,7 +13,6 @@ export default function Settings() {
       </div>
       <BackgroundCard />
       <DailyRunsCard />
-      <ModelDownloadCard />
       <DataCard />
       <LearningCard />
       <EraseCard />

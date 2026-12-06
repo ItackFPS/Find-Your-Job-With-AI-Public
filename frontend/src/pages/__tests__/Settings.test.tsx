@@ -65,7 +65,6 @@ function renderPage() {
 beforeEach(() => {
   calls.length = 0
   routes = {
-    'GET /embedding-model': { state: 'ready', total_bytes: 1, downloaded_bytes: 1, error: null },
     'GET /settings/background': { enabled: true, daily_time: '08:00' },
     'GET /scheduler/status': scheduler,
     'PUT /settings/background': { enabled: false, daily_time: '08:00' },
@@ -139,6 +138,14 @@ describe('Settings › Sources and background', () => {
     expect(screen.queryByRole('switch', { name: /Collecter depuis/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Réactiver|Réessayer maintenant/i })).not.toBeInTheDocument()
     expect(calls.some(c => c.url === '/sources/overview' || c.url === '/collection/status')).toBe(false)
+  })
+
+  it('shows no model card: the model downloads by itself', async () => {
+    // Issue #344 (owner Q10, 2026-12-05): "Auto-download at start", no UI.
+    renderPage()
+    expect(await screen.findByRole('switch', { name: /Collecter en arrière-plan/i })).toBeInTheDocument()
+    expect(screen.queryByText('Modèle local de rapprochement')).not.toBeInTheDocument()
+    expect(calls.some(c => c.url.startsWith('/embedding-model'))).toBe(false)
   })
 
   it('removes old expired offers only after a confirmation', async () => {

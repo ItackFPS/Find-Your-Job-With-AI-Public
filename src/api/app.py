@@ -245,6 +245,18 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     if erasure.pending(db_path):  # BLOCKED erasure: no scheduled run until it completes
         scheduler.pause_all()
 
+    # -- Embedding model: downloaded at start when missing (issue #344, owner Q10) --
+    # The same downloader serves GET /api/embedding-model; start() does nothing when the model is here.
+    from src.embeddings import model_download
+
+    if model_download.AUTO_DOWNLOAD:
+        try:
+            if getattr(application.state, "model_downloader", None) is None:
+                application.state.model_downloader = model_download.ModelDownloader()
+            application.state.model_downloader.start()
+        except Exception as exc:  # noqa: BLE001 — a failed download must never stop the backend
+            logger.warning("Embedding model: could not start the download: %s", exc)
+
     # -- Graceful stop for a launcher without a console (the tray app) -------
     from src.api.stop_signal import start_stop_signal_watcher
     stop_signal_event = start_stop_signal_watcher()
