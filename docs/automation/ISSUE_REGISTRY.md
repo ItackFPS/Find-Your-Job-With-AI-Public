@@ -4,7 +4,7 @@ Every open issue of `ItackFPS/Find-Your-Job-With-AI-Public` has a row (owner con
 Maintained by the `/issue-run` orchestrator only; refreshed against GitHub at session start,
 after every push to `main` and at session end. Statuses and lifecycle: [`README.md`](README.md).
 
-Last refresh: 2026-12-04 — open issues on GitHub: 31, rows below: 31.
+Last refresh: 2026-12-06 — open issues on GitHub: 34, rows below: 34.
 
 Classification and priority are preliminary (from labels and the `[P0]`–`[P3]` title prefix)
 until an issue is investigated. Work is pushed directly to `main` (no PRs since 2026-12-02).
@@ -44,11 +44,15 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | [P3] France Travail credentials in the UI when API access reopens | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#339](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/339) | [P3] Code-sign the Windows installer after 2.0 | Enhancement | P3 | Pending investigation (needs a certificate) | — | — | — | 2026-12-04 |
+| [#342](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/342) | [P1] Offres: stricter filter, accurate ranking, IT-support skills | Enhancement | P1 | Pending investigation | — | — | — | 2026-12-05 |
+| [#344](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/344) | [P2] Paramètres: remove Sources, model, learning and delete-all; redo Effacer mon activité | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-05 |
+| [#345](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/345) | [P2] Dashboard, Compétences/Statistiques merge, remove Qualité/Labo, page bugs | Bug | P2 | Pending investigation | — | — | — | 2026-12-05 |
 
 ## Recently closed
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#343](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/343) | [P2] Profil: France only, single highest-diploma field, remove unused sections | Done — pushed to main, closed by `Closes #343` | — | 26af89a..c2d6d24 | 2026-12-06 |
 | [#287](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/287) | [P3] Expiry counts an offer missing after its query or board was removed | Pushed to main (Big: Red Team plan APPROVE R3, implementation APPROVE R1) | — | `c460018..19a2d83` | 2026-12-04 |
 | [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Pushed to main (Medium: Red Team plan APPROVE R1) | — | `4c4d2d5, f942b72` | 2026-12-04 |
 | [#338](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/338) | [P3] HelloWork staging drops the skills field | Pushed to main (Small, no Red Team; owner: derive at run time) | — | `b0b8e82` | 2026-12-04 |

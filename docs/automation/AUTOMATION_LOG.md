@@ -334,3 +334,18 @@ Sizes: #277 S, #279 S, #288 S, #338 S, #337 M, #287 B.
   - #337 `4c4d2d5`, `f942b72` — free_text_context + exclusions; golden diff: cases 138 (rails), 151 (assembly) lost. Red Team plan round 1 APPROVE (medium; F1–F6 non-blocking, dispositions in plan).
   - #287 `c460018`, `fd167c4`, `791ec1e`, `19a2d83` — per-scope expiry misses. Red Team plan: R1 REQUEST_CHANGES (F1–F7), R2 REQUEST_CHANGES (F8, F9), R3 APPROVE (F10 low); implementation R1 APPROVE at 4740f74 (F11 low, optional: greenhouse/lever `_collect_*` return True after the max_jobs cap; no effect). Clean rebase onto f942b72, identical range-diff → pushed 19a2d83.
 - Proposed separate issues (not created): Dashboard maps every start-run 409 to "already running" (also the freeze refusal); Onboarding's startRun after setup not checked against the freeze; #337 follow-up: title role words as an extra context qualifier; #287 follow-up: count misses for completely read scopes of a partially read source (owner said keep today's rule for now); a Linux known-failures baseline for compare_failures; registry_refresh.py via REST for cloud sessions.
+
+## 2026-12-05/06 — /issue-run: #343 Profil (owner picked D)
+Owner answers, 2026-12-05 (chat):
+- Q1 old fields: "Keep and force (Recommended)".
+- Q2 no-home path: "the profil has a home address just no remove priorité de lieu" → section removed from the UI, hidden no-home fallback code untouched (follow-up).
+- Q3 télétravail checkboxes: "Remove them (Recommended)".
+- Q4 diploma list: "6 levels (Recommended)".
+- Q5 diploma in progress: "Drop it".
+- Q6 multi-entry education: "On next save (Recommended)".
+- Q7 onboarding: "Fix + add the list (Recommended)".
+- Q8 Parcours pro: "Yes, UI-only (Recommended)".
+Size: Big (contract change, ~620 lines). Red Team plan: R1 REQUEST_CHANGES (F1–F3 medium, F4–F8 low, all accepted), R2 APPROVE at 270dd8af (F9 low cosmetic). Implementation R1 APPROVE at c2d6d24 (F10 low: picking an already-held level keeps its name, e.g. "BTS"; F11 = F9).
+- Commits 26af89a, 2454652, 5273249, 324830e, c2d6d24 (Closes #343). compare_failures: `OK: no new failures (2 known, 0 now passing)`; frontend 442 tests, tsc, lint, build ok.
+- Push to main denied to the agent by the auto-mode classifier → owner pushed c2d6d24 on 2026-12-06; #343 closed.
+- Proposed follow-ups (not created): delete the hidden no-home location path (Priorités de lieu data, scoring tier, FT fallback); GET /api/profile returns stored instead of forced values for hidden fields; dead v1 Profil branch and unused `experience_years()` / `years_override` (#276).
