@@ -21,13 +21,11 @@ from src.api.staged_sources import (
 from src.models.job import Job
 
 
-def _chosen(tmp_path: Path) -> Path:
-    """A settings file where the user turned HelloWork on (src/source_enablement.py:
-    a staged source is on only when its config provides it AND the user chose it)."""
-    import json
-
+def _settings(tmp_path: Path) -> Path:
+    """An empty settings file: HelloWork is on because its config lists it, with no user choice
+    (issue #344, src/source_enablement.py)."""
     path = tmp_path / "settings.json"
-    path.write_text(json.dumps({"unofficial_sources": {"hellowork": True}}), encoding="utf-8")
+    path.write_text("{}", encoding="utf-8")
     return path
 
 
@@ -106,7 +104,7 @@ def _fake_row_to_job(row: dict[str, Any]) -> Job:
 
 class TestProtocolConformance:
     def test_hellowork_adapter_satisfies_protocol(self, tmp_path: Path):
-        adapter = HelloWorkStagedSourceAdapter(db_path="x", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="x", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         assert isinstance(adapter, StagedSourceAdapter)
         assert adapter.name == "hellowork"
 
@@ -146,7 +144,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store = FakeJobStore("x")
         self._patch_stores(monkeypatch, fake_staging, fake_job_store)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         jobs = adapter.snapshot_for_run("run-1")
 
         assert jobs == []
@@ -158,7 +156,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store = FakeJobStore("x")
         self._patch_stores(monkeypatch, fake_staging, fake_job_store, active=False)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         jobs = adapter.snapshot_for_run("run-1")
 
         assert jobs == []
@@ -173,7 +171,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store.active_jobs = [_job("hw-existing-1")]
         self._patch_stores(monkeypatch, fake_staging, fake_job_store, active=True)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         jobs = adapter.snapshot_for_run("run-1")
 
         ids = {j.id for j in jobs}
@@ -187,7 +185,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store = FakeJobStore("x")
         self._patch_stores(monkeypatch, fake_staging, fake_job_store, active=True)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         adapter.snapshot_for_run("run-1")
         adapter.finalize("run-1", {"hw-1"}, succeeded=True)
 
@@ -201,7 +199,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store = FakeJobStore("x")
         self._patch_stores(monkeypatch, fake_staging, fake_job_store, active=True)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         adapter.snapshot_for_run("run-1")
         adapter.finalize("run-1", set(), succeeded=False)
 
@@ -212,7 +210,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_job_store = FakeJobStore("x")
         self._patch_stores(monkeypatch, fake_staging, fake_job_store, active=False)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         adapter.snapshot_for_run("run-1")
         adapter.finalize("run-1", {"x"}, succeeded=True)
 
@@ -225,7 +223,7 @@ class TestHelloWorkStagedSourceAdapter:
         fake_staging.snapshot_rows = [_staging_row("hw-1")]
         self._patch_stores(monkeypatch, fake_staging, FakeJobStore("x"), active=True)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         adapter.snapshot_for_run("run-1")
         adapter.close()
 
@@ -233,7 +231,7 @@ class TestHelloWorkStagedSourceAdapter:
 
     def test_close_is_a_noop_when_never_snapshotted(self, tmp_path: Path):
         """No exception when close() is called without ever calling snapshot_for_run."""
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         adapter.close()  # must not raise
 
     def test_snapshot_failure_fails_open(self, tmp_path: Path, monkeypatch):
@@ -247,6 +245,6 @@ class TestHelloWorkStagedSourceAdapter:
 
         monkeypatch.setattr("src.hellowork.staging.HelloWorkStagingStorage", _boom)
 
-        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_chosen(tmp_path))
+        adapter = HelloWorkStagedSourceAdapter(db_path="db", config_dir=str(tmp_path), settings_path=_settings(tmp_path))
         assert adapter.snapshot_for_run("run-1") == []
         adapter.close()  # must not raise either

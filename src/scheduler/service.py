@@ -9,9 +9,9 @@ SchedulerService
   - Dispatches to registered SourceHandlers by source_id
   - Records every execution in schedule_executions (persistent across restarts)
 
-Startup policy: run_once_per_day (or when_opted_in: the same, once the user chose the
-source, plan rule I1; or when_profile_saved: the same, once the user saved their own
-profile, config/profile.local.yaml; disabled before)
+Startup policy: run_once_per_day (or when_profile_saved: the same, once the user saved their
+own profile, config/profile.local.yaml; disabled before. The former when_opted_in reads as
+run_once_per_day since issue #344: no user choice turns a source off)
   A run is dispatched when no completed execution exists for today (UTC midnight).
   If the backend starts at 07:00 → scan runs.
   If the backend restarts at 14:00 (after a scan already ran) → no second scan.
@@ -119,7 +119,6 @@ class SchedulerService:
         handlers: dict[str, SourceHandler],
         pipeline_runner: Any = None,
         clock: Callable[[], datetime] | None = None,
-        opted_in: Callable[[str], bool] | None = None,
         background: Callable[[], Mapping[str, Any]] | None = None,
         tz: tzinfo | None = None,
     ) -> None:
@@ -129,9 +128,6 @@ class SchedulerService:
         # local time.
         self._background = background
         self._tz = tz
-        # Whether the user chose a source (plan rule I1, F6.4): a ``when_opted_in`` schedule
-        # runs daily only then. None: nothing is chosen.
-        self._opted_in: Callable[[str], bool] = opted_in or (lambda _source: False)
         self._config_dir = config_dir
         self._handlers = handlers
         self._pipeline_runner = pipeline_runner
@@ -537,22 +533,17 @@ class SchedulerService:
         return period_start(now, time(hour, minute), self._tz)
 
     def _policy(self, defn: ScheduleDefinition) -> str:
-        """The startup policy in effect: ``when_opted_in`` (an unofficial source, plan rule
-        I1) is ``run_once_per_day`` once the user chose the source, ``disabled`` before;
-        ``when_profile_saved`` (the pipeline, issue #76) is ``run_once_per_day`` once the
+        """The startup policy in effect: ``when_opted_in`` (plan rule I1, removed by issue #344)
+        reads as ``run_once_per_day``; ``when_profile_saved`` (the pipeline, issue #76) is
+        ``run_once_per_day`` once the
         user saved their own profile, so a first start on the example profile sends no
         query the user never chose."""
         if defn.startup_policy == "when_profile_saved":
             saved = local_config_path(self._config_dir, "profile.yaml").is_file()
             return "run_once_per_day" if saved else "disabled"
-        if defn.startup_policy != "when_opted_in":
-            return defn.startup_policy
-        try:
-            chosen = bool(self._opted_in(defn.source_id))
-        except Exception as exc:  # noqa: BLE001 — a settings read must never stop the scheduler
-            logger.warning("Scheduler: could not read the choice for %s: %s", defn.source_id, exc)
-            chosen = False
-        return "run_once_per_day" if chosen else "disabled"
+        if defn.startup_policy == "when_opted_in":
+            return "run_once_per_day"
+        return defn.startup_policy
 
     def _next_attempt(self, storage: SchedulerStorage, defn: ScheduleDefinition) -> int | None:
         """The attempt number to dispatch now, or None if nothing is due.

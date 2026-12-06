@@ -1,10 +1,8 @@
-"""The shipped config/schedules.yaml never starts a live scan for a source the user did not choose.
+"""What the shipped config/schedules.yaml starts by itself.
 
-A first start runs with the example profile, so an automatic scan would send
-queries the user never chose (and HelloWork scans are long). The
-shipped schedules are therefore ``when_opted_in`` (plan rule I1, F6.4): without
-a choice, the backend starting, or a UTC day rolling over, dispatches nothing;
-once the user chose a source, it scans daily. The dashboard's "Scan now" always works.
+Since issue #344 (owner 2026-12-05: unofficial sources "always on") no user choice gates a source:
+the HelloWork scan is ``run_once_per_day`` until the automatic runs are removed (issue #344, push B).
+The dashboard's "Scan now" always works.
 The main pipeline (``pipeline_daily``, issue #76) is ``when_profile_saved``: it runs
 daily only once the user saved their own profile, never on the example profile.
 
@@ -41,17 +39,17 @@ def _entries() -> list[dict]:
     return (yaml.safe_load(SHIPPED.read_text(encoding="utf-8")) or {}).get("schedules") or []
 
 
-def test_no_shipped_schedule_runs_automatically() -> None:
+def test_only_the_hellowork_scan_runs_without_a_saved_profile() -> None:
     entries = _entries()
     assert {e["id"] for e in entries} >= {"hellowork_daily"}
     for entry in entries:
         if entry.get("enabled", True):
-            assert entry.get("startup_policy") in (
-                "disabled", "when_opted_in", "when_profile_saved",
-            ), entry["id"]
+            expected = ("run_once_per_day",) if entry["id"] == "hellowork_daily" else (
+                "disabled", "when_profile_saved")
+            assert entry.get("startup_policy") in expected, entry["id"]
 
 
-def test_startup_and_rollover_ticks_dispatch_nothing(tmp_path: Path) -> None:
+def test_startup_and_rollover_ticks_scan_hellowork_once(tmp_path: Path) -> None:
     from src.scheduler.service import SchedulerService
 
     shutil.copy(SHIPPED, tmp_path / "schedules.yaml")
@@ -67,10 +65,10 @@ def test_startup_and_rollover_ticks_dispatch_nothing(tmp_path: Path) -> None:
     storage.close()
 
     svc._tick(is_startup=True)
-    svc._tick(is_startup=False)
+    svc._tick(is_startup=False)            # same day: no second run
     svc.join_dispatches(timeout=5)
 
-    assert handlers["hellowork"].dispatch_calls == []
+    assert len(handlers["hellowork"].dispatch_calls) == 1
 
 
 def test_manual_trigger_still_dispatches(tmp_path: Path) -> None:
@@ -91,25 +89,3 @@ def test_manual_trigger_still_dispatches(tmp_path: Path) -> None:
     assert svc.trigger_manual("hellowork_daily") is not None
     svc.join_dispatches(timeout=5)
     assert len(handler.dispatch_calls) == 1
-
-
-def test_a_chosen_source_scans_once_a_day(tmp_path: Path) -> None:
-    from src.scheduler.service import SchedulerService
-    from src.scheduler.storage import SchedulerStorage
-
-    shutil.copy(SHIPPED, tmp_path / "schedules.yaml")
-    handlers = {"hellowork": _RecordingHandler()}
-    svc = SchedulerService(
-        db_path=str(tmp_path / "scheduler.db"), config_dir=str(tmp_path), handlers=handlers,
-        opted_in=lambda source: source == "hellowork",
-    )
-    storage = SchedulerStorage(str(tmp_path / "scheduler.db"))
-    storage.init_db()
-    storage.seed_from_yaml(tmp_path / "schedules.yaml")
-    storage.close()
-
-    svc._tick(is_startup=True)
-    svc._tick(is_startup=False)            # same day: no second run
-    svc.join_dispatches(timeout=5)
-
-    assert len(handlers["hellowork"].dispatch_calls) == 1

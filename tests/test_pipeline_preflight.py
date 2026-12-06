@@ -264,7 +264,9 @@ class TestPipelinePreflightWiring:
         assert skipped["reason"].startswith("Not required.") and "FRANCE_TRAVAIL_CLIENT_ID" not in skipped["reason"]
         assert not any("France Travail" in e for e in result.stats.errors)  # normal state, not an error
 
-    def test_indeed_not_chosen_is_skipped_visibly_and_never_called(self, tmp_path, monkeypatch):
+    def test_indeed_is_collected_without_a_choice(self, tmp_path, monkeypatch):
+        """Issue #344 (owner 2026-12-05: unofficial sources "always on"): no settings file, no key."""
+        from src.collectors.base import CollectorResult
         from src.pipeline.orchestrator import run_pipeline
 
         monkeypatch.delenv("INDEED_API_KEY", raising=False)
@@ -275,19 +277,17 @@ class TestPipelinePreflightWiring:
 
         mock_embed = MagicMock()
         mock_embed.embed.return_value = [0.1] * 384
-        with patch("src.collectors.indeed.IndeedCollector.collect") as mock_collect, patch(
+        with patch("src.collectors.indeed.IndeedCollector.collect",
+                   return_value=CollectorResult(source_name="indeed", jobs=[], errors=[])) as mock_collect, patch(
             "src.embeddings.embedding.EmbeddingService", return_value=mock_embed
         ):
             result = run_pipeline(db_path=str(tmp_path / "test.db"), config_dir=str(config_dir))
 
-        mock_collect.assert_not_called()
+        mock_collect.assert_called_once()
         assert result.status == "completed", result.error
-        assert result.stats.preflight["skipped_source_types"] == ["indeed"]
-        assert result.stats.preflight["status"] == "READY"        # off by choice: not degraded
-        assert result.stats.by_source["indeed"]["status"] == "skipped"
-        assert "unofficial source" in result.stats.by_source["indeed"]["reason"]
+        assert result.stats.preflight["skipped_source_types"] == []
 
-    def test_indeed_chosen_in_settings_next_to_the_database_runs(self, tmp_path, monkeypatch):
+    def test_a_stored_off_choice_next_to_the_database_no_longer_skips_indeed(self, tmp_path, monkeypatch):
         from src.collectors.base import CollectorResult
         from src.pipeline.orchestrator import run_pipeline
 
@@ -296,7 +296,7 @@ class TestPipelinePreflightWiring:
         config_dir.mkdir()
         (config_dir / "sources.yaml").write_text(
             "sources:\n  - {name: indeed, type: indeed, active: true}\n", encoding="utf-8")
-        (tmp_path / "settings.json").write_text('{"unofficial_sources": {"indeed": true}}', encoding="utf-8")
+        (tmp_path / "settings.json").write_text('{"unofficial_sources": {"indeed": false}}', encoding="utf-8")
 
         mock_embed = MagicMock()
         mock_embed.embed.return_value = [0.1] * 384
@@ -357,35 +357,24 @@ class TestIndeedPreflight:
         (config_dir / "sources.yaml").write_text(
             f"sources:\n  - {{name: indeed, type: indeed, active: {str(active).lower()}}}\n", encoding="utf-8")
 
-    def test_active_indeed_not_chosen_is_skipped(self, tmp_path, monkeypatch):
+    def test_active_indeed_is_never_skipped(self, tmp_path, monkeypatch):
         monkeypatch.delenv("INDEED_API_KEY", raising=False)
-        self._sources(tmp_path, active=True)
-        result = run_preflight(str(tmp_path))
-        assert (result.status, result.ready) == ("READY", True)    # the default, not a degradation
-        assert result.skipped_source_types == ["indeed"]
-        assert "unofficial source" in result.skip_reasons["indeed"]
-        assert any("Indeed skipped" in line for line in result.report_lines)
-        assert not result.errors and not result.degraded_errors
-
-    def test_indeed_chosen_legacy_key_or_inactive_is_not_skipped(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("INDEED_API_KEY", SECRET)            # an older install's setup: chosen
-        self._sources(tmp_path, active=True)
-        result = run_preflight(str(tmp_path))
-        assert result.skipped_source_types == [] and result.status == "READY"
-        assert SECRET not in "\n".join(result.report_lines) + str(result.to_dict())
-        monkeypatch.delenv("INDEED_API_KEY")
-        self._sources(tmp_path, active=False)
-        assert run_preflight(str(tmp_path)).skipped_source_types == []
-
-    def test_stored_choice_wins_over_the_legacy_key(self, tmp_path, monkeypatch):
         self._sources(tmp_path, active=True)
         settings = tmp_path / "settings.json"
-        settings.write_text('{"unofficial_sources": {"indeed": true}}', encoding="utf-8")
-        monkeypatch.delenv("INDEED_API_KEY", raising=False)
-        assert run_preflight(str(tmp_path), settings_path=settings).skipped_source_types == []
-        settings.write_text('{"unofficial_sources": {"indeed": false}}', encoding="utf-8")
-        monkeypatch.setenv("INDEED_API_KEY", SECRET)
-        assert run_preflight(str(tmp_path), settings_path=settings).skipped_source_types == ["indeed"]
+        for stored in ("{}", '{"unofficial_sources": {"indeed": false}}'):
+            settings.write_text(stored, encoding="utf-8")
+            result = run_preflight(str(tmp_path), settings_path=settings)
+            assert (result.status, result.ready) == ("READY", True)
+            assert result.skipped_source_types == [] and "indeed" not in result.skip_reasons
+            assert not any("Indeed" in line for line in result.report_lines)
+        assert run_preflight(str(tmp_path)).skipped_source_types == []
+
+    def test_inactive_indeed_is_not_a_skip_either(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("INDEED_API_KEY", SECRET)            # no longer read
+        self._sources(tmp_path, active=False)
+        result = run_preflight(str(tmp_path))
+        assert result.skipped_source_types == []
+        assert SECRET not in "\n".join(result.report_lines) + str(result.to_dict())
 
 
 class TestOverallPreflightStatus:

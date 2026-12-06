@@ -3,19 +3,16 @@
 # Each entry defines one scheduled background job.
 # The scheduler reads this file on startup and upserts definitions into SQLite.
 #
-# Shipped default: both scans run daily ONLY for a source you chose (startup_policy:
-# when_opted_in, plan rule I1). HelloWork is an unofficial source: off on a
-# fresh install, so a first start never sends queries built from the example profile.
-# You choose a source in data/settings.json ("unofficial_sources": {"hellowork": true});
-# an install that already ran a scan of a source counts as having chosen it. "Scan now"
-# on the dashboard always works.
+# Every configured source is collected (issue #344, ADR 0037): no choice in
+# data/settings.json turns HelloWork off; remove its entry in config/sources.yaml
+# to stop it. "Scan now" on the dashboard always works.
 #
 # startup_policy options:
 #   run_once_per_day  — trigger a run on backend startup if no successful run
 #                       has occurred today (UTC midnight boundary).
 #                       Also re-triggers automatically when a UTC day rolls over
 #                       while the backend is running.
-#   when_opted_in     — run_once_per_day for a source the user chose; disabled otherwise.
+#   when_opted_in     — read as run_once_per_day (the user's choice was removed, issue #344).
 #   when_profile_saved — run_once_per_day once the user saved their own profile
 #                       (config/profile.local.yaml); disabled before.
 #   disabled          — never run automatically (manual trigger only).
@@ -57,7 +54,7 @@ schedules:
     # and src/collectors/hellowork.py). The scheduler auto-triggers a
     # pipeline run after this completes, which snapshots the staged jobs
     # in ~0s (src/api/runner.py) rather than waiting on a live collection.
-    startup_policy: when_opted_in      # daily once HelloWork is chosen; manual before
+    startup_policy: run_once_per_day
     retry_max: 0
     retry_delay_seconds: 300
 

@@ -1092,8 +1092,7 @@ def test_a_stored_linkedin_schedule_is_kept_never_dispatched_and_not_listed(tmp_
                                    "retry_delay_seconds": 300})
     storage.close()
     handler = _FakeHandler()
-    svc = SchedulerService(db_path=tmp_db, config_dir=str(tmp_path), handlers={"hellowork": handler},
-                           opted_in=lambda _s: True)
+    svc = SchedulerService(db_path=tmp_db, config_dir=str(tmp_path), handlers={"hellowork": handler})
     svc._tick(is_startup=True)
     svc.join_dispatches(timeout=5)
 

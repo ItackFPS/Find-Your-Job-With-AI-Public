@@ -92,7 +92,6 @@ def _run_indeed(tmp_path: Path, monkeypatch, profile_yaml: str) -> dict[str, Any
     (config_dir / "filters.yaml").write_text("{}\n", encoding="utf-8")
     (config_dir / "sources.yaml").write_text(
         "sources:\n  - {name: indeed, type: indeed, active: true}\n", encoding="utf-8")
-    (tmp_path / "settings.json").write_text('{"unofficial_sources": {"indeed": true}}', encoding="utf-8")
     result = run_pipeline(db_path=str(tmp_path / "t.db"), config_dir=str(config_dir))
     assert result.status == "completed", result.error
     return _SEEN["config"]

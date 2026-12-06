@@ -17,10 +17,8 @@ that are present but fail to authenticate do not block the run either (#303): an
 outage or a network error is retried briefly, then France Travail is skipped for
 this run with the failure class named (refused credentials, lost subscription,
 outage, network), the run goes ahead DEGRADED and the other sources (France Travail web
-included) still collect. Indeed is an
-unofficial source, off unless the user chose it (``src.app_settings``, plan rule
-I1): when it is off it is skipped with that reason, which is the intended default
-and does not mark the run degraded.
+included) still collect. Indeed, an unofficial source, is collected whenever
+``sources.yaml`` lists it as active (issue #344 removed the user's choice, plan rule I1).
 
 Never raises: any unexpected error while checking is captured as a failed
 status for that integration, since a preflight that crashes is worse than
@@ -61,7 +59,7 @@ class PreflightResult:
     report_lines: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)          # blocking (FAILED) reasons
     degraded_errors: list[str] = field(default_factory=list)  # non-blocking (DEGRADED) reasons
-    # Source types the run must not collect from (an unconfigured France Travail or Indeed).
+    # Source types the run must not collect from (an unconfigured France Travail).
     skipped_source_types: list[str] = field(default_factory=list)
     # Why each of them is skipped, and what to set up (source type -> sentence).
     skip_reasons: dict[str, str] = field(default_factory=dict)
@@ -87,11 +85,11 @@ def run_preflight(config_dir: str = "config", settings_path: str | Path | None =
     for this run too (status DEGRADED), without counting as a run error, so a
     fresh install can still collect from the sources that need no account.
 
-    ``settings_path``: the app settings file (``data/settings.json``) holding the user's
-    choice of unofficial sources; None reads no file (the legacy setup alone decides).
+    ``settings_path``: the app settings file (``data/settings.json``). No longer read since issue
+    #344 (no stored choice turns a source off); kept so the callers need no edit.
     """
+    del settings_path
     ft = _check_france_travail(config_dir)
-    indeed_off = _indeed_not_chosen(config_dir, settings_path)
 
     ft_unconfigured = ft.status == "CONFIG_MISSING"
     ft_auth_failed = ft.status == "AUTH_FAILED"
@@ -107,9 +105,6 @@ def run_preflight(config_dir: str = "config", settings_path: str | Path | None =
     if ft_auth_failed:
         skip_reasons["france_travail"] = FT_AUTH_SKIP_REASONS.get(
             ft.reason_key or "ft_auth_failed", FT_AUTH_SKIP_REASONS["ft_auth_failed"])
-    if indeed_off:
-        skip_reasons["indeed"] = _INDEED_OFF
-
 
     # An unconfigured France Travail API is the normal state of a new install (D4, ADR 0028): it is
     # listed as skipped with skip_reasons, and is not an error of the run. A failed login is.
@@ -125,10 +120,6 @@ def run_preflight(config_dir: str = "config", settings_path: str | Path | None =
     result.report_lines = _format_report(result)
     return result
 
-
-# ---------------------------------------------------------------------------
-# Indeed
-# ---------------------------------------------------------------------------
 
 _FT_API_RESTRICTED = (
     "Not required. The France Travail API is restricted and has no access set up here; "
@@ -163,25 +154,6 @@ FT_AUTH_SKIP_REASONS: dict[str, str] = {
 # Waits before re-trying a token request that failed for a transient reason (outage, network).
 _TRANSIENT_RETRY_DELAYS: tuple[float, ...] = (5.0, 15.0)
 
-_INDEED_OFF = (
-    "Indeed is off. It is an unofficial source (Indeed has no public API), so it only "
-    "runs if you choose it, in Settings › Sources; the other sources still run."
-)
-
-
-def _indeed_not_chosen(config_dir: str, settings_path: str | Path | None) -> bool:
-    """An active Indeed source the user has not chosen (plan rule I1): configured, but off by the
-    single rule of src/source_enablement.py (Phase B B4-A)."""
-    from src.discovery.registry import SourceRegistry
-    from src.source_enablement import source_enabled
-
-    try:
-        registry = SourceRegistry(config_path=str(Path(config_dir) / "sources.yaml"))
-    except Exception as exc:  # noqa: BLE001 — preflight must never raise
-        logger.warning("Preflight: could not read sources.yaml: %s", exc)
-        return False
-    active = any(s.get("type") == "indeed" and s.get("active", True) for s in registry.all_sources)
-    return active and not source_enabled("indeed", config_dir, settings_path)
 
 
 # ---------------------------------------------------------------------------
@@ -306,8 +278,6 @@ def _format_report(result: PreflightResult) -> list[str]:
                 "  → France Travail is skipped for this run; the other sources still run. "
                 "Add the credentials to .env, or set active: false in sources.yaml."
             )
-    if "indeed" in result.skip_reasons:
-        lines.append(f"○ Indeed skipped: {result.skip_reasons['indeed']}")
 
     lines.append("")
     lines.append(f"Preflight: {result.status}")

@@ -74,7 +74,7 @@ class CollectorValidation:
 # Shared by every collector: the one enablement rule and the source contract.
 _ENABLEMENT = Criterion(evidence=(
     "tests/test_collection_always_on.py::test_fresh_settings_file_collects_every_configured_source",
-    "tests/test_source_enablement.py::test_a_switchable_source_is_on_only_when_configured_and_chosen",
+    "tests/test_source_enablement.py::test_a_switchable_source_is_on_when_configured",
     "tests/test_source_enablement.py::test_a_switched_off_source_is_not_reinjected_into_a_run",
 ))
 _ISOLATION = (

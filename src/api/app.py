@@ -229,34 +229,13 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     handlers[PIPELINE_SOURCE_ID] = PipelineHandler(
         runner=application.state.runner, db_path=db_path, shutdown_event=scanner_shutdown_event,
     )
-    # HelloWork scans daily only once chosen (plan rule I1, F6.4): the stored choice.
-    # An install that scanned them before 2.0 has that observed choice stored once, now; a
-    # scan started by hand later never turns daily scans on.
-    from src.app_settings import background_settings, record_observed_choices
-    from src.source_enablement import source_enabled
-
-    try:
-        observed = record_observed_choices(Path(application.state.settings_path), {
-            name: staging is not None and bool(staging.list_scan_runs(limit=1))
-            for name, staging in (("hellowork", hw_staging),)})
-        if observed:
-            logger.info("Unofficial sources already scanned by this install, kept as chosen: %s",
-                        ", ".join(observed))
-    except Exception as exc:  # noqa: BLE001 — a settings write must never stop the backend
-        logger.warning("Could not record the sources this install already scanned: %s", exc)
-
-    def _opted_in(source_id: str) -> bool:
-        # The single rule of src/source_enablement.py (Phase B B4-A): the choice AND the config.
-        return source_enabled(source_id, application.state.config_dir, application.state.settings_path)
-
-    # Settings › Sources reads the same rule (src/source_enablement.py) for "collected" (issue #82).
+    from src.app_settings import background_settings
 
     scheduler = SchedulerService(
         db_path=db_path,
         config_dir=config_dir,
         handlers=handlers,
         pipeline_runner=application.state.runner,
-        opted_in=_opted_in,
         # Daily runs at the user's local time, switchable (issue #80).
         background=lambda: background_settings(Path(application.state.settings_path)),
     )

@@ -67,6 +67,7 @@ FT_NOT_SET_UP = {"status": "skipped", "reason_key": "ft_api_restricted"}
     ({"france-travail": {"status": "skipped", "reason_key": "ft_outage"}, "web": OK}, "partial"),
     # a source never set up (fresh install) does not change the outcome
     ({"france-travail": FT_NOT_SET_UP, "web": OK}, "successful"),
+    # keys an older version stored in its runs (Indeed off, the freeze; removed by #344)
     ({"indeed": {"status": "skipped", "reason_key": "indeed_off"}, "web": OK}, "successful"),
     ({"hellowork": {"status": "skipped", "reason_key": "frozen"}, "web": OK}, "successful"),
     # nothing else succeeded: still no successful source

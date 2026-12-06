@@ -75,9 +75,8 @@ sources:
     # Read through python-jobspy (MIT), which ships the client of Indeed's iOS app
     # (src/collectors/indeed.py, plan F6.3). No key to set.
     #
-    # Unofficial source, opt-in (plan rule I1): the preflight skips it unless the user
-    # chose it (data/settings.json, unofficial_sources.indeed: true; an older install
-    # that set INDEED_API_KEY counts as having chosen it).
+    # Unofficial source, collected like the others (issue #344, ADR 0037). To stop it,
+    # set active: false here.
     #
     # Terms: automated access is prohibited by Indeed ToS.  Use only for personal,
     # local, research purposes.

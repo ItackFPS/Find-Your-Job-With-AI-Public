@@ -1,24 +1,22 @@
 """Is this source on? One answer for every consumer (Phase B B4-A, finding P-001; owner decision D1).
 
-Before this module each consumer asked its own question: the Settings switch read the user's choice
-in ``data/settings.json``, the HelloWork adapter
-only checked that ``config/sources.yaml`` named the source, and the scheduler read the choice alone.
-Turning HelloWork off in Settings therefore stopped the scans but its stored offers were still
-re-injected, scored and listed in every run.
+Before this module each consumer asked its own question, so a source could stop being scanned while
+its stored offers were still re-injected, scored and listed in every run.
 
-The rule, for every source:
+The rule, for every source: a source is on when its configuration provides it.
 
-* an official source is on when ``sources.yaml`` lists it as ``active``;
-* a user-switchable source (:data:`src.app_settings.UNOFFICIAL_CHOICE_SOURCES`) is on when its
-  configuration provides it AND the user chose it (``src.app_settings.unofficial_source_enabled``):
-  HelloWork through its ``sources.yaml``
-  entry (kept ``active: false`` on purpose, because its own scanner collects it outside the pipeline),
-  Indeed through its ``sources.yaml`` entry being ``active``.
+* an official source, and Indeed, when ``sources.yaml`` lists it as ``active``;
+* HelloWork when ``sources.yaml`` lists it (its entry is kept ``active: false`` on purpose, because
+  its own scanner collects it outside the pipeline).
 
-Owner decision D1 (2026-11-14): while a user-switchable source is off, its stored offers are hidden.
+Issue #344 (owner 2026-12-05/06, ADR 0037) removed the user's choice for the unofficial sources (plan
+rule I1): no value stored in ``data/settings.json`` turns a configured source off. The expert opt-out
+is the configuration: Indeed ``active: false``, or no ``hellowork`` entry.
+
+Owner decision D1 (2026-11-14): while a source is off, its stored offers are hidden.
 They are not re-injected into a run, not scored and not listed. Nothing is deleted, and an offer the
-user saved or has in the application tracker (``jobs.application_status``) stays listed. Turning
-the source back on brings the stored offers back.
+user saved or has in the application tracker (``jobs.application_status``) stays listed. Configuring
+the source again brings the stored offers back.
 
 Issue #253 (owner decisions 2026-11-16) extends this to every source and supersedes two earlier
 clauses: every run carries forward the stored active offers of every source that is on
@@ -26,7 +24,7 @@ clauses: every run carries forward the stored active offers of every source that
 source that returns nothing no longer empties its part of the list (this replaces OQ-3's "replace
 the list"); and an offer not collected for ``expire_after_days_unseen`` days expires, HelloWork
 included (this replaces D1's "no age-based expiry for staged sources"). A source that is
-off for any reason (inactive in ``sources.yaml``, a removed type, the user's switch) has its stored
+off for any reason (inactive or missing in ``sources.yaml``, a removed type) has its stored
 offers hidden by the same rule (:func:`disabled_sources`).
 
 
@@ -41,6 +39,10 @@ import logging
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# The unofficial sources a user turns off in config/sources.yaml (README): they stay *known* when
+# their entry is removed, so their stored offers are hidden (D1) instead of becoming "unknown".
+CONFIG_OPT_OUT_SOURCES: tuple[str, ...] = ("hellowork", "indeed")
 
 
 def settings_path_for(db_path: str | Path) -> Path:
@@ -64,7 +66,7 @@ def _sources_yaml_entry(config_dir: str | Path, source: str) -> dict | None:
 
 
 def source_configured(source: str, config_dir: str | Path) -> bool:
-    """Whether the configuration provides ``source`` (its part of the rule, without the user's choice)."""
+    """Whether the configuration provides ``source``: the whole rule (see the module docstring)."""
     entry = _sources_yaml_entry(config_dir, source)
     if entry is None:
         return False
@@ -74,23 +76,20 @@ def source_configured(source: str, config_dir: str | Path) -> bool:
 
 
 def source_enabled(source: str, config_dir: str | Path, settings_path: str | Path | None) -> bool:
-    """The single answer to "is ``source`` on", used by every consumer (see the module docstring)."""
-    from src.app_settings import UNOFFICIAL_CHOICE_SOURCES, unofficial_source_enabled
+    """The single answer to "is ``source`` on", used by every consumer (see the module docstring).
 
-    if not source_configured(source, config_dir):
-        return False
-    if source not in UNOFFICIAL_CHOICE_SOURCES:
-        return True
-    return unofficial_source_enabled(Path(settings_path) if settings_path else None, source)
+    ``settings_path`` is no longer read (issue #344: no stored choice turns a source off); it is kept
+    for one release so the call sites need no edit."""
+    del settings_path
+    return source_configured(source, config_dir)
 
 
 def _known_sources(config_dir: str | Path) -> set[str]:
     """Every source name the configuration knows: the ``sources.yaml`` entries (retired types are
-    set aside by the registry) plus the user-switchable sources, whatever their state."""
-    from src.app_settings import UNOFFICIAL_CHOICE_SOURCES
+    set aside by the registry) plus :data:`CONFIG_OPT_OUT_SOURCES`, whatever their state."""
     from src.discovery.registry import SourceRegistry
 
-    names = set(UNOFFICIAL_CHOICE_SOURCES)
+    names = set(CONFIG_OPT_OUT_SOURCES)
     path = Path(config_dir) / "sources.yaml"
     if path.exists():
         try:
@@ -124,7 +123,8 @@ def enabled_sources(config_dir: str | Path, settings_path: str | Path | None) ->
 
 def disabled_sources(config_dir: str | Path, settings_path: str | Path | None) -> set[str]:
     """The sources that are off now, whatever the reason (issue #253): a known source that is not
-    on (inactive in ``sources.yaml``, a user-switchable source switched off or not configured), a
+    on (inactive in ``sources.yaml``, or an opt-out source whose entry is inactive or removed), a
+
     ``sources.yaml`` entry of a removed type, and the retired types (RemoteOK, Jobicy, We Work
     Remotely). Their stored offers are hidden from the lists, except saved or tracked ones. A name
     the configuration does not know at all is not counted: its offers are never carried into a run,
@@ -134,14 +134,3 @@ def disabled_sources(config_dir: str | Path, settings_path: str | Path | None) -
     known = _known_sources(config_dir)
     return (known - enabled_sources(config_dir, settings_path)) | set(RETIRED_SOURCE_TYPES) \
         | _removed_type_sources(config_dir)
-
-
-def switched_off_sources(config_dir: str | Path, settings_path: str | Path | None) -> set[str]:
-    """The user-switchable sources that are off now: their stored offers are hidden (D1).
-
-    Stored offers carry the source's name (``jobs.source``), which for these sources is the same
-    string as the switch (``hellowork``, ``indeed``). The list itself hides the offers
-    of every source outside :func:`enabled_sources` (issue #253)."""
-    from src.app_settings import UNOFFICIAL_CHOICE_SOURCES
-
-    return {s for s in UNOFFICIAL_CHOICE_SOURCES if not source_enabled(s, config_dir, settings_path)}

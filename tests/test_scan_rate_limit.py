@@ -158,8 +158,7 @@ def test_scheduler_waits_out_the_cooldown_and_counts_no_failure(tmp_path):
                                "startup_policy": "when_opted_in", "retry_max": 0, "retry_delay_seconds": 300})
     storage.close()
     handler = _Handler()
-    svc = SchedulerService(db_path=db, config_dir=str(tmp_path), handlers={"hellowork": handler},
-                           opted_in=lambda s: True)
+    svc = SchedulerService(db_path=db, config_dir=str(tmp_path), handlers={"hellowork": handler})
 
     svc._tick()
     svc.join_dispatches(timeout=5)
@@ -180,7 +179,9 @@ def test_scheduler_waits_out_the_cooldown_and_counts_no_failure(tmp_path):
     assert handler.calls == 2
 
 
-def test_not_chosen_source_is_never_dispatched(tmp_path):
+def test_a_former_when_opted_in_schedule_runs_without_a_choice(tmp_path):
+    """Issue #344 (owner 2026-12-05: unofficial sources "always on"): a stored ``when_opted_in``
+    definition reads as ``run_once_per_day``; no user choice is asked for."""
     from src.scheduler.service import SchedulerService
     from src.scheduler.storage import SchedulerStorage
 
@@ -194,48 +195,19 @@ def test_not_chosen_source_is_never_dispatched(tmp_path):
     svc = SchedulerService(db_path=db, config_dir=str(tmp_path), handlers={"hellowork": handler})
     svc._tick(is_startup=True)
     svc.join_dispatches(timeout=5)
-    assert handler.calls == 0
+    assert handler.calls == 1
 
 
-def test_opt_in_reads_the_stored_choice_then_the_scan_history(tmp_path, monkeypatch):
-    from src.app_settings import unofficial_source_enabled
-
-    settings = tmp_path / "settings.json"
-    assert unofficial_source_enabled(settings, "hellowork") is False
-    assert unofficial_source_enabled(settings, "hellowork", used_before=True) is True     # observed choice
-    settings.write_text('{"unofficial_sources": {"hellowork": false}}', encoding="utf-8")
-    assert unofficial_source_enabled(settings, "hellowork", used_before=True) is False    # stored choice wins
-
-
-def test_a_1x_scan_history_counts_as_chosen_once_then_never_again(tmp_path):
-    """Plan rule I1: an install that scanned HelloWork before 2.0 keeps its daily scans (the
-    observed choice is stored, with its date). After that, a scan started by hand ("Run now",
-    the Dashboard) is not a choice: daily scans start only once the source is turned on."""
-    from src.app_settings import (record_observed_choices, unofficial_source_chosen_at,
-                                  unofficial_source_enabled)
-
-    upgraded = tmp_path / "upgraded.json"
-    assert record_observed_choices(upgraded, {"hellowork": True, "indeed": False}) == ["hellowork"]
-    assert unofficial_source_enabled(upgraded, "hellowork") is True
-    assert unofficial_source_chosen_at(upgraded, "hellowork") is not None
-    assert unofficial_source_enabled(upgraded, "indeed") is False
-
-    fresh = tmp_path / "fresh.json"
-    assert record_observed_choices(fresh, {"hellowork": False}) == []           # first start of 2.0
-    # later, the user ran one HelloWork scan by hand: the next start records nothing
-    assert record_observed_choices(fresh, {"hellowork": True}) == []
-    assert unofficial_source_enabled(fresh, "hellowork") is False
-
-
-def test_startup_records_the_observed_choices_in_the_apps_own_settings(isolated_app, tmp_path):
-    """The lifespan runs record_observed_choices once, on app.state.settings_path (a temp file
-    here, never the checkout's data/settings.json)."""
+def test_startup_records_no_observed_choice(isolated_app, tmp_path):
+    """The lifespan no longer writes an observed choice (issue #344) into the app's own settings
+    (a temp file here, never the checkout's data/settings.json)."""
     import json
 
     from fastapi.testclient import TestClient
 
     with TestClient(isolated_app):
         pass
-    stored = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
-    assert stored.get("unofficial_sources_observed_at")
-    assert "hellowork" not in stored.get("unofficial_sources", {})      # no scan history in this DB
+    path = tmp_path / "settings.json"
+    stored = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    assert "unofficial_sources_observed_at" not in stored
+    assert "unofficial_sources" not in stored

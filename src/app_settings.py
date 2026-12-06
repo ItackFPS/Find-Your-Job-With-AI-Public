@@ -5,12 +5,9 @@ built from, and changing it creates a new strategy version). Today it holds the 
 notification categories the user opted into; the tray app reads them through
 ``GET /api/settings/notifications`` before each Windows notification.
 
-It also holds the user's choice for each *unofficial* source (``unofficial_sources``, plan rule
-I1, F6.3/F6.4: Indeed, HelloWork): off on a fresh install, chosen in Settings ›
-Sources. An install that set Indeed up the old way (``INDEED_API_KEY``) counts as having chosen
-it; one that ran HelloWork scans before 2.0 has that observed choice stored once, at
-its first 2.0 start (``record_observed_choices``), so a scan started by hand later is never
-taken for a choice.
+It no longer holds a choice for the *unofficial* sources (Indeed, HelloWork): issue #344 (owner
+2026-12-05/06, ADR 0037) made every configured source collected. The ``unofficial_sources*`` keys an
+older install wrote stay in the file, unread.
 
 And the background collection (``background``, issue #80, owner decision R-Q3): ``enabled``
 (default on) stops every automatic scan and search when false; ``daily_time`` ("HH:MM", local
@@ -36,7 +33,6 @@ import json
 import os
 import threading
 from collections.abc import Mapping
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -96,89 +92,6 @@ def update_notification_settings(path: Path, changes: Mapping[str, Any]) -> dict
         tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
         os.replace(tmp, path)
     return merged
-
-
-# Unofficial sources (plan rule I1): off unless chosen. When no choice is stored, an install
-# that already set the source up the old way (this environment variable) counts as opted in.
-UNOFFICIAL_LEGACY_ENV: dict[str, str] = {"indeed": "INDEED_API_KEY"}
-
-
-# The unofficial sources the user turns on or off in Settings › Sources (F6.5, issue #82).
-UNOFFICIAL_CHOICE_SOURCES: tuple[str, ...] = ("hellowork", "indeed")
-
-
-def set_unofficial_source(path: Path, source: str, enabled: bool, now: datetime | None = None) -> dict[str, Any]:
-    """Store the user's choice for the unofficial ``source`` and when it was made
-    (``unofficial_sources.<source>``, ``unofficial_sources_chosen_at.<source>``, ISO UTC).
-    Returns ``{"enabled", "chosen_at"}``. Raises ValueError for another source or a
-    non-boolean. Other settings in the file are kept."""
-    if source not in UNOFFICIAL_CHOICE_SOURCES:
-        raise ValueError(f"not an unofficial source: {source}")
-    if not isinstance(enabled, bool):
-        raise ValueError("enabled takes true or false")
-    chosen_at = (now or datetime.now(UTC)).astimezone(UTC).isoformat(timespec="seconds")
-    with _lock:
-        data = _read(path)
-        for key, value in (("unofficial_sources", enabled), ("unofficial_sources_chosen_at", chosen_at)):
-            section = data.get(key)
-            section = section if isinstance(section, dict) else {}
-            section[source] = value
-            data[key] = section
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, path)
-    return {"enabled": enabled, "chosen_at": chosen_at}
-
-
-def unofficial_source_chosen_at(path: Path | None, source: str) -> str | None:
-    """When the user last chose to turn ``source`` on or off (ISO UTC), or None."""
-    stored = _read(path).get("unofficial_sources_chosen_at") if path is not None else None
-    value = stored.get(source) if isinstance(stored, dict) else None
-    return value if isinstance(value, str) else None
-
-
-def unofficial_source_choice(path: Path | None, source: str) -> bool | None:
-    """The stored choice for the unofficial ``source`` (``unofficial_sources.<source>``), or
-    None when the user has not chosen (or ``path`` is None)."""
-    stored = _read(path).get("unofficial_sources") if path is not None else None
-    if isinstance(stored, dict) and isinstance(stored.get(source), bool):
-        return bool(stored[source])
-    return None
-
-
-def record_observed_choices(path: Path, used_before: Mapping[str, bool], now: datetime | None = None) -> list[str]:
-    """Once per install: store as chosen each unofficial source that ``used_before`` says
-    this install already scanned and that has no stored choice (a 1.x install, plan rule I1),
-    then mark it done (``unofficial_sources_observed_at``) so later scans count for nothing.
-    Returns the sources recorded."""
-    with _lock:
-        if _read(path).get("unofficial_sources_observed_at"):
-            return []
-    recorded = [source for source, used in sorted(used_before.items())
-                if used and source in UNOFFICIAL_CHOICE_SOURCES and unofficial_source_choice(path, source) is None]
-    for source in recorded:
-        set_unofficial_source(path, source, True, now)
-    with _lock:
-        data = _read(path)
-        data["unofficial_sources_observed_at"] = (now or datetime.now(UTC)).astimezone(UTC).isoformat(timespec="seconds")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, path)
-    return recorded
-
-
-def unofficial_source_enabled(path: Path | None, source: str, *, used_before: bool = False) -> bool:
-    """Whether the user chose to collect from the unofficial ``source``. The stored choice
-    wins; else the legacy setup (``UNOFFICIAL_LEGACY_ENV``) or ``used_before`` (the caller
-    knows the install already ran this source: an observed choice, plan rule I1); else off.
-    ``path`` None (no settings file known, e.g. a test): only the legacy signals count."""
-    choice = unofficial_source_choice(path, source)
-    if choice is not None:
-        return choice
-    env = UNOFFICIAL_LEGACY_ENV.get(source)
-    return used_before or bool(env and os.environ.get(env, "").strip())
 
 
 BACKGROUND_DEFAULTS: dict[str, Any] = {"enabled": True, "daily_time": "08:00"}

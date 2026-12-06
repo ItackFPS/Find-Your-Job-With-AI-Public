@@ -5,8 +5,8 @@ GraphQL endpoint of Indeed's iOS app, and python-jobspy (MIT licence) ships the 
 track key and schema changes, so this project handles no Indeed credential and the user
 configures nothing.
 
-Access class ``unofficial``, opt-in (plan rule I1): the preflight skips Indeed unless the
-user turned it on (``src.app_settings.unofficial_source_enabled``).
+Access class ``unofficial``. Collected whenever ``config/sources.yaml`` lists it as active
+(issue #344, ADR 0037: the opt-in of plan rule I1 was removed).
 
 Query strategy:
   One ``jobspy.scrape_jobs`` call per configured query (keyword + location) and per

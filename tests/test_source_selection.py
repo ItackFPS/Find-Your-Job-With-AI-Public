@@ -105,11 +105,10 @@ def test_a_network_outage_moves_no_breaker_and_is_reported(tmp_path: Path) -> No
 
 def test_fixed_skip_reasons_carry_a_key_for_the_interface():
     # Phase B B11: the English reason reached the French UI; the key lets it be translated.
-    from src.pipeline.preflight import _FT_API_RESTRICTED, _INDEED_OFF
+    from src.pipeline.preflight import _FT_API_RESTRICTED
     from src.pipeline.source_selection import reason_key
 
     assert reason_key(_FT_API_RESTRICTED) == "ft_api_restricted"
-    assert reason_key(_INDEED_OFF) == "indeed_off"
     assert reason_key(REMOVED_SOURCE_TYPES["wttj"]) == "removed"
     assert reason_key("HTTP 403 from the site") is None
 
