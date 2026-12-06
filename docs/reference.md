@@ -123,7 +123,7 @@ class. A shared retry/backoff/rate-limit layer lives in `src/collectors/base.py`
 | Source | Type | Method | Auth | Status |
 |---|---|---|---|---|
 | France Travail | `france_travail` | Official REST API (OAuth2) | `FRANCE_TRAVAIL_CLIENT_ID`/`SECRET` | **Active** — exhaustive pagination, bounded concurrency (`max_workers`, default 4) |
-| Indeed | `indeed` | Unofficial (Indeed's mobile API, read through python-jobspy) | none; opt-in: `unofficial_sources.indeed` in `data/settings.json` (an older `INDEED_API_KEY` counts as opted in) | **Active when chosen** — jobspy pages each query |
+| Indeed | `indeed` | Unofficial (Indeed's mobile API, read through python-jobspy) | none; on when `active: true` in `config/sources.yaml` (ADR 0037: no opt-in) | **Active** — jobspy pages each query |
 | Bundesagentur für Arbeit | `bundesagentur` | REST API | None | Disabled — Germany-only; every result fails this project's location filter |
 | Arbetsförmedlingen | `arbetsformedlingen` | REST API | None | Disabled — Sweden-only, same reason |
 | HelloWork | `hellowork` | HTML + JSON-LD scraping | None | Disabled in the main registry — production HelloWork collection happens through the separate scanner below |
@@ -149,7 +149,7 @@ checkpoint/resume logic:
 
 | Scanner | Config | Notes |
 |---|---|---|
-| **HelloWork** (`src/hellowork/scanner.py`) | — | Runs on its own daily schedule once chosen (`when_opted_in`), decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/pause`, `/resume`, `/scans`); a scan can be paused and resumed from its last checkpoint |
+| **HelloWork** (`src/hellowork/scanner.py`) | — | Runs on its own daily schedule (`run_once_per_day`) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/pause`, `/resume`, `/scans`); a scan can be paused and resumed from its last checkpoint |
 
 The scanner writes to its own staging tables; a `StagedSourceAdapter` bridges its
 output back into the main pipeline as a regular source.

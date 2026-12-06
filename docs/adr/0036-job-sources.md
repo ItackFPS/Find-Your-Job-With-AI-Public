@@ -1,6 +1,8 @@
 # 0036 — Job sources: France Travail first, unofficial sources opt-in, EURES, LinkedIn and Jooble out
 
 Status: accepted (owner decisions of 2026-11-23 and 2026-11-24 on issue #259, recorded 2026-11-30).
+Amended by [0037](0037-every-source-on-manual-searches-simpler-privacy.md) (2026-12-06): Indeed and HelloWork
+are on whenever `config/sources.yaml` provides them; the opt-in and Settings › Sources are gone.
 Reuses the findings of draft ADR 0031 (PR #194, never merged; numbers 0030 and 0031 stay unused).
 
 ## Context

@@ -1,7 +1,8 @@
-# Collector validation before leaving the collection freeze
+# Collector validation
 
-Status: Phase B B8-G, 2026-11-15. Owner decision D7 and ADR 0032 keep every external collector off until it
-passes its own validation and the owner approves its reactivation. This page says what "its own validation"
+Status: Phase B B8-G, 2026-11-15. Since issue #344 (ADR 0037, superseding ADR 0032) the collection freeze is
+deleted and validation no longer gates collection: every configured source is collected. This page stays as
+the record of what each collector was checked against (owner decision D7), and says what "its own validation"
 means. The list itself is code: `src/collectors/validation.py` (`python -m src.collectors.validation` prints
 it), and `tests/test_collector_validation.py` keeps it complete and checks that every test it cites exists.
 
@@ -17,7 +18,7 @@ They are the ones D7 names. Each one is judged on three kinds of evidence.
 | deduplication | the same offer is kept once, within a query, across queries and across runs |
 | pagination | the collector stops at the end of a listing, respects its page cap and says why it stopped |
 | error handling | HTTP errors, network failures and malformed answers are reported, never raised, and do not stop the run |
-| source enablement | the collector runs only when the freeze allows it and the user turned it on (one rule, B4-A) |
+| source enablement | the collector runs when its configuration provides it (one rule, B4-A; ADR 0037) |
 | access rules | robots.txt, crawl delay, request cap, credentials and terms of use are respected |
 
 Evidence kinds:
@@ -51,7 +52,7 @@ yet; **open** = open item.
 | bundesagentur | ok + S | ok | none | ok | **open** | ok | ok | **open** |
 | arbetsformedlingen | ok + S | ok | none | ok | **open** | ok | ok | ok |
 
-Not configured (frozen, validation not started): greenhouse, lever, smartrecruiters, workingnomads, remote,
+Not configured (no source configured, validation not started): greenhouse, lever, smartrecruiters, workingnomads, remote,
 rss. RemoteOK, Jobicy and We Work Remotely are removed (owner decision D10). EURES and LinkedIn are removed
 (owner decision, 2026-11-24).
 
@@ -94,7 +95,7 @@ EURES reads deeper (500 collected, 10 requests), Indeed 1,879 collected, 0 error
 secret appears nowhere in the log. That the outcome stays `successful` with France Travail skipped is a
 reporting gap (#321).
 
-Accepted by the owner: Indeed's terms-of-use risk (opt-in source; its switch states the risk; the first 403
+Accepted by the owner: Indeed's terms-of-use risk (stated in the README since ADR 0037; the first 403
 or 429 stops the run's searches). France Travail API access is granted to the installation (the owner's own
 credentials).
 
@@ -126,8 +127,8 @@ Coverage limits, recorded and accepted with this validation:
   occupation page and searches nothing: the run says so (`skipped`, with the reason), it is not a failure. A
   user picks an occupation on the Profile page; profiles without one get nothing from this source.
 
-This change only adds `france_travail_web` to `VALIDATED_COLLECTORS`; the user still turns it back on in
-Settings › Sources.
+This change only added `france_travail_web` to `VALIDATED_COLLECTORS` (since ADR 0037 the list is a record and
+turns nothing on).
 
 ## Limits
 

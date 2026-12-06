@@ -1,7 +1,8 @@
 # 0032 — Collection is frozen until each collector is validated and turned back on by the user
 
-Status: accepted (2026-11-14, owner decision D7 of the Phase B plan). Temporary: it ends collector by
-collector, never all at once and never through an update.
+Status: superseded by [0037](0037-every-source-on-manual-searches-simpler-privacy.md) (2026-12-06, issue
+#344: the freeze is deleted). Was: accepted (2026-11-14, owner decision D7 of the Phase B plan). Temporary: it
+ends collector by collector, never all at once and never through an update.
 
 ## Context
 The Phase A audit and its A2 validation found that several collectors do not work as intended

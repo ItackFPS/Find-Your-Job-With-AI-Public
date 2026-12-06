@@ -56,7 +56,7 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | Decision journal: an auditable record per job and run, accepted and rejected ([ADR 0008](docs/adr/0008-decision-journal.md)) | ✅ default-on |
 | Web dashboard (FastAPI + React): runs, jobs, explanations, review queue, stats, profile editor | ✅ |
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
-| HelloWork background scanner with pause/resume | ✅ opt-in; daily once chosen, stop on a 429 and resume after a cooldown |
+| HelloWork background scanner with pause/resume | ✅ on when configured; daily, stop on a 429 and resume after a cooldown |
 | Background scheduler (recurring scans/runs) | ✅ config-gated |
 | Feedback journal, disagreement/abstention review queue ([ADR 0009](docs/adr/0009-feedback-journal.md), [0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
 | Local-LLM enrichment and LLM eligibility gate | ⚙️ backend only, **off**, no control in the 2.0 interface; setup comes in 2.1 ([ADR 0028](docs/adr/0028-release-2.0-before-occupation-layers.md)) |
@@ -65,7 +65,7 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
-| First-run setup: language, your search, sources, matching model, daily search | ✅ no terminal, resumable |
+| First-run setup: your search, daily search | ✅ no terminal, resumable |
 
 ---
 
@@ -122,12 +122,10 @@ is collected on its own. To turn off only the daily search, set `startup_policy:
 
 #### Job scans (HelloWork)
 
-The shipped config has one background scanner, **off until you choose it**: on a fresh
-install, starting the backend collects nothing. A scan starts when you press **Scan now** on
-its dashboard card (and can be paused there). HelloWork is read by
-fetching its job pages (about 30 minutes, one request per job). Once you have run it, or
-chosen it in `data/settings.json` (`"unofficial_sources": {"hellowork": true}`), it also scans
-once a day in the background. If the site answers "too many requests" (HTTP 429), the scan
+The shipped config has one background scanner, HelloWork, on because `config/sources.yaml`
+lists it (ADR 0037: no opt-in). It scans once a day in the background, and a scan also starts
+when you press **Scan now** on its dashboard card (and can be paused there). HelloWork is read by
+fetching its job pages (about 30 minutes, one request per job). If the site answers "too many requests" (HTTP 429), the scan
 stops at once, waits (1 h, then 2 h, … up to 24 h) and resumes from where it stopped, slowly
 at first. It sends search queries built from
 your profile, so fill in the **Profile** page first — see
@@ -138,10 +136,9 @@ To change this, edit these files, then restart the backend:
 
 | You want | Setting |
 |---|---|
-| A daily scan only for the sources you chose (shipped default) | `config/schedules.yaml`: `startup_policy: when_opted_in` |
-| A scan at every start, then once per UTC day, chosen or not | same entries: `startup_policy: run_once_per_day` |
+| A scan at every start, then once a day (shipped default) | `config/schedules.yaml`: `startup_policy: run_once_per_day` |
 | Manual scans only | same entries: `startup_policy: disabled` |
-| Never scan HelloWork in the background | `data/settings.json`: `"unofficial_sources": {"hellowork": false}` |
+| Indeed off | `config/sources.yaml`: `active: false` on the `indeed` entry |
 | HelloWork off entirely (no automatic or manual scan) | `config/sources.yaml`: delete the `- name: hellowork` entry (its `active: false` only keeps it out of pipeline runs; it does not stop the scanner) |
 
 The schedule settings are re-read from `config/schedules.yaml` at every start; the file
@@ -442,6 +439,12 @@ issue for a security problem.
 - Some collectors use unofficial endpoints or scraping (Indeed's mobile API,
   HelloWork pages). Sites change, block automated access, or forbid it
   in their terms: check each site's terms before enabling a source.
+- Indeed and HelloWork are collected by default (ADR 0037). Neither offers access for
+  applications, and Indeed's terms forbid automated access: either site may block the
+  app for a while (the app then stops asking it and tries again later). Use them for
+  personal, local job searching only. To stop one, set `active: false` on the `indeed`
+  entry or delete the `hellowork` entry in `config/sources.yaml`; an edited file is kept
+  across updates.
 - APEC and Welcome to the Jungle were removed in 2.0: their bot protection (a CAPTCHA,
   a firewall) blocks automated requests, and the app never tries to get round it. Offers
   they collected before stay in your history. A `config/sources.yaml` from 1.x that still
