@@ -130,5 +130,4 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 markers = [
     "network: test requires live external network access (skip by default with -m 'not network')",
-    "collection_freeze: test runs with the collection freeze enforced (src/collectors/freeze.py)",
 ]

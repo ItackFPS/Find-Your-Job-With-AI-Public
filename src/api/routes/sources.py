@@ -136,7 +136,8 @@ def sources_overview(request: Request) -> dict[str, Any]:
                       "chosen_at": unofficial_source_chosen_at(settings_path, name)}
         rows.append({
             "name": name,
-            # The collector type: what the collection freeze (/api/collection) is keyed by.
+            # The collector type.
+
             "type": entry["type"],
             "access_class": access,
             "available": entry["configured"],

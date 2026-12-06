@@ -62,12 +62,10 @@ def _collector_class(src_type: str) -> type:
 @pytest.fixture
 def run(tmp_path: Path, monkeypatch):  # noqa: ANN201
     from src.api.runner import PipelineRunner
-    from src.collectors import freeze
     from src.collectors.registry import registry
     from src.storage.runs import RunStorage
 
     monkeypatch.setattr(registry, "get_collector_class", _collector_class)
-    monkeypatch.setattr(freeze, "ENFORCED", False)  # only the fake collector above runs
     config_dir = tmp_path / "config"
     config_dir.mkdir()
     (config_dir / "profile.yaml").write_text(

@@ -87,12 +87,10 @@ def _job(job_id: str) -> dict[str, Any]:
 @pytest.fixture
 def pipeline(tmp_path: Path, monkeypatch):  # noqa: ANN201
     from src.api.runner import PipelineRunner
-    from src.collectors import freeze
     from src.collectors.registry import registry
 
     collector = {"cls": _Source}
     monkeypatch.setattr(registry, "get_collector_class", lambda _type: collector["cls"])
-    monkeypatch.setattr(freeze, "ENFORCED", False)  # only the fake collector above runs
     config_dir = tmp_path / "config"
     config_dir.mkdir()
     (config_dir / "profile.yaml").write_text(

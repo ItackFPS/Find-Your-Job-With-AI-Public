@@ -27,12 +27,10 @@ class _Source(BaseCollector):
 @pytest.fixture
 def ran(tmp_path: Path, monkeypatch):  # noqa: ANN201
     from src.api.runner import PipelineRunner
-    from src.collectors import freeze
     from src.collectors.registry import registry
     from src.storage.runs import RunStorage
 
     monkeypatch.setattr(registry, "get_collector_class", lambda _type: _Source)
-    monkeypatch.setattr(freeze, "ENFORCED", False)  # only the fake collector above runs
     config = tmp_path / "config"
     config.mkdir()
     (config / "profile.yaml").write_text("target_domains: [software_development]\ntarget_skills: [python]\n",

@@ -48,7 +48,6 @@ class SourceSelection:
 def reason_key(reason: str) -> str | None:
     """A stable key for a fixed skip reason, so the interface can say it in the user's language
     (Phase B B11: the English text reached the French UI). ``None`` for any other text."""
-    from src.collectors import freeze
     from src.pipeline.preflight import _FT_API_RESTRICTED, _INDEED_OFF, FT_AUTH_SKIP_REASONS
 
     if reason in REMOVED_SOURCE_TYPES.values():
@@ -56,8 +55,8 @@ def reason_key(reason: str) -> str | None:
     for failure_class, text in FT_AUTH_SKIP_REASONS.items():
         if reason == text:
             return failure_class
-    return {_FT_API_RESTRICTED: "ft_api_restricted", _INDEED_OFF: "indeed_off",
-            freeze.FROZEN_REASON: "frozen"}.get(reason)
+    return {_FT_API_RESTRICTED: "ft_api_restricted", _INDEED_OFF: "indeed_off"}.get(reason)
+
 
 
 def _not_run_row(status: str, reason: str, **extra: Any) -> dict[str, Any]:

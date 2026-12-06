@@ -46,11 +46,9 @@ def _sources_yaml(alpha: bool = True, beta: bool = True) -> str:
 @pytest.fixture
 def board(tmp_path: Path, monkeypatch):  # noqa: ANN201
     from src.api.runner import PipelineRunner
-    from src.collectors import freeze
     from src.collectors.registry import registry
 
     monkeypatch.setattr(registry, "get_collector_class", lambda _type: _Board)
-    monkeypatch.setattr(freeze, "ENFORCED", False)  # only the fake collectors above run
     cfg = tmp_path / "config"
     cfg.mkdir()
     (cfg / "profile.yaml").write_text("target_domains: [software_development]\ntarget_skills: [python]\n",

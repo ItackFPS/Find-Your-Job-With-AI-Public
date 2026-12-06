@@ -29,9 +29,11 @@ included (this replaces D1's "no age-based expiry for staged sources"). A source
 off for any reason (inactive in ``sources.yaml``, a removed type, the user's switch) has its stored
 offers hidden by the same rule (:func:`disabled_sources`).
 
-The collection freeze (``src/collectors/freeze.py``, D7) is a separate, temporary switch: it stops
-every contact with a source but keeps its offers visible, so it is deliberately not part of this rule.
+
+The temporary collection freeze (D7) was deleted (issue #344, ADR 0037): no other switch stops a
+configured source.
 """
+
 
 from __future__ import annotations
 

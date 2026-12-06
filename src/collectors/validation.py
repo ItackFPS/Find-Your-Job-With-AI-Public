@@ -1,20 +1,21 @@
-"""Per-collector validation criteria for leaving the collection freeze (Phase B B8-G, D7, ADR 0032).
+"""Per-collector validation criteria (Phase B B8-G, D7; a documentation record since ADR 0037).
 
-Owner decision D7 keeps every external collector off until it "has passed its own validation
-criteria" and the owner approves its reactivation. This module is the list of those criteria,
-collector by collector, and what currently backs each one:
+Owner decision D7 kept every external collector off until it "had passed its own validation
+criteria". The collection freeze that enforced it was deleted (issue #344, owner 2026-12-05/06:
+"Delete it completely"); nothing here gates collection any more. A collector is shipped
+``active: true`` in ``config/sources.yaml`` only once it is implemented and validated. This module
+is the record of those criteria, collector by collector, and what currently backs each one:
 
 - ``evidence``: offline tests (``tests/<file>.py::<test>``) that exercise the criterion without
   contacting the source. ``tests/test_collector_validation.py`` checks that each one exists.
 - ``supervised``: what only a supervised run can show (a live run the owner authorises for this
-  collector alone). Nothing here is verified while collection is frozen.
+  collector alone).
 - ``open``: a known gap or finding to resolve, or accept explicitly, before validation.
 
-The eight criteria are the ones D7 names. A collector can be added to
-``src.collectors.freeze.VALIDATED_COLLECTORS`` only when every criterion has evidence, no open item
-remains, and its supervised checks are recorded; the user then still has to turn it back on. On
-2026-11-24 France Travail, Indeed and HelloWork met it, and France Travail web on 2026-11-30
-(supervised runs recorded in docs/collector-validation.md); every other collector stays frozen.
+The eight criteria are the ones D7 names. A collector is listed in :data:`VALIDATED_COLLECTORS`
+only when every criterion has evidence, no open item remains, and its supervised checks are
+recorded. On 2026-11-24 France Travail, Indeed and HelloWork met it, and France Travail web on
+2026-11-30 (supervised runs recorded in docs/collector-validation.md).
 
 ``python -m src.collectors.validation`` prints the table.
 """
@@ -22,6 +23,18 @@ remains, and its supervised checks are recorded; the user then still has to turn
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+
+# Source type -> where its passed validation is recorded (supervised runs of 2026-11-24, #258;
+# France Travail web on 2026-11-30, #323).
+VALIDATED_COLLECTORS: dict[str, str] = {
+    "france_travail": "docs/collector-validation.md#validation-record-2026-11-24",
+    "france_travail_web": "docs/collector-validation.md#validation-record-2026-11-30",
+    "indeed": "docs/collector-validation.md#validation-record-2026-11-24",
+    "hellowork": "docs/collector-validation.md#validation-record-2026-11-24",
+}
+
+# The staged sources scanned outside the pipeline (src/hellowork).
+STAGED_SOURCE_TYPES: tuple[str, ...] = ("hellowork",)
 
 CRITERIA: tuple[str, ...] = (
     "coverage", "reliability", "latency", "deduplication", "pagination", "error_handling",
@@ -58,11 +71,9 @@ class CollectorValidation:
         ) and set(self.criteria) == set(CRITERIA)
 
 
-# Shared by every collector: the freeze and the one enablement rule, and the source contract.
+# Shared by every collector: the one enablement rule and the source contract.
 _ENABLEMENT = Criterion(evidence=(
-    "tests/test_collection_freeze.py::test_a_pipeline_run_never_builds_a_frozen_collector",
-    "tests/test_collection_freeze.py::test_a_validated_collector_comes_back_only_after_the_users_reactivation",
-    "tests/test_collection_freeze.py::test_the_scheduler_dispatches_nothing_frozen_and_records_no_execution",
+    "tests/test_collection_always_on.py::test_fresh_settings_file_collects_every_configured_source",
     "tests/test_source_enablement.py::test_a_switchable_source_is_on_only_when_configured_and_chosen",
     "tests/test_source_enablement.py::test_a_switched_off_source_is_not_reinjected_into_a_run",
 ))
@@ -105,8 +116,7 @@ COLLECTORS: dict[str, CollectorValidation] = {
         "source_enablement": _ENABLEMENT,
         "access_rules": Criterion(
             evidence=(FT + "missing_credentials_makes_no_http_call", FT + "bearer_token_sent_in_authorization_header",
-                      FT + "token_and_search_requests_are_counted",
-                      "tests/test_collection_freeze.py::test_preflight_skips_frozen_sources_and_never_authenticates"),
+                      FT + "token_and_search_requests_are_counted"),
             supervised=("API access granted to this installation (restricted API; no access is set up here)",)),
     }, note="Documented API with credentials."),
     "france_travail_web": CollectorValidation("france_travail_web", True, {
@@ -214,7 +224,8 @@ COLLECTORS: dict[str, CollectorValidation] = {
     }, note="Inactive in the shipped configuration."),
 }
 
-# Registered collector types no shipped configuration uses: frozen, validation not started.
+# Registered collector types no shipped configuration uses: validation not started.
+
 for _type in ("greenhouse", "lever", "smartrecruiters", "workingnomads", "remote", "rss"):
     COLLECTORS[_type] = CollectorValidation(_type, False, note="Not configured; validation not started.")
 

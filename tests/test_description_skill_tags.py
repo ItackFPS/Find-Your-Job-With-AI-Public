@@ -28,12 +28,10 @@ class _Source(BaseCollector):
 
 def _run(tmp_path: Path, monkeypatch, profile: str | None) -> list[str]:  # noqa: ANN001
     from src.api.runner import PipelineRunner
-    from src.collectors import freeze
     from src.collectors.registry import registry
     from src.storage.runs import RunStorage
 
     monkeypatch.setattr(registry, "get_collector_class", lambda _type: _Source)
-    monkeypatch.setattr(freeze, "ENFORCED", False)  # only the fake collector above runs
     config_dir = tmp_path / "config"
     config_dir.mkdir()
     if profile is not None:

@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from src.collectors.freeze import STAGED_SOURCE_TYPES, VALIDATED_COLLECTORS
 from src.collectors.registry import registry
-from src.collectors.validation import COLLECTORS, CRITERIA, report
+from src.collectors.validation import COLLECTORS, CRITERIA, STAGED_SOURCE_TYPES, VALIDATED_COLLECTORS, report
+
 
 ROOT = Path(__file__).resolve().parent.parent
 

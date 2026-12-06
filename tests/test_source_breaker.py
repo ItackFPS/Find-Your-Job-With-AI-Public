@@ -259,14 +259,14 @@ def test_run_api_returns_the_new_fields() -> None:
 
 
 def test_run_api_keeps_a_fixed_reasons_key() -> None:
-    """#324: the run API keeps a fixed reason's key, so the UI translates the freeze reason."""
+    """#324: the run API keeps a fixed reason's key, so the UI translates the reason."""
     from src.api.routes.pipeline import _build_run_stats
-    from src.collectors import freeze
+    from src.pipeline.preflight import _FT_API_RESTRICTED
     from src.pipeline.source_selection import _not_run_row
 
-    row = _not_run_row("skipped", freeze.FROZEN_REASON)
-    out = _build_run_stats({"by_source": {"hellowork": row}}).by_source["hellowork"].model_dump()
-    assert out["reason_key"] == "frozen"
+    row = _not_run_row("skipped", _FT_API_RESTRICTED)
+    out = _build_run_stats({"by_source": {"france-travail": row}}).by_source["france-travail"].model_dump()
+    assert out["reason_key"] == "ft_api_restricted"
     old = _build_run_stats({"by_source": {"x": {"status": "skipped", "reason": "r"}}}).by_source["x"].model_dump()
     assert old["reason_key"] is None   # runs recorded before the key keep their English reason
 
