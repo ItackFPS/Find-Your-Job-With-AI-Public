@@ -113,14 +113,6 @@ def status_lines(settings: Settings) -> list[tuple[Level, str, str]]:
     else:
         rows.append((Level.WARN, "dashboard", "not built"))
 
-    llm = settings.llm_endpoint
-    where = "" if core.is_loopback_url(llm) else " -- NOT a local address"
-    if core.probe_llm(llm):
-        rows.append((Level.OK if not where else Level.WARN, "local LLM", f"answering at {llm}{where}"))
-    else:
-        rows.append((Level.INFO, "local LLM",
-                     f"not reachable at {llm}{where} (only AI-enabled runs need it; "
-                     "the launcher never starts it)"))
     if state is not None:
         rows.append((Level.INFO, "launcher", f"running ({state.mode} mode, pid {state.launcher_pid})"))
     return rows
@@ -336,7 +328,6 @@ class Launcher:
             return 1
         if self.mode == "dev" and not self._start_vite():
             return 1
-        self._report_llm()
         self.open_window()
         self.out("")
         for level, name, text in status_lines(self.s):
@@ -523,12 +514,6 @@ class Launcher:
         proc = self._spawn("vite", core.vite_dev_command(self.s.root, fe.node, port),
                            cwd=self.s.root / "frontend", port=port, env=env)
         return self._wait_until(lambda: core.port_in_use(port), "vite", proc, 60.0)
-
-    def _report_llm(self) -> None:
-        llm = self.s.llm_endpoint
-        if not core.is_loopback_url(llm):
-            self.out(f"[!!] PHASE2_LLM_ENDPOINT points to a non-local address ({llm}). AI-enabled "
-                     "runs refuse it and run without AI, unless FYJ_ALLOW_REMOTE_LLM=1.")
 
     # ---- helpers
 

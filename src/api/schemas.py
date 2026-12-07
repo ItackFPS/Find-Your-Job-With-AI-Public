@@ -243,13 +243,6 @@ class RunStats(BaseModel):
     # Non-null when the gate itself raised and was bypassed (all input jobs
     # passed through untouched) — see PipelineStats.requirements_gate_error.
     requirements_gate_error: str | None = None
-    # Lightweight LLM semantic eligibility gate (see src/ai/eligibility.py /
-    # PipelineStats.llm_eligibility* in orchestrator.py). Zero when the gate
-    # is disabled (default) — same shape as the two gates above.
-    llm_eligibility_input: int = 0
-    llm_eligibility_passed: int = 0
-    llm_eligibility_rejected: int = 0
-    llm_eligibility: dict[str, Any] = {}
     validation_rejected: int = 0
     deduplication_removed: int = 0
     filter_rejected: int = 0
@@ -265,17 +258,10 @@ class RunStats(BaseModel):
     model_name: str = ""
     scoring_config_hash: str = ""
     current_stage: str = ""
-    # Whether this run was started with Phase 2 (local AI) enabled.
-    use_ai: bool = False
-    # Phase 2 progress/result summary (see PipelineStats.phase2 in
-    # src/pipeline/orchestrator.py) — total/completed/failed candidate
-    # counts, updated live while Phase 2 runs. Empty when AI is disabled or
-    # Phase 2 hasn't started yet.
-    phase2: dict[str, Any] = {}
     # Live item-level progress for whichever stage is currently running:
     # {"stage": str, "processed": int, "total": int}. Covers every stage
     # (collect, validate, deduplicate, filter, requirements_gate, score,
-    # semantic, phase2, personalize) uniformly — see PipelineStats.stage_progress
+    # semantic, personalize) uniformly — see PipelineStats.stage_progress
     # in src/pipeline/orchestrator.py. Empty between updates/when idle.
     stage_progress: dict[str, Any] = {}
     # Offers stored for the first time, and what the run achieved (src/pipeline/run_outcome.py):
@@ -306,8 +292,8 @@ class PipelineRunOut(BaseModel):
 class StartRunIn(BaseModel):
     """Optional request body for POST /api/pipeline/run.
 
-    Omitting the body (or ``use_ai``) preserves the pre-existing default:
-    AI disabled.
+    ``use_ai`` is still accepted so older clients keep working, but it does
+    nothing: the local AI stages were removed.
     """
     use_ai: bool = False
 

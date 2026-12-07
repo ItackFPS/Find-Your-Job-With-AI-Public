@@ -62,7 +62,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "job_decisions": "public",
     "job_provenance": "public",
     "strategy_versions": "public",
-    "ai_analysis": "public",
+    "ai_analysis": "public",               # left by the removed local AI; no longer written
     "linkedin_staging": "public",          # left by the removed LinkedIn scanner; no longer written
     "hellowork_staging": "public",
     # -- operational

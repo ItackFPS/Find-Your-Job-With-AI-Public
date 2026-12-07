@@ -148,7 +148,7 @@ class TestPipelineRunnerEvents:
         runner = PipelineRunner(db_path=tmp_db, progress_bus=bus)
 
         with patch("src.api.runner.run_pipeline", return_value=_fake_result(PipelineStats())):
-            run_id = runner.start_run(use_ai=False)
+            run_id = runner.start_run()
             deadline = time.time() + 5.0
             while runner.is_running() and time.time() < deadline:
                 time.sleep(0.01)
@@ -177,7 +177,7 @@ class TestPipelineRunnerEvents:
             return _fake_result(stats)
 
         with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            run_id = runner.start_run(use_ai=False)
+            run_id = runner.start_run()
             deadline = time.time() + 5.0
             while runner.is_running() and time.time() < deadline:
                 time.sleep(0.01)
@@ -216,7 +216,7 @@ class TestPipelineRunnerEvents:
             error="boom",
         )
         with patch("src.api.runner.run_pipeline", return_value=failed_result):
-            run_id = runner.start_run(use_ai=False)
+            run_id = runner.start_run()
             deadline = time.time() + 5.0
             while runner.is_running() and time.time() < deadline:
                 time.sleep(0.01)
@@ -242,7 +242,7 @@ class TestPipelineRunnerEvents:
             return _fake_result(stats)
 
         with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            run_id = runner.start_run(use_ai=False)
+            run_id = runner.start_run()
             deadline = time.time() + 5.0
             while runner.is_running() and time.time() < deadline:
                 time.sleep(0.01)
@@ -262,7 +262,7 @@ class TestPipelineRunnerEvents:
 
         runner = PipelineRunner(db_path=tmp_db)  # no progress_bus kwarg
         with patch("src.api.runner.run_pipeline", return_value=_fake_result(PipelineStats())):
-            runner.start_run(use_ai=False)
+            runner.start_run()
             deadline = time.time() + 5.0
             while runner.is_running() and time.time() < deadline:
                 time.sleep(0.01)
@@ -446,7 +446,7 @@ class TestPipelineEventsEndpoint:
             gen, first_payloads = await _open_stream(tmp_db, runner, bus)
             # Subscribed and synced — now it's safe to trigger the run.
             with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-                t = threading.Thread(target=lambda: runner.start_run(use_ai=False), daemon=True)
+                t = threading.Thread(target=lambda: runner.start_run(), daemon=True)
                 t.start()
                 events = first_payloads + await _collect_until(
                     gen, stop_types={"pipeline.completed", "pipeline.failed"}
@@ -506,7 +506,7 @@ class TestPipelineEventsEndpoint:
             assert len(bus._subscribers) == 2
 
             with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-                t = threading.Thread(target=lambda: runner.start_run(use_ai=False), daemon=True)
+                t = threading.Thread(target=lambda: runner.start_run(), daemon=True)
                 t.start()
                 events1, events2 = await asyncio.gather(
                     _collect_until(gen1, stop_types={"pipeline.completed", "pipeline.failed"}),

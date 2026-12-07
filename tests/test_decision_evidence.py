@@ -27,7 +27,7 @@ def world():
     cfg = build_filter_config(profile, load_filters(str(ROOT / "config" / "filters.yaml")))
     with frozen_clock(__import__("datetime").datetime.fromisoformat(ds.manifest.as_of)):
         passing, rejections = filter_jobs(jobs, cfg)
-        _decisions, _t, _llm, extras = run_decisions(ds, StrategyRef(config_dir=str(ROOT / "config")), jobs)
+        _decisions, _t, extras = run_decisions(ds, StrategyRef(config_dir=str(ROOT / "config")), jobs)
     return {"jobs": jobs, "cfg": cfg, "passing": passing, "rejections": rejections, "gate": extras["gate_results"]}
 
 

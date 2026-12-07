@@ -124,11 +124,6 @@ def test_enrolment_uses_the_years_of_study_a_level_surely_has():
     assert _check(_v2(7, "Master"), "Vous êtes actuellement en Master 2.").passes
 
 
-def test_llm_corroboration_honours_the_degree_cue():
-    from src.requirements.education import find_level_evidence
-
-    assert find_level_evidence("Connaissance du théorème CAP requise.", -1) is None
-    assert find_level_evidence("Titulaire d'un CAP.", -1) is not None
 
 
 def test_frontend_highest_diploma_table_mirrors_the_backend():
@@ -151,12 +146,6 @@ def test_frontend_highest_diploma_table_mirrors_the_backend():
     assert table[8] == "Doctorat" and QUALIFICATION_LEVELS["Doctorat"] == 8
 
 
-def test_llm_prompt_line_uses_v2_levels():
-    from src.ai.prompt import _format_compact_profile_line
-
-    line = _format_compact_profile_line(_v2(6, max_education="bac+2", targets={"levels": ["junior"]}).model_dump())
-    assert "education level 6 (EQF) (BUT)" in line and "bac+2" not in line and "prefers junior" in line
-    assert "max education bac+2" in _format_compact_profile_line(JobSearchProfile(max_education="bac+2").model_dump())
 
 
 # -- one held diploma on save (#343) -----------------------------------------------------------------

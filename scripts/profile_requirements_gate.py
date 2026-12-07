@@ -64,10 +64,7 @@ def main() -> int:
         print("No jobs found — nothing to profile.")
         return 1
 
-    extractor = RequirementExtractor(
-        user_skills=list(profile.target_skills),
-        llm_provider=None,  # heuristic-only — matches current production config
-    )
+    extractor = RequirementExtractor(user_skills=list(profile.target_skills))
 
     # Warm up (first call may pay import/regex-compile costs) before timing.
     extractor.extract(jobs[0])

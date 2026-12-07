@@ -67,18 +67,15 @@ def start_run(
 ) -> StartRunOut:
     """Trigger a background pipeline run.
 
-    ``body`` is optional — an empty request (no body, or ``{}``) preserves
-    the pre-existing default of AI disabled. Pass ``{"use_ai": true}`` to
-    run with Phase 2 (local AI) enabled, the same flag the CLI's ``--ai``
-    switch controls.
+    ``body`` is optional; its ``use_ai`` is accepted and ignored (the local AI
+    stages were removed).
     """
     from src.api.routes.settings import refuse_while_cleaning
 
     refuse_while_cleaning()
     runner = _get_runner(request)
-    use_ai = body.use_ai if body is not None else False
     try:
-        run_id = runner.start_run(use_ai=use_ai)
+        run_id = runner.start_run()
     except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     # Record the run on the pipeline schedule (pipeline_daily); when it ends, the scheduler starts
@@ -266,10 +263,6 @@ def _build_run_stats(stats_raw: dict) -> RunStats:
         requirements_gate_passed=stats_raw.get("requirements_gate_passed", 0),
         requirements_gate_rejected=stats_raw.get("requirements_gate_rejected", 0),
         requirements_gate_error=stats_raw.get("requirements_gate_error"),
-        llm_eligibility_input=stats_raw.get("llm_eligibility_input", 0),
-        llm_eligibility_passed=stats_raw.get("llm_eligibility_passed", 0),
-        llm_eligibility_rejected=stats_raw.get("llm_eligibility_rejected", 0),
-        llm_eligibility=stats_raw.get("llm_eligibility", {}),
         validation_rejected=stats_raw.get("validation_rejected", 0),
         deduplication_removed=stats_raw.get("deduplication_removed", 0),
         filter_rejected=stats_raw.get("filter_rejected", 0),
@@ -285,8 +278,6 @@ def _build_run_stats(stats_raw: dict) -> RunStats:
         model_name=stats_raw.get("model_name", ""),
         scoring_config_hash=stats_raw.get("scoring_config_hash", ""),
         current_stage=stats_raw.get("current_stage", ""),
-        use_ai=stats_raw.get("use_ai", False),
-        phase2=stats_raw.get("phase2", {}),
         stage_progress=stats_raw.get("stage_progress", {}),
         # These were declared on RunStats but never copied, so the screens never saw a run's
         # outcome (Phase B B7-A) — found in the #253 browser validation.

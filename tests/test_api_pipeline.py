@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import threading
 import time
 import uuid
 from pathlib import Path
@@ -96,11 +95,9 @@ class TestStartRun:
             client.app.state.runner._current_run_id = None
 
 
-class TestStartRunAIFlag:
-    """Issue 1 — the API must be able to request an AI-enabled run, default
-    to AI disabled when omitted, and propagate the flag through
-    PipelineRunner to the actual run_pipeline() call (not just accept it and
-    silently drop it)."""
+class TestStartRunBody:
+    """The local AI stages were removed; an older client may still send ``use_ai``.
+    Every body shape starts a run and nothing AI-related reaches run_pipeline()."""
 
     def _wait_for_run(self, client: TestClient) -> None:
         runner = client.app.state.runner
@@ -108,8 +105,8 @@ class TestStartRunAIFlag:
         while runner.is_running() and time.time() < deadline:
             time.sleep(0.01)
 
-    def test_no_body_defaults_to_ai_disabled(self, client: TestClient) -> None:
-        """POST with no body must preserve the pre-existing default: AI off."""
+    @pytest.mark.parametrize("body", [None, {}, {"use_ai": True}, {"use_ai": False}])
+    def test_any_body_starts_a_plain_run(self, client: TestClient, body) -> None:
         captured: dict = {}
 
         def fake_run_pipeline(*args, **kwargs):
@@ -127,142 +124,11 @@ class TestStartRunAIFlag:
             )
 
         with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            r = client.post("/api/pipeline/run")
+            r = client.post("/api/pipeline/run", json=body) if body is not None else client.post("/api/pipeline/run")
             self._wait_for_run(client)
 
         assert r.status_code == 202
-        assert captured.get("use_ai") is False
-
-    def test_empty_json_body_defaults_to_ai_disabled(self, client: TestClient) -> None:
-        """POST with an explicit empty {} body must also default to AI off."""
-        captured: dict = {}
-
-        def fake_run_pipeline(*args, **kwargs):
-            from datetime import datetime, timezone
-            from src.pipeline.orchestrator import PipelineResult, PipelineStats
-            captured.update(kwargs)
-            return PipelineResult(
-                run_id=str(uuid.uuid4()),
-                started_at=datetime.now(timezone.utc),
-                completed_at=datetime.now(timezone.utc),
-                status="completed",
-                stats=PipelineStats(),
-                scored_jobs=[],
-                rejection_records=[],
-            )
-
-        with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            r = client.post("/api/pipeline/run", json={})
-            self._wait_for_run(client)
-
-        assert r.status_code == 202
-        assert captured.get("use_ai") is False
-
-    def test_use_ai_true_propagates_to_run_pipeline(self, client: TestClient) -> None:
-        """POST {"use_ai": true} must reach run_pipeline(use_ai=True)."""
-        captured: dict = {}
-
-        def fake_run_pipeline(*args, **kwargs):
-            from datetime import datetime, timezone
-            from src.pipeline.orchestrator import PipelineResult, PipelineStats
-            captured.update(kwargs)
-            return PipelineResult(
-                run_id=str(uuid.uuid4()),
-                started_at=datetime.now(timezone.utc),
-                completed_at=datetime.now(timezone.utc),
-                status="completed",
-                stats=PipelineStats(),
-                scored_jobs=[],
-                rejection_records=[],
-            )
-
-        with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            r = client.post("/api/pipeline/run", json={"use_ai": True})
-            self._wait_for_run(client)
-
-        assert r.status_code == 202
-        assert captured.get("use_ai") is True
-
-    def test_the_run_id_shown_by_the_api_reaches_run_pipeline(self, client: TestClient) -> None:
-        """Decisions are journaled under run_pipeline's run id: it must be the one the API returned."""
-        captured: dict = {}
-
-        def fake_run_pipeline(*args, **kwargs):
-            from datetime import datetime, timezone
-            from src.pipeline.orchestrator import PipelineResult, PipelineStats
-            captured.update(kwargs)
-            return PipelineResult(
-                run_id=kwargs["run_id"],
-                started_at=datetime.now(timezone.utc),
-                completed_at=datetime.now(timezone.utc),
-                status="completed",
-                stats=PipelineStats(),
-                scored_jobs=[],
-                rejection_records=[],
-            )
-
-        with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            r = client.post("/api/pipeline/run")
-            self._wait_for_run(client)
-
-        assert r.status_code == 202
-        assert captured.get("run_id") == r.json()["run_id"]
-
-    def test_use_ai_recorded_in_run_stats_immediately(self, client: TestClient, tmp_db: str) -> None:
-        """The AI flag must be visible in the run's stats as soon as the run
-        starts — not only once the pipeline itself gets around to setting
-        it — so the dashboard can show it from the first poll."""
-        release = threading.Event()
-
-        def fake_run_pipeline(*args, **kwargs):
-            from datetime import datetime, timezone
-            from src.pipeline.orchestrator import PipelineResult, PipelineStats
-            # Hold the run open until the test has read the row, so
-            # complete_run cannot overwrite the pre-populated stats first.
-            # The timeout is only a safety net against a hung test.
-            release.wait(timeout=30.0)
-            return PipelineResult(
-                run_id=str(uuid.uuid4()),
-                started_at=datetime.now(timezone.utc),
-                completed_at=datetime.now(timezone.utc),
-                status="completed",
-                stats=PipelineStats(),
-                scored_jobs=[],
-                rejection_records=[],
-            )
-
-        with patch("src.api.runner.run_pipeline", side_effect=fake_run_pipeline):
-            try:
-                r = client.post("/api/pipeline/run", json={"use_ai": True})
-                run_id = r.json()["run_id"]
-
-                from src.storage.runs import RunStorage
-                rs = RunStorage(db_path=tmp_db)
-                rs.init_db()
-                row = rs.get_run(run_id)
-                rs.close()
-            finally:
-                release.set()
-            self._wait_for_run(client)
-
-        assert row is not None
-        assert row["stats"].get("use_ai") is True
-
-    def test_get_run_exposes_use_ai_in_api_response(self, client: TestClient, tmp_db: str) -> None:
-        """RunStats.use_ai must actually reach the API response — the same
-        'computed internally but dropped by the field whitelist' bug class
-        as the earlier hard_filter/requirements_gate breakdown regression."""
-        from src.storage.runs import RunStorage
-
-        rs = RunStorage(db_path=tmp_db)
-        rs.init_db()
-        run_id = str(uuid.uuid4())
-        rs.create_run(run_id)
-        rs.complete_run(run_id, {"collected": 1, "use_ai": True})
-        rs.close()
-
-        data = client.get(f"/api/pipeline/runs/{run_id}").json()
-        assert data["stats"]["use_ai"] is True
+        assert captured and "use_ai" not in captured
 
 
 class TestGetRun:
@@ -331,12 +197,11 @@ class TestGetRun:
         assert stats["requirements_gate_passed"] == 45
         assert stats["requirements_gate_rejected"] == 15
 
-    def test_get_run_contains_llm_eligibility_and_requirements_gate_error(
+    def test_get_run_contains_requirements_gate_error(
         self, client: TestClient, tmp_db: str
     ) -> None:
-        """Regression: `requirements_gate_error` and the llm_eligibility_*
-        breakdown were added to PipelineStats/RunStats but `_build_run_stats`
-        never forwarded them — the exact same "whitelist forgot the new
+        """Regression: `requirements_gate_error` was added to
+        PipelineStats/RunStats but `_build_run_stats` never forwarded it — the exact same "whitelist forgot the new
         field" bug class as test_get_run_contains_hard_filter_and_
         requirements_gate_breakdown above, recurring on a different field
         set. Both GET /runs/{id} and the SSE stream share `_build_run_stats`,
@@ -354,20 +219,12 @@ class TestGetRun:
             "filtered": 40,
             "scored": 40,
             "requirements_gate_error": "RequirementExtractor raised: boom",
-            "llm_eligibility_input": 60,
-            "llm_eligibility_passed": 40,
-            "llm_eligibility_rejected": 20,
-            "llm_eligibility": {"successful": 55, "failed": 5},
         })
         rs.close()
 
         data = client.get(f"/api/pipeline/runs/{run_id}").json()
         stats = data["stats"]
         assert stats["requirements_gate_error"] == "RequirementExtractor raised: boom"
-        assert stats["llm_eligibility_input"] == 60
-        assert stats["llm_eligibility_passed"] == 40
-        assert stats["llm_eligibility_rejected"] == 20
-        assert stats["llm_eligibility"] == {"successful": 55, "failed": 5}
 
 
 class TestListRuns:

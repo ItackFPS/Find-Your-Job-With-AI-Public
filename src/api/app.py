@@ -54,7 +54,6 @@ from src.api.peer_guard import (
     is_same_account_peer,
 )
 from src.api.routes import (
-    ai,
     dashboard,
     decisions,
     departments,
@@ -455,7 +454,6 @@ app.include_router(hellowork.router)
 app.include_router(scheduler_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(skills.router)
-app.include_router(ai.router)
 app.include_router(sources.router)
 app.include_router(privacy.router)
 app.include_router(embedding_model.router)

@@ -39,16 +39,6 @@ def test_runs_are_deterministic(dataset, result):
     assert again.strategy["fingerprint"] == result.strategy["fingerprint"]
 
 
-def test_equivalent_to_existing_benchmark_script(result):
-    """The runner calls the same production functions as the pre-existing script."""
-    from scripts.benchmark_ai_filter_50 import run_benchmark
-
-    old = run_benchmark(
-        config_dir=str(ROOT / "config"), run_ai=False, run_phase2=False,
-        profile_path=str(ROOT / "tests" / "fixtures" / "ai_filter_benchmark" / "profile.yaml"),
-    )["det_verdicts"]
-    new = {d.job_id: (d.verdict, d.stage) for d in result.decisions}
-    assert {k: (v.verdict.lower(), v.stage) for k, v in old.items()} == new
 
 
 def test_golden_decisions_unchanged(result):
@@ -146,13 +136,6 @@ def test_compare_splits_flips_by_label_provenance_and_warns_on_dependent_labels(
     assert "warnings" not in compare_runs(result, cand, labels, {k: "human" for k in labels})
 
 
-def test_llm_unreachable_is_an_explicit_error(dataset):
-    from src.evaluation.models import LLMSpec
-    from src.evaluation.runner import EvaluationError
-
-    strat = StrategyRef(config_dir=str(ROOT / "config"), llm=LLMSpec(endpoint="http://127.0.0.1:9", model_name="x"))
-    with pytest.raises(EvaluationError, match="unreachable"):
-        run_evaluation(dataset, strat)
 
 
 def test_cli_validate_run_golden(tmp_path, capsys, monkeypatch):

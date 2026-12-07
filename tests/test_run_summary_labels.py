@@ -10,11 +10,9 @@ import pytest
 
 from src.collectors.base import BaseCollector, CollectorResult
 
-
 def _job(n: int) -> dict[str, Any]:
     return {"source_job_id": f"j{n}", "url": f"https://example.test/j{n}", "title": f"Python Developer {n}",
             "company": f"Acme {n}", "location": "Paris", "description": "Python developer position, Django."}
-
 
 class _Source(BaseCollector):
     def __init__(self, config: dict | None = None) -> None:
@@ -22,7 +20,6 @@ class _Source(BaseCollector):
 
     def collect(self) -> CollectorResult:
         return CollectorResult(source_name="src", jobs=[_job(n) for n in range(6)])
-
 
 @pytest.fixture
 def ran(tmp_path: Path, monkeypatch):  # noqa: ANN201
@@ -48,12 +45,6 @@ def ran(tmp_path: Path, monkeypatch):  # noqa: ANN201
     stats = (rs.get_run("r1") or {}).get("stats") or {}
     rs.close()
     return db, str(config), stats
-
-
-def test_a_skipped_ai_stage_is_recorded_as_not_run(ran) -> None:  # noqa: ANN001
-    _db, _cfg, stats = ran
-    assert stats["llm_eligibility"]["ran"] is False
-
 
 @pytest.mark.parametrize("min_tier", [None, "relevant", "low_priority"])
 def test_the_count_is_the_number_the_list_shows(ran, isolated_app, monkeypatch, min_tier) -> None:  # noqa: ANN001

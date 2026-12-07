@@ -19,10 +19,7 @@ import pytest
 
 from src.models.job import Job
 from src.requirements.extractor import RequirementExtractor
-from src.requirements.llm_corroboration import evaluate_llm_tech_claim
 from src.requirements.principal_skill import (
-    _norm,
-    _normalize_user_skills,
     detect_missing_principal_skills_with_or,
     extract_known_technologies,
     is_skill_label,
@@ -78,13 +75,3 @@ def test_known_technology_set_is_unchanged() -> None:
     assert len(GOLDEN["known_technologies"]) == 150
     assert [w for w in GOLDEN["known_technologies"] if not is_skill_label(w, technologies_only=True)] == []
     assert [w for w in GOLDEN["negative_probes"] if is_skill_label(w, technologies_only=True)] == []
-
-
-def test_ai_known_check_is_unchanged() -> None:
-    for skills, claim, outcome in GOLDEN["claims"]:
-        text = f"Poste de developpeur. Competences : {claim} requis."
-        verdict = evaluate_llm_tech_claim(
-            claim, target_domains=[], user_skills_norm=_normalize_user_skills(skills),
-            corroboration_text=text, corroboration_text_norm=_norm(text), extractor_id="golden",
-        )
-        assert verdict.outcome == outcome, (skills, claim)

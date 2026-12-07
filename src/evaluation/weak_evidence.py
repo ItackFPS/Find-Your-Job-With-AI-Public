@@ -182,11 +182,11 @@ def run(dataset: Dataset, strategy: StrategyRef) -> dict[str, Any]:
     timings: dict[str, float] = {}
     with frozen_clock(as_of):
         t = time.perf_counter()
-        base, _, _, _ = run_decisions(dataset, strategy, jobs)
+        base, _, _ = run_decisions(dataset, strategy, jobs)
         timings["baseline"] = time.perf_counter() - t
         with candidate_config(strategy.config_dir) as cand_dir:
             t = time.perf_counter()
-            cand, _, _, _ = run_decisions(dataset, strategy.model_copy(update={"config_dir": str(cand_dir)}),
+            cand, _, _ = run_decisions(dataset, strategy.model_copy(update={"config_dir": str(cand_dir)}),
                                           dataset.build_jobs())
             timings["candidate"] = time.perf_counter() - t
     result = compare(base, cand, dataset.labels, Path(strategy.config_dir) / "scoring.yaml")

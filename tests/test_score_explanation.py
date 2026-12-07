@@ -32,7 +32,7 @@ def world():
     import datetime as dt
 
     with frozen_clock(dt.datetime.fromisoformat(ds.manifest.as_of)):
-        decisions, _t, _l, extras = run_decisions(ds, StrategyRef(config_dir=str(ROOT / "config")), ds.build_jobs())
+        decisions, _t, extras = run_decisions(ds, StrategyRef(config_dir=str(ROOT / "config")), ds.build_jobs())
     accepted = [j for j in extras["passing_jobs"] if extras["gate_results"][j.id].passes]
     scored = {j.id: (s, f) for j, s, f in score_jobs_with_breakdown(accepted, cfg, gate_results=extras["gate_results"])}
     return {"cfg": cfg, "jobs": accepted, "gate": extras["gate_results"], "scored": scored}

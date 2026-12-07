@@ -1,24 +1,20 @@
 """Tests for the discovery query expansion layer.
 
 Covers:
-  - Static baseline is always returned (no LLM, no profile)
+  - Static baseline is always returned (no profile)
   - Profile domains/contracts/skills add extra queries
-  - LLM queries are ADDITIVE: union(baseline, llm) not replacement
-  - LLM failure leaves baseline intact
   - Noisy query rejection/replacement (_NOISY_QUERY_REPLACEMENTS)
   - Max query cap is respected
   - Duplicate queries are removed
   - Unknown source type yields no queries (nothing profession-specific is invented)
   - A profile outside IT gets its own terms and no IT vocabulary
   - expand_all() returns queries keyed by source type
-  - _parse_query_list() handles various LLM response formats
   - _deduplicate_preserve_order() removes case-insensitive duplicates
   - _apply_quality_filter() rejects/replaces noisy terms
 """
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
 
 
 from src.discovery.query_expansion import (
@@ -27,7 +23,6 @@ from src.discovery.query_expansion import (
     DiscoveryQuerySet,
     _apply_quality_filter,
     _deduplicate_preserve_order,
-    _parse_query_list,
 )
 from src.discovery.presets import load_neutral, load_presets
 from src.models.profile import JobSearchProfile
@@ -73,63 +68,6 @@ _FT_BASELINE = ["informatique"]
 
 # What _IT_PROFILE (software_development) gets for france_travail: the baseline plus its domain query.
 _IT_QUERIES = ["informatique", "développement logiciel"]
-
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _llm_response(queries: list[str]) -> MagicMock:
-    """Build a mock requests.Response returning a JSON array."""
-    import json
-    resp = MagicMock()
-    resp.raise_for_status.return_value = None
-    resp.json.return_value = {
-        "choices": [
-            {"message": {"content": json.dumps(queries)}}
-        ]
-    }
-    return resp
-
-
-# ---------------------------------------------------------------------------
-# Tests: _parse_query_list
-# ---------------------------------------------------------------------------
-
-class TestParseQueryList:
-    def test_plain_json_array(self) -> None:
-        result = _parse_query_list('["informatique", "développement", "logiciel"]')
-        assert result == ["informatique", "développement", "logiciel"]
-
-    def test_json_array_with_markdown_fence(self) -> None:
-        text = '```json\n["informatique", "data"]\n```'
-        result = _parse_query_list(text)
-        assert result == ["informatique", "data"]
-
-    def test_json_array_in_prose(self) -> None:
-        text = 'Here are the terms: ["informatique", "logiciel"] — use them.'
-        result = _parse_query_list(text)
-        assert result == ["informatique", "logiciel"]
-
-    def test_malformed_json_returns_empty(self) -> None:
-        result = _parse_query_list("{not json at all}")
-        assert result == []
-
-    def test_empty_string_returns_empty(self) -> None:
-        result = _parse_query_list("")
-        assert result == []
-
-    def test_non_list_json_returns_empty(self) -> None:
-        result = _parse_query_list('{"key": "value"}')
-        assert result == []
-
-    def test_list_with_non_strings_filters_them(self) -> None:
-        result = _parse_query_list('["informatique", 42, null, "logiciel"]')
-        assert result == ["informatique", "logiciel"]
-
-    def test_empty_strings_in_array_filtered(self) -> None:
-        result = _parse_query_list('["informatique", "", "logiciel"]')
-        assert result == ["informatique", "logiciel"]
 
 
 # ---------------------------------------------------------------------------
@@ -204,14 +142,14 @@ class TestApplyQualityFilter:
 
 
 # ---------------------------------------------------------------------------
-# Tests: DiscoveryQueryExpander — baseline (no LLM)
+# Tests: DiscoveryQueryExpander — baseline
 # ---------------------------------------------------------------------------
 
 class TestDiscoveryQueryExpanderBaseline:
     def _make_expander(self, max_queries: int = 12) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None, max_queries=max_queries)
+        return DiscoveryQueryExpander(max_queries=max_queries)
 
-    def test_no_llm_returns_baseline_for_france_travail(self) -> None:
+    def test_returns_baseline_for_france_travail(self) -> None:
         expander = self._make_expander()
         result = expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
         for q in _FT_BASELINE:
@@ -244,7 +182,7 @@ class TestDiscoveryQueryExpanderBaseline:
 
 class TestDiscoveryQueryExpanderProfile:
     def _make_expander(self) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None, max_queries=20)
+        return DiscoveryQueryExpander(max_queries=20)
 
     def test_internship_contract_adds_stage_informatique(self) -> None:
         profile = _make_profile(domains=["software_development"], contract_types=["internship"])
@@ -328,221 +266,21 @@ class TestDiscoveryQueryExpanderProfile:
 
 
 # ---------------------------------------------------------------------------
-# Tests: DiscoveryQueryExpander — LLM additive path
-# ---------------------------------------------------------------------------
-
-class TestDiscoveryQueryExpanderLLM:
-    def _make_expander(self, max_queries: int = 20) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(
-            llm_endpoint="http://localhost:1234",
-            llm_model="test-model",
-            llm_timeout=5,
-            max_queries=max_queries,
-        )
-
-    def test_llm_queries_appear_in_result(self) -> None:
-        expander = self._make_expander()
-        llm_unique = ["devops", "architecture logicielle"]
-        resp = _llm_response(llm_unique)
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        for q in llm_unique:
-            assert q in result, f"Expected LLM query '{q}' in result"
-
-    def test_baseline_present_even_with_llm(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        for q in _FT_BASELINE:
-            assert q in result
-
-    def test_llm_duplicate_of_baseline_not_added_twice(self) -> None:
-        expander = self._make_expander()
-        # LLM returns a query already in the baseline
-        resp = _llm_response(["informatique", "devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        assert result.count("informatique") == 1
-        assert "devops" in result
-
-    def test_llm_noisy_query_rejected(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["numérique", "devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        assert "numérique" not in result
-        assert "devops" in result
-
-    def test_llm_noisy_query_replaced(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["réseau", "devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        assert "réseau" not in result
-        assert "réseau informatique" in result
-
-    def test_max_queries_cap_is_respected(self) -> None:
-        expander = self._make_expander(max_queries=3)
-        resp = _llm_response(["devops", "cloud", "kubernetes", "docker"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        assert len(result) == 3
-
-    def test_baseline_queries_take_priority_over_cap(self) -> None:
-        expander = self._make_expander(max_queries=3)
-        resp = _llm_response(["devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        # The baseline and profile queries come first; the LLM only fills what the cap leaves
-        assert len(result) == 3
-        assert result[: len(_IT_QUERIES)] == _IT_QUERIES
-
-    def test_llm_connection_error_leaves_baseline_intact(self) -> None:
-        import requests as req_lib
-        expander = self._make_expander()
-
-        with patch("requests.post", side_effect=req_lib.exceptions.ConnectionError("refused")):
-            result = expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
-
-        for q in _FT_BASELINE:
-            assert q in result
-
-    def test_llm_timeout_leaves_baseline_intact(self) -> None:
-        import requests as req_lib
-        expander = self._make_expander()
-
-        with patch("requests.post", side_effect=req_lib.exceptions.Timeout("timed out")):
-            result = expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
-
-        for q in _FT_BASELINE:
-            assert q in result
-
-    def test_malformed_llm_output_leaves_baseline_intact(self) -> None:
-        expander = self._make_expander()
-        resp = MagicMock()
-        resp.raise_for_status.return_value = None
-        resp.json.return_value = {
-            "choices": [{"message": {"content": "This is not JSON at all"}}]
-        }
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
-
-        for q in _FT_BASELINE:
-            assert q in result
-
-    def test_llm_http_error_leaves_baseline_intact(self) -> None:
-        import requests as req_lib
-        expander = self._make_expander()
-        resp = MagicMock()
-        resp.raise_for_status.side_effect = req_lib.exceptions.HTTPError("500")
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
-
-        for q in _FT_BASELINE:
-            assert q in result
-
-    def test_llm_prompt_includes_domains(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["devops"])
-
-        with patch("requests.post", return_value=resp) as mock_post:
-            expander.expand(_FULL_PROFILE, source="france_travail", language="fr")
-
-        payload = mock_post.call_args.kwargs["json"]
-        # messages[0] is the /no_think system message; prompt is in messages[1]
-        prompt_content = payload["messages"][1]["content"]
-        assert "software_development" in prompt_content
-        assert "qa_testing" in prompt_content
-
-    def test_llm_prompt_specifies_language(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["softwareentwicklung"])
-
-        with patch("requests.post", return_value=resp) as mock_post:
-            expander.expand(_FULL_PROFILE, source="france_travail", language="de")
-
-        payload = mock_post.call_args.kwargs["json"]
-        # messages[0] is the /no_think system message; prompt is in messages[1]
-        prompt_content = payload["messages"][1]["content"]
-        assert "de" in prompt_content
-
-    def test_result_has_no_duplicates_with_llm(self) -> None:
-        expander = self._make_expander()
-        resp = _llm_response(["informatique", "devops", "devops"])
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        lower_result = [q.lower() for q in result]
-        assert len(lower_result) == len(set(lower_result))
-
-
-# ---------------------------------------------------------------------------
 # Tests: metadata stored in _last_expansion
 # ---------------------------------------------------------------------------
 
 class TestExpansionMetadata:
     def test_metadata_stored_after_expand(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         expander.expand(_IT_PROFILE, source="france_travail", language="fr")
         assert "france_travail" in expander._last_expansion
 
     def test_metadata_baseline_queries(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         expander.expand(_IT_PROFILE, source="france_travail", language="fr")
         meta = expander._last_expansion["france_travail"]
         assert isinstance(meta, DiscoveryExpansionResult)
         assert meta.baseline_queries == _FT_BASELINE
-
-    def test_metadata_llm_not_available_when_no_endpoint(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
-        expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-        meta = expander._last_expansion["france_travail"]
-        assert meta.llm_available is False
-        assert meta.llm_queries == []
-
-    def test_metadata_llm_available_when_llm_succeeds(self) -> None:
-        expander = DiscoveryQueryExpander(
-            llm_endpoint="http://localhost:1234", max_queries=20
-        )
-        resp = _llm_response(["devops"])
-
-        with patch("requests.post", return_value=resp):
-            expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        meta = expander._last_expansion["france_travail"]
-        assert meta.llm_available is True
-        assert "devops" in meta.llm_queries
-
-    def test_metadata_rejected_queries_captured(self) -> None:
-        expander = DiscoveryQueryExpander(
-            llm_endpoint="http://localhost:1234", max_queries=20
-        )
-        resp = _llm_response(["numérique", "devops"])
-
-        with patch("requests.post", return_value=resp):
-            expander.expand(_IT_PROFILE, source="france_travail", language="fr")
-
-        meta = expander._last_expansion["france_travail"]
-        assert "numérique" in meta.rejected_queries
-
 
 # ---------------------------------------------------------------------------
 # Tests: expand_all
@@ -550,67 +288,35 @@ class TestExpansionMetadata:
 
 class TestExpandAll:
     def test_expand_all_returns_france_travail_key(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         result = expander.expand_all(_FULL_PROFILE)
         assert "france_travail" in result
 
     def test_expand_all_france_travail_is_non_empty(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         result = expander.expand_all(_FULL_PROFILE)
         assert len(result["france_travail"]) > 0
 
     def test_expand_all_includes_baseline(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         result = expander.expand_all(_FULL_PROFILE)
         for q in _FT_BASELINE:
             assert q in result["france_travail"]
 
-    def test_expand_all_with_llm_includes_baseline_and_llm(self) -> None:
-        expander = DiscoveryQueryExpander(
-            llm_endpoint="http://localhost:1234",
-            max_queries=20,
-        )
-        llm_unique = ["architecture microservices"]
-        resp = _llm_response(llm_unique)
-
-        with patch("requests.post", return_value=resp):
-            result = expander.expand_all(_FULL_PROFILE)
-
-        queries = result["france_travail"]
-        for q in _FT_BASELINE:
-            assert q in queries
-        assert "architecture microservices" in queries
-
-    def test_llm_called_once_per_source(self) -> None:
-        # expand_all expands 2 sources (france_travail, indeed),
-        # each of which calls the LLM endpoint once.
-        expander = DiscoveryQueryExpander(
-            llm_endpoint="http://localhost:1234",
-            llm_timeout=5,
-        )
-        resp = _llm_response(["informatique"])
-
-        with patch("requests.post", return_value=resp) as mock_post:
-            expander.expand_all(_FULL_PROFILE)
-
-        assert mock_post.call_count == 2
-
-    # --- New sources added by Phase 2 ---
-
     def test_expand_all_has_no_removed_apec_key(self) -> None:
         # APEC was removed in 2.0: no queries are built for it any more.
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         result = expander.expand_all(_FULL_PROFILE)
         assert "apec" not in result
 
     def test_expand_all_returns_both_keys(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None)
+        expander = DiscoveryQueryExpander()
         result = expander.expand_all(_IT_PROFILE)
         assert set(result.keys()) >= {"france_travail", "indeed"}
         assert "eures" not in result          # EURES was removed (owner decision, 2026-11-24)
 
     def test_expand_all_no_duplicates_in_any_source(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None, max_queries=20)
+        expander = DiscoveryQueryExpander(max_queries=20)
         result = expander.expand_all(_FULL_PROFILE)
         for src, queries in result.items():
             lower = [q.lower() for q in queries]
@@ -623,7 +329,7 @@ class TestExpandAll:
 
 class TestGeneratePartitionVocabulary:
     def _make_expander(self) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None)
+        return DiscoveryQueryExpander()
 
     def test_returns_list_for_france_travail(self) -> None:
         expander = self._make_expander()
@@ -696,7 +402,7 @@ class TestDiscoveryQuerySet:
 
 class TestAdaptiveReorderingWiring:
     def _make_expander(self) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None)
+        return DiscoveryQueryExpander()
 
     def test_no_yield_history_reproduces_exact_pre_i15_order(self) -> None:
         expander = self._make_expander()
@@ -765,7 +471,7 @@ def _has_it_term(query: str) -> bool:
 
 class TestProfessionNeutralDiscovery:
     def _expander(self) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None, max_queries=20)
+        return DiscoveryQueryExpander(max_queries=20)
 
     def test_non_it_profiles_get_no_it_query_from_any_source(self) -> None:
         for profile in (_NURSE_PROFILE, _ELECTRICIAN_PROFILE, _ACCOUNTANT_PROFILE):
@@ -794,26 +500,12 @@ class TestProfessionNeutralDiscovery:
 
     def test_custom_domain_is_not_dropped_by_the_cap(self) -> None:
         profile = _make_profile(domains=["software_development", "infirmier"])
-        capped = DiscoveryQueryExpander(llm_endpoint=None, max_queries=8)
+        capped = DiscoveryQueryExpander(max_queries=8)
         assert "infirmier" in capped.expand(profile, source="france_travail")
 
     def test_domain_match_is_case_insensitive(self) -> None:
         upper = _make_profile(domains=["Software_Development"])
         assert self._expander().expand(upper, source="france_travail") == _IT_QUERIES
-
-    def test_llm_not_called_for_an_empty_profile(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint="http://localhost:1234")
-        with patch("requests.post") as mock_post:
-            expander.expand(_EMPTY_PROFILE, source="france_travail", language="fr")
-        mock_post.assert_not_called()
-
-    def test_llm_prompt_has_no_it_fallback_or_example(self) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint="http://localhost:1234")
-        with patch("requests.post", return_value=_llm_response(["soins"])) as mock_post:
-            expander.expand(_NURSE_PROFILE, source="france_travail", language="fr")
-        prompt = mock_post.call_args.kwargs["json"]["messages"][1]["content"]
-        assert not _has_it_term(prompt.split("Rules:")[0])
-        assert "informatique" not in prompt
 
     def test_partition_vocabulary_is_neutral_without_a_preset(self) -> None:
         result = self._expander().generate_partition_vocabulary(
@@ -830,7 +522,7 @@ class TestProfessionNeutralDiscovery:
         assert set(result) == set(_FT_PARTITION_VOCABULARY)
 
     def test_missing_presets_folder_degrades_to_profile_terms(self, tmp_path) -> None:
-        expander = DiscoveryQueryExpander(llm_endpoint=None, config_dir=tmp_path)
+        expander = DiscoveryQueryExpander(config_dir=tmp_path)
         # Without the preset an IT domain key is just the user's own word.
         assert expander.expand(_IT_PROFILE, source="france_travail") == ["software development"]
         assert expander.expand(_NURSE_PROFILE, source="france_travail") == [
@@ -855,7 +547,7 @@ def _occupation_profile() -> JobSearchProfile:
 
 class TestOccupationsAndCollectorConfig:
     def _expander(self) -> DiscoveryQueryExpander:
-        return DiscoveryQueryExpander(llm_endpoint=None, max_queries=20)
+        return DiscoveryQueryExpander(max_queries=20)
 
     def test_occupations_become_french_queries_without_parentheses(self) -> None:
         for source in ("france_travail", "indeed"):
@@ -888,7 +580,7 @@ class TestOccupationsAndCollectorConfig:
                 f"discovery:\n  collector_config:\n    workingnomads:\n      categories: [{slug}, shared]\n",
                 encoding="utf-8",
             )
-        expander = DiscoveryQueryExpander(llm_endpoint=None, config_dir=tmp_path)
+        expander = DiscoveryQueryExpander(config_dir=tmp_path)
         profile = _make_profile(domains=["alpha", "beta"])
         assert expander.collector_config(profile, "workingnomads") == {
             "categories": ["x", "shared", "y"]}

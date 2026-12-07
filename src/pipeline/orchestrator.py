@@ -90,15 +90,6 @@ class PipelineStats:
     # through untouched) — distinguishes "gate ran, nothing violated" from
     # "gate crashed and was skipped" for consumers of requirements_gate_passed.
     requirements_gate_error: str | None = None
-    # Lightweight LLM semantic eligibility gate (src/ai/eligibility.py) —
-    # optional, runs on requirements-gate survivors, before scoring. Follows
-    # the same input/passed shape as the two gates above so the funnel stays
-    # uniform; llm_eligibility carries the richer breakdown (successful/
-    # failed/uncertain/cached/time_seconds/candidates_before_after_eligibility).
-    llm_eligibility_input: int = 0
-    llm_eligibility_passed: int = 0
-    llm_eligibility_rejected: int = 0
-    llm_eligibility: dict[str, Any] = field(default_factory=dict)
     scored: int = 0
     semantically_matched: int = 0
     personalized: int = 0
@@ -111,13 +102,6 @@ class PipelineStats:
     profile_hash: str = ""
     model_name: str = ""
     scoring_config_hash: str = ""
-    phase2: dict[str, Any] = field(default_factory=dict)
-    # Whether this run was invoked with Phase 2 (local AI) enabled — set at
-    # the top of run_pipeline() from the use_ai argument, regardless of
-    # entry point (CLI --ai, or the API's use_ai request flag), so it is
-    # always accurate for this run rather than inferred from whether
-    # stats.phase2 happens to be non-empty.
-    use_ai: bool = False
     stage_times: dict[str, float] = field(default_factory=dict)
     # P-031: collected offers that took their stored row's id ({aligned, same_offer_twice}); empty if none.
     stored_id_alignment: dict[str, int] = field(default_factory=dict)
@@ -177,19 +161,18 @@ class PipelineStats:
             "validation_rejected": max(validation_rejected, 0),
             "deduplication_removed": max(deduplication_removed, 0),
             # CUMULATIVE across every filtering stage that ran (hard filter +
-            # requirements gate + LLM eligibility gate), by design — it is
+            # requirements gate), by design — it is
             # `deduplicated - filtered`, and `filtered` is the survivor count
             # after whichever filter stage ran last (see the note below).
             # NOT meant to be summed with hard_filter_rejected /
-            # requirements_gate_rejected / llm_eligibility_rejected — it
+            # requirements_gate_rejected — it
             # already includes them. See test_pipeline_stage_stats.py for the
             # backward-compatibility contract this preserves.
             "filter_rejected": max(filter_rejected, 0),
             # --- Three-stage filter breakdown (supplementary; `filtered` above
             # is overwritten after each filter stage in sequence — hard filter,
-            # then requirements gate, then the LLM eligibility gate below — so
-            # by the time this dict is built it equals `llm_eligibility_passed`
-            # (the final pre-score count), not `requirements_gate_passed` —
+            # then requirements gate — so by the time this dict is built it
+            # equals `requirements_gate_passed` (the final pre-score count) —
             # `filtered` remains the authoritative "final filtered count" for
             # existing consumers, it just reflects the *last* filter stage run ---
             "hard_filter_input": self.hard_filter_input,
@@ -199,10 +182,6 @@ class PipelineStats:
             "requirements_gate_passed": self.requirements_gate_passed,
             "requirements_gate_rejected": max(self.requirements_gate_input - self.requirements_gate_passed, 0),
             "requirements_gate_error": self.requirements_gate_error,
-            "llm_eligibility_input": self.llm_eligibility_input,
-            "llm_eligibility_passed": self.llm_eligibility_passed,
-            "llm_eligibility_rejected": self.llm_eligibility_rejected,
-            "llm_eligibility": self.llm_eligibility,
             # --- Remaining fields ---
             "duration_seconds": self.duration_seconds,
             "preflight": self.preflight,
@@ -213,8 +192,6 @@ class PipelineStats:
             "profile_hash": self.profile_hash,
             "model_name": self.model_name,
             "scoring_config_hash": self.scoring_config_hash,
-            "phase2": self.phase2,
-            "use_ai": self.use_ai,
             "stage_times": self.stage_times,
             "stored_id_alignment": self.stored_id_alignment,
             "embedding_cache_hits": self.embedding_cache_hits,
@@ -255,7 +232,6 @@ def run_pipeline(
     db_path: str = "data/jobs.db",
     config_dir: str = "config",
     progress_callback: ProgressCallback | None = None,
-    use_ai: bool = False,
     prefetched_hellowork_jobs: "list[Any] | None" = None,
     run_id: str | None = None,
 ) -> PipelineResult:
@@ -267,12 +243,6 @@ def run_pipeline(
         progress_callback: Optional callable invoked after each stage with the
                            current stage name and a serialisable stats dict.
                            Used by the API runner to persist live progress.
-        use_ai:            When True, runs Phase 2 (local LLM job understanding)
-                           between scoring and semantic matching.  Requires a
-                           running LM Studio or Ollama server; see
-                           src/ai/config.py for PHASE2_* environment variables.
-                           Phase 2 is non-blocking — if the LLM is unavailable
-                           the pipeline continues without AI enrichment.
         run_id:            Identifier of this run. The API runner passes the id of the run row it
                            created, so the decision journal and the run share one id; generated when
                            omitted (CLI, tests).
@@ -285,7 +255,6 @@ def run_pipeline(
     run_id = run_id or str(uuid.uuid4())
     started_at = datetime.now(UTC)
     stats = PipelineStats()
-    stats.use_ai = use_ai
 
     # Lazy imports keep startup fast and avoid circular dependency issues.
     from src.collectors.registry import registry as collector_registry
@@ -399,7 +368,7 @@ def run_pipeline(
 
         # Decision journal (observability only; fail-open — see src/decisions/recorder.py).
         recorder = DecisionRecorder.create(
-            config_dir=config_dir, profile_path=profile_path, db_path=db_path, run_id=run_id, use_ai=use_ai,
+            config_dir=config_dir, profile_path=profile_path, db_path=db_path, run_id=run_id,
             active=active_strategy,
         )
 
@@ -436,10 +405,7 @@ def run_pipeline(
                 except Exception as exc:
                     logger.warning("Adaptive discovery history lookup failed (non-fatal): %s", exc)
 
-                expander = DiscoveryQueryExpander(
-                    llm_endpoint=None,  # static + profile queries only; no LLM call
-                    llm_timeout=10,
-                )
+                expander = DiscoveryQueryExpander()
                 all_discovery_queries = expander.expand_all(
                     early_profile, yield_history_by_source=yield_history_by_source
                 )
@@ -848,8 +814,8 @@ def run_pipeline(
         # =================================================================
         _t_gate = time.perf_counter()
         # Populated inside the try block below; kept defined here (empty by
-        # default) so the LLM eligibility gate stage that follows can safely
-        # read it even when there's no profile or the gate step raised.
+        # default) so later stages can safely read it even when there's no
+        # profile or the gate step raised.
         requirements_map: dict[str, Any] = {}
         # Phase LATER / I14: job.id -> GateResult, read by score_jobs_with_breakdown
         # for the soft penalty/experience-years values gate_jobs() computes.
@@ -863,10 +829,7 @@ def run_pipeline(
                     candidate_education,
                     candidate_education_in_progress,
                 )
-                from src.requirements.extractor import (
-                    RequirementExtractor,
-                    build_requirements_llm_provider,
-                )
+                from src.requirements.extractor import RequirementExtractor
                 from src.requirements.gate import (
                     HardConstraintGate,
                     gate_jobs,
@@ -877,17 +840,11 @@ def run_pipeline(
                 user_max_edu_level, user_edu_label, user_held_edu = candidate_education(profile)
                 user_preparing_edu, user_preparing_label = candidate_education_in_progress(profile)
 
-                # Build LLM provider when enabled in matching config (None otherwise,
-                # or if construction fails — the gate always works heuristic-only).
-                _gate_llm_provider = build_requirements_llm_provider(profile.matching)
-
                 from src.discovery.presets import technology_vocabulary
 
                 tech_vocab = technology_vocabulary(profile, config_dir)
                 extractor = RequirementExtractor(
                     user_skills=list(profile.target_skills),
-                    llm_provider=_gate_llm_provider,
-                    target_domains=list(profile.target_domains),
                     technology_gate=tech_vocab is not None,
                     vocabulary=tech_vocab,
                 )
@@ -987,51 +944,6 @@ def run_pipeline(
         _notify(progress_callback, "requirements_gate", stats)
 
         # =================================================================
-        # LLM SEMANTIC ELIGIBILITY GATE (optional, lightweight)
-        # Runs on requirements-gate survivors, before scoring, so the more
-        # expensive Phase 2 LLM call further below sees a smaller candidate
-        # set. Catches *implicit* education/seniority mismatches the
-        # deterministic gate above structurally cannot (see
-        # src/ai/eligibility.py's module docstring). Off by default
-        # (profile.matching.llm_eligibility_enabled) and only runs when --ai
-        # is also active, since it needs a running local LLM server. A
-        # failure here never blocks the pipeline — same fallback pattern as
-        # the requirements gate above and Phase 2 below.
-        # =================================================================
-        _t_eligibility = time.perf_counter()
-        stats.llm_eligibility_input = len(filtered_jobs)
-
-        from src.ai.eligibility import EligibilityGate
-
-        elig_result = EligibilityGate.run_stage(
-            jobs=filtered_jobs,
-            requirements_map=requirements_map,
-            profile=profile,
-            profile_hash=stats.profile_hash,
-            db_path=db_path,
-            use_ai=use_ai,
-        )
-
-        recorder.observe_eligibility(filtered_jobs, elig_result)
-        rejection_records.extend(elig_result.rejection_records)
-        for record in elig_result.rejection_records:
-            src = record.source or "unknown"
-            if src in stats.by_source:
-                rejections = stats.by_source[src].setdefault("rejection_reasons", {})
-                key = "llm_eligibility:role_level"
-                rejections[key] = rejections.get(key, 0) + 1
-
-        filtered_jobs = elig_result.survivors
-        stats.filtered = len(filtered_jobs)
-        stats.llm_eligibility_passed = len(filtered_jobs)
-        stats.llm_eligibility_rejected = elig_result.rejected
-        # "ran" tells a skipped stage (AI off) from one that passed everything (P-016, Phase B B7-C).
-        stats.llm_eligibility = {**elig_result.stats, "ran": bool(elig_result.ran)}
-
-        stats.stage_times["llm_eligibility"] = time.perf_counter() - _t_eligibility
-        _notify(progress_callback, "llm_eligibility", stats)
-
-        # =================================================================
         # SCORE
         # =================================================================
         _t_score = time.perf_counter()
@@ -1129,140 +1041,6 @@ def run_pipeline(
         scored_jobs = [(job, score) for job, score, _ in scored_with_breakdown]
 
         # =================================================================
-        # PHASE 2: LOCAL AI JOB UNDERSTANDING (optional)
-        # Runs between scoring and semantic matching so that AI-extracted
-        # skill/seniority/domain text can enrich Phase 3 embeddings.
-        # Non-blocking: any failure is logged and the pipeline continues.
-        # =================================================================
-        enriched_texts: dict[str, str] = {}
-        if use_ai:
-            _t_phase2 = time.perf_counter()
-            try:
-                from src.ai.config import load_phase2_config
-                from src.ai.interfaces import LocalLLMProvider
-                from src.ai.phase3_bridge import build_enriched_texts
-                from src.ai.pipeline import Phase2Pipeline
-                from src.ai.storage import AIAnalysisStorage
-
-                phase2_cfg = load_phase2_config()
-                ai_storage = AIAnalysisStorage(db_path=db_path)
-                ai_storage.init_db()
-
-                llm_provider = LocalLLMProvider(
-                    endpoint=phase2_cfg.llm_endpoint,
-                    model_name=phase2_cfg.llm_model_name,
-                    temperature=phase2_cfg.llm_temperature,
-                    max_tokens=phase2_cfg.llm_max_tokens,
-                    timeout_seconds=phase2_cfg.llm_timeout_seconds,
-                    thinking_enabled=phase2_cfg.llm_thinking_enabled,
-                    max_workers=phase2_cfg.max_workers,
-                )
-
-                # Analyse only the top-N candidates (ordered by deterministic score).
-                candidates = [job for job, _ in scored_jobs[: phase2_cfg.max_candidates]]
-                profile_dict = profile.model_dump() if profile is not None else None
-
-                # Distinct "phase2" stage — fired immediately, before the
-                # (potentially many-minute) batch of LLM calls starts, so the
-                # dashboard shows "phase2" rather than appearing stuck on
-                # "score" for the whole AI window. Live ticks below keep
-                # updating the same stats.phase2 dict as each job finishes;
-                # every update goes through the same progress_callback ->
-                # RunStorage.update_run_stats path as every other stage, so
-                # it survives normal API/frontend polling with no separate
-                # in-memory state.
-                stats.phase2 = {
-                    "total": len(candidates),
-                    "completed": 0,
-                    "failed": 0,
-                    "percent": 0.0,
-                    "elapsed_seconds": 0.0,
-                }
-                # stage_progress unifies phase2 into the same generic
-                # {stage, processed, total} shape every other stage uses, so
-                # the Dashboard doesn't need a phase2-specific code path —
-                # the existing `stats.phase2` dict above is left untouched
-                # for the pre-existing frontend/consumer that already reads
-                # its richer fields (percent, elapsed_seconds, etc.).
-                stats.stage_progress = {"stage": "phase2", "processed": 0, "total": len(candidates)}
-                _notify(progress_callback, "phase2", stats)
-
-                def _on_phase2_progress(completed: int, total: int, failed: int) -> None:
-                    stats.phase2 = {
-                        **stats.phase2,
-                        "completed": completed,
-                        "failed": failed,
-                        "percent": round(100.0 * completed / total, 1) if total else 0.0,
-                        "elapsed_seconds": round(time.perf_counter() - _t_phase2, 1),
-                    }
-                    stats.stage_progress = {"stage": "phase2", "processed": completed, "total": total}
-                    _notify(progress_callback, "phase2", stats)
-
-                phase2_pipeline = Phase2Pipeline(
-                    storage=storage,
-                    ai_storage=ai_storage,
-                    llm_provider=llm_provider,
-                    prompt_version=phase2_cfg.prompt_version,
-                )
-                phase2_result = phase2_pipeline.run(
-                    candidates,
-                    profile=profile_dict,
-                    profile_version=stats.profile_hash,
-                    on_progress=_on_phase2_progress,
-                )
-
-                ai_results_by_job = {r.job_id: r for r in phase2_result.results}
-                recorder.observe_phase2(ai_results_by_job)
-                enriched_texts = build_enriched_texts(candidates, ai_results_by_job)
-
-                # Success metric for the whole optimization pass: how many
-                # jobs actually reach this expensive call. "before" is what
-                # Phase 2 would have seen without the eligibility gate
-                # upstream (requirements-gate survivors, capped the same way);
-                # "after" is what it actually saw (candidates, already
-                # eligibility-filtered before this cap was applied above).
-                candidates_before_eligibility = min(
-                    stats.requirements_gate_passed, phase2_cfg.max_candidates
-                )
-                candidates_after_eligibility = len(candidates)
-                candidates_reduction_pct = (
-                    round(
-                        100.0 * (1 - candidates_after_eligibility / candidates_before_eligibility), 1
-                    )
-                    if candidates_before_eligibility
-                    else 0.0
-                )
-
-                stats.phase2 = {
-                    "total": phase2_result.total_jobs,
-                    "completed": phase2_result.total_jobs,
-                    "successful": phase2_result.successful,
-                    "failed": phase2_result.failed,
-                    "skipped": phase2_result.skipped,
-                    "cached": phase2_result.cached,
-                    "retried": phase2_result.retried,
-                    "failure_reasons": phase2_result.failure_reasons,
-                    "enriched": len(enriched_texts),
-                    "percent": 100.0,
-                    "time_seconds": time.perf_counter() - _t_phase2,
-                    "candidates_before_eligibility": candidates_before_eligibility,
-                    "candidates_after_eligibility": candidates_after_eligibility,
-                    "candidates_reduction_pct": candidates_reduction_pct,
-                }
-                logger.info(
-                    "Phase 2: %d analyzed, %d enriched texts built",
-                    phase2_result.total_jobs,
-                    len(enriched_texts),
-                )
-                ai_storage.close()
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(
-                    "Phase 2 failed — continuing without AI enrichment: %s", exc
-                )
-                stats.phase2 = {"error": str(exc)}
-            stats.stage_times["phase2"] = time.perf_counter() - _t_phase2
-
-        # =================================================================
         # SEMANTIC MATCHING (Phase 3)
         # =================================================================
         sem_config_path = Path(config_dir) / "semantic_config.yaml"
@@ -1297,7 +1075,6 @@ def run_pipeline(
                     profile_embedding,
                     semantic_config,
                     embedding_service,
-                    enriched_texts=enriched_texts or None,
                     storage=storage,
                     model_name=embedding_service.cache_model_id,
                     timing=_sem_timing,

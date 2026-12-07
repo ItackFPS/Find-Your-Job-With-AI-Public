@@ -25,10 +25,7 @@ from src.requirements.extractor import RequirementExtractor
 from src.requirements.gate import HardConstraintGate, gate_jobs
 from src.requirements.models import (
     EducationKind,
-    EducationRequirement,
-    EvidenceSource,
     Importance,
-    JobRequirements,
 )
 
 
@@ -274,20 +271,3 @@ def test_enrolment_and_preparing_get_no_soft_education_penalty():
         _passing, results = gate_jobs([job], {job.id: requirements}, gate, education_preferred_penalty=0.2)
         assert results[job.id].education_penalty == 0.0, text
 
-
-def test_llm_merge_keeps_kind_enrolment_level_and_experience_alternative():
-    heuristic_edu = EducationRequirement(
-        level_bac_plus=4, level_label="Bac+4", importance=Importance.UNKNOWN,
-        kind=EducationKind.ENROLLED, enrolment_level_min=3, is_experience_alternative=True,
-    )
-    llm_edu = EducationRequirement(
-        level_bac_plus=4, level_label="Bac+4", importance=Importance.MANDATORY,
-        source=EvidenceSource.LLM_CORROBORATED,
-    )
-    merged = RequirementExtractor._merge(
-        JobRequirements(education=heuristic_edu), JobRequirements(education=llm_edu)
-    )
-    assert merged.education is not None
-    assert merged.education.importance == Importance.MANDATORY
-    assert (merged.education.kind, merged.education.enrolment_level_min) == (EducationKind.ENROLLED, 3)
-    assert merged.education.is_experience_alternative is True

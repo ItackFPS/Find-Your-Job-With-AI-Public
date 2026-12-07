@@ -111,7 +111,7 @@ def test_runner_default_config_has_no_weak_flags():
 
     ds = load_split(SYNTH)
     with frozen_clock(_parse_as_of(ds.manifest.as_of)):
-        decisions, _, _, extras = run_decisions(ds, StrategyRef(), ds.build_jobs())
+        decisions, _, extras = run_decisions(ds, StrategyRef(), ds.build_jobs())
     assert extras["weak_flags"] == {}
     assert not any(f.startswith("weak:") for d in decisions for f in d.flags)
 

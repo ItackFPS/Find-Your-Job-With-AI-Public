@@ -9,7 +9,7 @@ from pathlib import Path
 
 from src.evaluation.compare import compare_runs
 from src.evaluation.dataset import DatasetError, load_dataset
-from src.evaluation.models import LLMSpec, StrategyRef
+from src.evaluation.models import StrategyRef
 from src.evaluation.report import render_markdown
 from src.evaluation.runner import EvaluationError, run_evaluation
 from src.evaluation.store import (
@@ -23,12 +23,7 @@ DEFAULT_SELF_CHECK = (_FIXTURES / "datasets" / "synthetic-ai-filter-50", _FIXTUR
 
 
 def _strategy(ns: argparse.Namespace) -> StrategyRef:
-    llm = None
-    if getattr(ns, "llm_endpoint", None):
-        meta = dict(kv.split("=", 1) for kv in (ns.model_meta or []))
-        llm = LLMSpec(endpoint=ns.llm_endpoint, model_name=ns.llm_model, model_meta=meta)
-    return StrategyRef(name=ns.strategy, config_dir=ns.config_dir, profile_path=ns.profile, llm=llm,
-                       esco_db=ns.esco_db)
+    return StrategyRef(name=ns.strategy, config_dir=ns.config_dir, profile_path=ns.profile, esco_db=ns.esco_db)
 
 
 def _add_strategy_args(p: argparse.ArgumentParser) -> None:
@@ -36,9 +31,6 @@ def _add_strategy_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--config-dir", default="config")
     p.add_argument("--profile", default=None, help="override the dataset's pinned profile")
     p.add_argument("--esco-db", default=None, help="enable ESCO synonyms in scoring (default: off, deterministic)")
-    p.add_argument("--llm-endpoint", default=None, help="opt-in local LLM (e.g. http://localhost:1234)")
-    p.add_argument("--llm-model", default="qwen/qwen3-8b")
-    p.add_argument("--model-meta", action="append", metavar="K=V", help="e.g. quant=Q4_K_M (repeatable)")
 
 
 def main(argv: list[str] | None = None) -> int:

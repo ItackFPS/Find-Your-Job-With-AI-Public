@@ -18,7 +18,6 @@ import subprocess
 import sys
 import time
 import uuid
-from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
@@ -51,49 +50,6 @@ def frozen_clock(as_of: datetime) -> Iterator[None]:
         yield
     finally:
         filter_mod.datetime = original  # type: ignore[misc]
-
-
-@dataclass
-class _CountingProvider:
-    """Wraps an LLM provider to count calls/failures; delegates everything else."""
-
-    inner: Any
-    calls: int = 0
-    failures: int = 0
-    latencies: list[float] = field(default_factory=list)
-
-    def complete(self, prompt: str, max_tokens: int | None = None) -> str:
-        self.calls += 1
-        t0 = time.perf_counter()
-        try:
-            return str(self.inner.complete(prompt, max_tokens=max_tokens))
-        except Exception:
-            self.failures += 1
-            raise
-        finally:
-            self.latencies.append(time.perf_counter() - t0)
-
-    def __getattr__(self, name: str) -> Any:
-        return getattr(self.inner, name)
-
-
-def _build_llm(strategy: StrategyRef) -> _CountingProvider | None:
-    if strategy.llm is None:
-        return None
-    import httpx
-
-    spec = strategy.llm
-    try:
-        httpx.get(f"{spec.endpoint}/v1/models", timeout=3.0).raise_for_status()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise EvaluationError(f"LLM endpoint {spec.endpoint} unreachable: {exc}") from exc
-    from src.ai.interfaces import LocalLLMProvider
-
-    return _CountingProvider(LocalLLMProvider(
-        endpoint=spec.endpoint, model_name=spec.model_name, temperature=0.0,
-        max_tokens=spec.max_tokens, timeout_seconds=spec.timeout_seconds,
-        thinking_enabled=False,
-    ))
 
 
 def _git_info() -> dict[str, Any]:
@@ -136,7 +92,7 @@ def default_profile_path(config_dir: str | Path) -> str:
 
 def run_decisions(
     dataset: Dataset, strategy: StrategyRef, jobs: list[Job]
-) -> tuple[list[Decision], dict[str, float], _CountingProvider | None, dict[str, Any]]:
+) -> tuple[list[Decision], dict[str, float], dict[str, Any]]:
     """Run filter + requirements gate; returns decisions in job-id order.
 
     Also returns stage timings, the LLM wrapper (if any) and intermediates
@@ -163,7 +119,6 @@ def run_decisions(
     passing, filter_rejections = filter_jobs(jobs, filters_config, weak_flags=weak_flags)
     timings["filter"] = time.perf_counter() - t0
 
-    llm = _build_llm(strategy)
     user_max_edu, user_edu_label, user_held_edu = candidate_education(profile)
     user_preparing_edu, user_preparing_label = candidate_education_in_progress(profile)
     user_max_years = None
@@ -172,8 +127,6 @@ def run_decisions(
     tech_vocab = technology_vocabulary(profile, config_dir)
     extractor = RequirementExtractor(
         user_skills=list(profile.target_skills),
-        llm_provider=llm,  # type: ignore[arg-type]  # duck-typed counting wrapper
-        target_domains=list(profile.target_domains),
         technology_gate=tech_vocab is not None,
         vocabulary=tech_vocab,
     )
@@ -261,7 +214,7 @@ def run_decisions(
         "profile_path": profile_path,
         "weak_flags": weak_flags,
     }
-    return decisions, timings, llm, extras
+    return decisions, timings, extras
 
 
 def _dataset_warnings(dataset: Dataset) -> list[str]:
@@ -313,7 +266,7 @@ def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, assess: bool = Fa
     as_of = _parse_as_of(dataset.manifest.as_of)
     started = time.perf_counter()
     with frozen_clock(as_of):
-        decisions, timings, llm, extras = run_decisions(dataset, strategy, jobs)
+        decisions, timings, extras = run_decisions(dataset, strategy, jobs)
         if assess:
             from src.evaluation.assessment import assess_decisions
 
@@ -336,9 +289,7 @@ def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, assess: bool = Fa
     }
     if strategy.esco_db:
         files["esco_db"] = strategy.esco_db
-    fp, file_hashes = strategy_fingerprint(
-        files, extra=strategy.llm.model_dump(exclude={"model_meta"}) if strategy.llm else None,
-    )
+    fp, file_hashes = strategy_fingerprint(files)
     from src.evaluation.annotation_assist import assisted_job_ids
 
     labels = dataset.labels
@@ -363,21 +314,11 @@ def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, assess: bool = Fa
 
     ms = extras["per_job_extraction_ms"]
     n = max(1, len(jobs))
-    llm_info: dict[str, Any] = {"enabled": llm is not None, "calls": 0, "failures": 0}
-    if llm is not None:
-        llm_info.update(calls=llm.calls, failures=llm.failures,
-                        mean_latency_s=(sum(llm.latencies) / len(llm.latencies)) if llm.latencies else None,
-                        p95_latency_s=percentile(llm.latencies, 0.95),
-                        model_name=strategy.llm.model_name if strategy.llm else None,
-                        model_meta=strategy.llm.model_meta if strategy.llm else {})
+    # Kept in the run format; the local LLM option was removed, so runs are always deterministic.
+    llm_info: dict[str, Any] = {"enabled": False, "calls": 0, "failures": 0}
     warnings: list[str] = []
     if dataset.unlabeled_ids:
         warnings.append(f"{len(dataset.unlabeled_ids)} unlabelled job(s) excluded from metrics")
-    if llm is not None and llm.failures:
-        warnings.append(
-            f"{llm.failures}/{llm.calls} LLM call(s) failed; those extractions fell back to "
-            "heuristics, so this run is not a clean LLM measurement"
-        )
     unmarked = sum(1 for jid, lab in dataset.labels.items() if lab.label_source == "human" and jid in assisted)
     if unmarked:
         warnings.append(

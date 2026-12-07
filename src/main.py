@@ -22,8 +22,7 @@ from src.pipeline.orchestrator import run_pipeline
 def main(argv: list[str] | None = None) -> None:
     """Run a single collection cycle via the CLI.
 
-    Default (no flags): Phase 1 → Phase 3 → Phase 4
-    With --ai:          Phase 1 → Phase 2 → Phase 3 → Phase 4
+    Phase 1 → Phase 3 → Phase 4 (collection, semantic matching, personalization).
 
     The ``argv`` parameter is exposed for testing. Pass ``None`` (default)
     to read from ``sys.argv`` as normal.
@@ -31,22 +30,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description="Find Your Job With AI — job discovery pipeline",
     )
-    parser.add_argument(
-        "--ai",
-        action="store_true",
-        help=(
-            "Enable Phase 2 local AI job understanding via Ollama/LM Studio. "
-            "Requires the configured LLM server to be running. "
-            "AI analysis enriches Phase 3 semantic scoring. Also activates the "
-            "lightweight LLM semantic eligibility gate when "
-            "matching.llm_eligibility_enabled is set in profile.yaml (see "
-            "src/ai/eligibility.py) — runs before Phase 2, on requirements-gate "
-            "survivors, to reduce how many jobs reach the more expensive call."
-        ),
-    )
-    args = parser.parse_args(argv)
+    parser.parse_args(argv)
 
-    result = run_pipeline(use_ai=args.ai)
+    result = run_pipeline()
 
     # ---- Output (mirrors the previous main.py output format) ----
     s = result.stats

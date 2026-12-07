@@ -12,7 +12,6 @@ from __future__ import annotations
 import datetime as dt
 import shutil
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -55,11 +54,9 @@ def _profile(slug: str):
     return load_profile(str(DATASETS / f"g-mo-t-{slug}" / "profile.yaml"))
 
 
-def _extractor(profile, *, llm=None, skills: list[str] | None = None) -> RequirementExtractor:
+def _extractor(profile, *, skills: list[str] | None = None) -> RequirementExtractor:
     return RequirementExtractor(
         user_skills=list(skills if skills is not None else profile.target_skills),
-        llm_provider=llm,
-        target_domains=list(profile.target_domains),
         technology_gate=technology_gate_applies(profile, CONFIG),
     )
 
@@ -96,48 +93,8 @@ def test_non_it_profile_is_not_rejected_for_a_list_word_in_the_description():
     assert _technology_reasons(result) == []
 
 
-def _llm_naming(tech: str) -> MagicMock:
-    import json
-
-    llm = MagicMock()
-    llm.complete.return_value = json.dumps({
-        "education": None,
-        "required_skills": [],
-        "preferred_skills": [],
-        "is_principal_tech_role": True,
-        "principal_technologies": [tech],
-    })
-    return llm
 
 
-def test_ai_principal_technology_is_only_a_flag_for_non_it_profiles():
-    description = (
-        "Nous recherchons un comptable pour notre service finance. Vous assurez le "
-        "développement des reportings dans SAP et la clôture mensuelle sur SAP."
-    )
-    gate = _gate()
-
-    def extract(title: str, technology_gate: bool):
-        job = Job(title=title, description=description)
-        extractor = RequirementExtractor(
-            user_skills=["Comptabilité", "Excel"], llm_provider=_llm_naming("SAP"),
-            technology_gate=technology_gate,
-        )
-        return gate.check(extractor.extract(job), job)
-
-    # Non-IT profile: the AI claim is kept as a flag, never a reason.
-    for title in ("Comptable SAP", "Comptable"):
-        result = extract(title, technology_gate=False)
-        assert result.passes, (title, [r.message for r in result.reasons])
-        assert any(
-            "ai named 'sap' as the job's principal technology" in f.lower() for f in result.flags
-        ), result.flags
-
-    # IT profile: today's behaviour — rejected by the title path, and by the AI path alone.
-    for title in ("Comptable SAP", "Comptable"):
-        result = extract(title, technology_gate=True)
-        assert not result.passes, title
-        assert any(r.type == "principal_skill" for r in result.reasons), title
 
 
 def test_it_profiles_keep_all_technology_checks():
@@ -183,7 +140,7 @@ def test_a_bundle_strategy_keeps_it_technology_checks(tmp_path):
     dataset = load_dataset(DATASETS / "g-mo-t-sysadmin")
     jobs = [_dataset_job(dataset, "sysadmin-02", job_id="scope-rust", title="Ingénieur systèmes Rust")]
     with frozen_clock(dt.datetime.fromisoformat(dataset.manifest.as_of)):
-        decisions, _t, _llm, extras = run_decisions(dataset, StrategyRef(config_dir=str(tmp_path)), jobs)
+        decisions, _t, extras = run_decisions(dataset, StrategyRef(config_dir=str(tmp_path)), jobs)
     assert decisions[0].stage != "filter", decisions[0].reasons
     result = extras["gate_results"]["scope-rust"]
     assert any(r.type == "principal_skill" and r.requirement == "rust" for r in result.reasons), result.reasons
@@ -219,24 +176,3 @@ def test_preset_flag_is_parsed(tmp_path):
 def test_a_title_language_counts_only_with_a_role_word(title, expected):
     assert detect_missing_principal_skills(title, ["python", "javascript"]) == expected
 
-
-def test_prompts_use_mixed_examples(monkeypatch):
-    """The AI prompts' examples cover several lines of work, not IT only; field names are kept."""
-    from src.ai.config import Phase2Config
-    from src.ai.prompt import PROMPT_VERSION, build_job_understanding_prompt, build_prompt_v2
-    from src.requirements.extractor import _LLM_EXTRACTION_PROMPT
-
-    for word in ("Excel", "CACES", "Python"):
-        assert word in _LLM_EXTRACTION_PROMPT, word
-
-    for build in (build_job_understanding_prompt, build_prompt_v2):
-        prompt = build("x")
-        for word in ("Excel", "SAP"):
-            assert word in prompt, (build.__name__, word)
-        for field_name in ("programming_languages", "frameworks", "tools", "technologies"):
-            assert f'"{field_name}"' in prompt, (build.__name__, field_name)
-
-    # New examples, new version: AI analyses cached under v1 are not reused.
-    assert PROMPT_VERSION == "job_understanding_v2"
-    monkeypatch.delenv("PHASE2_PROMPT_VERSION", raising=False)
-    assert Phase2Config().prompt_version == PROMPT_VERSION

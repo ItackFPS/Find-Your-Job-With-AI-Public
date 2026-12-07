@@ -1,29 +1,16 @@
 """Regression tests for ``find_seniority_indicators`` word-boundary and
 third-party-context guards (src/pipeline/scoring.py).
 
-Background (2026-09-05 live AI benchmark validation): the eligibility gate's
-evidence assembly (``src/ai/eligibility.py::_assemble_evidence``) calls
-``find_seniority_indicators`` to surface seniority/level words to the LLM
-eligibility prompt. The previous implementation used a bare substring check
-(``ind in text``), which let "lead" match inside "leader"/"leadership" and
-"intern" match inside "interne"/"internes"/"international" — routine French
-corporate-boilerplate text ("Thales est un leader mondial...", "communautés
-internes") was misread as real candidate seniority/internship evidence,
-defeating the eligibility gate's corroboration check (a REJECT is only
-trusted when real evidence was assembled — see
-``EligibilityGate.run()``) with false evidence. Three real jobs from the
-benchmark are used directly below as regression fixtures.
-
-These tests target ``find_seniority_indicators`` and
-``_assemble_evidence`` directly (the actual evidence-assembly path
-``EligibilityGate`` consumes), not a mocked ``EligibilityResult``.
+A bare substring check (``ind in text``) once let "lead" match inside
+"leader"/"leadership" and "intern" match inside "interne"/"internes"/
+"international", so routine French corporate boilerplate ("Thales est un
+leader mondial...", "communautés internes") read as seniority evidence.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from src.ai.eligibility import _assemble_evidence
 from src.models.job import Job
 from src.pipeline.scoring import find_seniority_indicators
 
@@ -158,49 +145,6 @@ def _job(title: str, description: str) -> Job:
         location="Paris, France", countries=["France"], remote=False,
         employment_type="full-time", discovered_at=datetime.now(UTC),
     )
-
-
-class TestAssembleEvidenceNoLongerFooledByBoilerplate:
-    def test_isagri_squad_lead_produces_no_structured_evidence(self):
-        job = _job(
-            title="Développeur Full-Stack Node/VueJS H/F",
-            description=(
-                "Tu appuieras par ailleurs le Product Owner et le Squad Lead "
-                "dans le pilotage du projet et le suivi des travaux techniques "
-                "des membres de l'équipe."
-            ),
-        )
-        evidence, has_evidence = _assemble_evidence(job, None)
-        assert has_evidence is False
-        assert "seniority/level words found" not in evidence
-
-    def test_thales_leader_mondial_produces_no_structured_evidence(self):
-        job = _job(
-            title="Développeur BackEnd - Traitement de Données (F/H)",
-            description=(
-                "Thales est un leader mondial des hautes technologies. "
-                "Rejoignez nos academies et communautes internes."
-            ),
-        )
-        evidence, has_evidence = _assemble_evidence(job, None)
-        assert has_evidence is False
-
-    def test_telespazio_leader_europeen_produces_no_structured_evidence(self):
-        job = _job(
-            title="Ingénieur Cybersécurité et Opérations (F/H)",
-            description="Telespazio France est le leader europeen des services satellitaires.",
-        )
-        evidence, has_evidence = _assemble_evidence(job, None)
-        assert has_evidence is False
-
-    def test_genuine_senior_title_still_produces_structured_evidence(self):
-        job = _job(
-            title="Senior Software Engineer",
-            description="Looking for a senior engineer to lead the team.",
-        )
-        evidence, has_evidence = _assemble_evidence(job, None)
-        assert has_evidence is True
-        assert "senior" in evidence.lower()
 
 
 # ---------------------------------------------------------------------------

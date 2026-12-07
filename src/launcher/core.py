@@ -10,7 +10,6 @@ component      role                                        launcher
 =============  ==========================================  ==========================
 backend        FastAPI API + built dashboard (required)    starts it, or reuses ours
 dashboard      ``frontend/dist`` served by the backend     builds it when stale
-local LLM      LM Studio / Ollama, only for --ai runs      never starts it; reports
 =============  ==========================================  ==========================
 """
 
@@ -45,7 +44,6 @@ INSTANCE_TOKEN_ENV = "FYJ_INSTANCE_TOKEN"
 # Set on the backend only by dev mode, which runs the Vite dev server: its origins are
 # allowed then and only then (src/api/app.py ``allowed_web_origins``).
 DEV_SERVER_ENV = "FYJ_DEV_SERVER"
-DEFAULT_LLM_ENDPOINT = "http://localhost:1234"
 
 # Imports the backend cannot start without (module name -> pip distribution).
 REQUIRED_MODULES = {
@@ -93,7 +91,6 @@ class Settings:
     # 0: a free port is chosen when the backend starts (the default); otherwise this fixed port
     backend_port: int = 0
     vite_port: int = DEFAULT_VITE_PORT
-    llm_endpoint: str = DEFAULT_LLM_ENDPOINT
     startup_timeout_s: float = 180.0
 
     @classmethod
@@ -105,7 +102,6 @@ class Settings:
             root=root,
             backend_port=backend_port or _port(env.get("FYJ_PORT"), 0),
             vite_port=_port(env.get("FYJ_VITE_PORT"), DEFAULT_VITE_PORT),
-            llm_endpoint=(env.get("PHASE2_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).rstrip("/"),
         )
 
     @property
@@ -249,19 +245,6 @@ def probe_backend(port: int, timeout_s: float = 2.0, token: str | None = None) -
         if isinstance(info, dict) and info.get("title") == APP_TITLE:
             return Backend.OURS if token is None else Backend.OTHER
     return Backend.FOREIGN
-
-
-def probe_llm(endpoint: str, timeout_s: float = 2.0) -> bool:
-    """True if an OpenAI-compatible server answers ``/v1/models`` at the endpoint."""
-    result = http_get(f"{endpoint.rstrip('/')}/v1/models", timeout_s)
-    return result is not None and result[0] == 200
-
-
-def is_loopback_url(url: str) -> bool:
-    from urllib.parse import urlsplit
-
-    host = (urlsplit(url).hostname or "").lower()
-    return host in ("localhost", "127.0.0.1", "::1") or host.startswith("127.")
 
 
 # -- prerequisites ---------------------------------------------------------------------------

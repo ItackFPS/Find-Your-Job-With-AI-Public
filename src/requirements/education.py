@@ -622,35 +622,6 @@ def _mask(window: str, patterns: list[re.Pattern[str]]) -> str:
     return window
 
 
-def find_level_evidence(text: str, level_bac_plus: int) -> EvidenceSpan | None:
-    """Return an EvidenceSpan if *level_bac_plus* literally appears in *text*.
-
-    Ignores importance context entirely — this is a pure presence-of-level
-    check, deliberately decoupled from ``extract_education``'s mandatory/
-    preferred classification. It exists to corroborate an LLM-claimed
-    education level against the actual job text: if the level token isn't
-    even present, the claim has no textual anchor and must not be treated
-    as attributable evidence (see ``RequirementExtractor._parse_llm_response``).
-    """
-    if not text:
-        return None
-    for pattern, level, label in _EDUCATION_PATTERNS:
-        if level != level_bac_plus:
-            continue
-        for m in pattern.finditer(text):
-            if label in _DEGREE_CUE_REQUIRED and not _has_degree_cue(text, m.start()):
-                continue
-            raw_snippet = text[max(0, m.start() - 30): m.end() + 30].strip()
-            return EvidenceSpan(
-                text=raw_snippet,
-                start=m.start(),
-                end=m.end(),
-                field="description",
-                extractor_id=f"education.{label.lower().replace('+', 'p').replace(' ', '_')}.corroboration.v1",
-            )
-    return None
-
-
 # In current postings "maîtrise" is overwhelmingly skill proficiency ("Maîtrise
 # avancée de l'anglais", "Maîtrise Cloud", "C-Maîtrise professionnelle"); the
 # Maîtrise degree was discontinued with the LMD reform. It therefore counts as

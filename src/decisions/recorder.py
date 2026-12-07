@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import contextlib
 import functools
-import json
 import logging
 import uuid
 from dataclasses import dataclass, field
@@ -46,8 +45,6 @@ class _Draft:
     deciding_stage: StageName | None = None
     rejection_snapshot: bool = False      # text worth keeping if this job is rejected
     scored: bool = False                  # reached scoring in the real pipeline (ground truth)
-    eligibility: str | None = None        # LLM verdict as a categorical signal ("PASS"/"UNCERTAIN"/"REJECT")
-    eligibility_overridden: bool = False  # LLM said REJECT but the job survived the gate
 
 
 def _safe(fn: Callable[..., Any]) -> Callable[..., Any]:
@@ -73,7 +70,6 @@ class DecisionRecorder:
         self.config = config
         self.disagreement = disagreement or DisagreementConfig(mode="off")
         self._semantic: dict[str, float] = {}
-        self._phase2: dict[str, float] = {}
         self._db_path = db_path
         self.run_id = run_id
         self.strategy = strategy
@@ -94,14 +90,14 @@ class DecisionRecorder:
 
     @classmethod
     def create(
-        cls, *, config_dir: str, profile_path: str | Path, db_path: str, run_id: str, use_ai: bool,
+        cls, *, config_dir: str, profile_path: str | Path, db_path: str, run_id: str,
         active: ActiveStrategy | None = None,
     ) -> DecisionRecorder:
         """Never raises: on any problem returns a disabled recorder carrying the error."""
         cfg = DecisionConfig(enabled=False)
         try:
             cfg = load_decision_config(config_dir)
-            strategy = build_strategy_manifest(config_dir, profile_path, use_ai=use_ai, active=active) if cfg.enabled else None
+            strategy = build_strategy_manifest(config_dir, profile_path, active=active) if cfg.enabled else None
             rec = cls(cfg, db_path, run_id, strategy, load_disagreement_config(config_dir))
         except Exception as exc:  # noqa: BLE001
             rec = cls(cfg, db_path, run_id, None)
@@ -253,50 +249,9 @@ class DecisionRecorder:
                 self._draft(job).trace.append(StageTraceEntry(stage="requirements_gate", result="error", detail=error[:200]))
 
     @_safe
-    def observe_eligibility(self, jobs_in: list[Any], elig_result: Any) -> None:
-        rejected = {r.job_id: r for r in elig_result.rejection_records}
-        verdicts = getattr(elig_result, "decisions", None) or {}
-        for job in jobs_in:
-            with self._job_guard(job):
-                d = self._draft(job)
-                v = verdicts.get(job.id)
-                if v is not None and v.get("status") == "success":
-                    d.eligibility = v.get("decision")
-                    # the LLM's own confidence stays a signal, never the decision confidence
-                    d.signals["eligibility"] = {"decision": v.get("decision"),
-                                                "llm_self_reported_confidence": v.get("confidence")}
-                rec = rejected.get(job.id)
-                if rec is None:
-                    d.eligibility_overridden = d.eligibility == "REJECT"
-                    d.trace.append(StageTraceEntry(stage="llm_eligibility", result="pass" if elig_result.ran else "skipped"))
-                    continue
-                try:
-                    detail = json.loads(rec.rejection_detail)
-                except (TypeError, ValueError):
-                    detail = {}
-                d.trace.append(StageTraceEntry(stage="llm_eligibility", result="reject", detail=str(detail.get("decision"))))
-                d.evidence.append(EvidenceItem(
-                    dimension="seniority", polarity="negative", state="violated",
-                    source=SourceRef(stage="llm_eligibility", rule_id="llm_eligibility.role_level",
-                                     evidence_source="llm"),
-                    message=str(detail.get("reason") or "Écartée par le contrôle d’éligibilité (IA)")))
-                d.signals["eligibility"] = {"decision": detail.get("decision"),
-                                            "llm_self_reported_confidence": detail.get("confidence")}
-                d.rejection_snapshot = True
-                self._reject(d, "llm_eligibility")
-
-    @_safe
     def observe_semantic(self, scores_by_job: dict[str, float]) -> None:
         """Normalised semantic similarity per job (only jobs actually embedded)."""
         self._semantic = dict(scores_by_job)
-
-    @_safe
-    def observe_phase2(self, results_by_job: dict[str, Any]) -> None:
-        """Phase 2 ``profile_match_score`` per job (successful analyses that produced one)."""
-        for jid, r in results_by_job.items():
-            score = getattr(getattr(r, "analysis", None), "profile_match_score", None)
-            if getattr(r, "status", None) == "success" and score is not None:
-                self._phase2[jid] = float(score)
 
     @_safe
     def observe_gate_results(self, gate_results: dict[str, Any]) -> None:
@@ -471,8 +426,8 @@ class DecisionRecorder:
             user = self._user_stances.get(job_id) or {}
             assessment = assess(Signals(
                 outcome="rejected" if outcome == "rejected" else "accepted",
-                rules_score=fit, semantic=self._semantic.get(job_id), phase2=self._phase2.get(job_id),
-                eligibility=d.eligibility, eligibility_reject_overridden=d.eligibility_overridden,
+                rules_score=fit, semantic=self._semantic.get(job_id), phase2=None,
+                eligibility=None, eligibility_reject_overridden=False,
                 unknown_density=density, completeness=completeness,
                 conflicts=engine_conflicts,
                 reject_sources=ev.hard_reject_sources(evidence, stage),
@@ -483,7 +438,7 @@ class DecisionRecorder:
             d.signals["assessment"] = {**assessment.to_dict(), "mode": self.disagreement.mode,
                                        "config_hash": self.disagreement.config_hash(),
                                        "signals": {"rules": fit, "semantic": self._semantic.get(job_id),
-                                                   "phase2": self._phase2.get(job_id), "eligibility": d.eligibility,
+                                                   "phase2": None, "eligibility": None,
                                                    "user": user or None}}
             if self.disagreement.mode == "active" and assessment.state == "review" and outcome == "accepted":
                 outcome = "review"          # a label only: the job stays ranked/notified exactly as before

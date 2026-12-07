@@ -167,7 +167,7 @@ def test_accepted_records_carry_score_exposure_trace_and_strategy(on):
         assert r.exposure.tier in {"exceptional", "excellent", "strong", "relevant", "low_priority"}
         assert r.signals["factors"] == s.factors
         stages = [t.stage for t in r.stage_trace]
-        assert stages == ["validate", "deduplicate", "filter", "requirements_gate", "llm_eligibility", "score", "ranking"]
+        assert stages == ["validate", "deduplicate", "filter", "requirements_gate", "score", "ranking"]
         assert r.strategy_version.startswith("sv-") and r.snapshot_hash is None   # accepted text not stored by default
     strategy = st.get_strategy(next(iter(recs.values())).strategy_version)
     assert strategy and set(strategy["files"]) >= {"profile", "filters", "scoring"}
@@ -241,7 +241,6 @@ def test_strategy_version_tracks_config_changes(tmp_path):
     (cfg / "scoring.yaml").write_text((cfg / "scoring.yaml").read_text() + "\n# x\n")
     b = build_strategy_manifest(cfg, cfg / "profile.yaml")
     assert a["strategy_version"] != b["strategy_version"]
-    assert build_strategy_manifest(cfg, cfg / "profile.yaml", use_ai=True)["strategy_version"] != b["strategy_version"]
 
 
 def test_accepted_jobs_keep_no_job_text_in_quoted_evidence_by_default(on):
@@ -497,7 +496,7 @@ def test_active_mode_labels_review_without_removing_anything(da_shadow, da_activ
     assert len(active) == len(shadow)
 
 
-def test_signals_from_semantic_phase2_and_eligibility_reach_the_assessment(tmp_path):
+def test_rules_and_semantic_signals_reach_the_assessment(tmp_path):
     from types import SimpleNamespace as NS
 
     from src.decisions.recorder import DecisionRecorder
@@ -505,26 +504,19 @@ def test_signals_from_semantic_phase2_and_eligibility_reach_the_assessment(tmp_p
 
     cfg = _config_dir(tmp_path, None, {"disagreement.yaml": "mode: shadow\n"})
     db = str(tmp_path / "x.db")
-    rec = DecisionRecorder.create(config_dir=str(cfg), profile_path=cfg / "profile.yaml", db_path=db, run_id="r", use_ai=True)
+    rec = DecisionRecorder.create(config_dir=str(cfg), profile_path=cfg / "profile.yaml", db_path=db, run_id="r")
     job = Job(id="j1", source="s", title="Dev", description="python " * 60)
     rec.observe_validation([job], [job])
     rec.observe_dedup([job], [job])
     rec.observe_filter([job], {}, skipped=True)
-    rec.observe_eligibility([job], NS(ran=True, rejection_records=[], decisions={
-        "j1": {"decision": "REJECT", "confidence": 0.4, "reason": "low", "status": "success"}}))
     rec.observe_scores([(job, 0.80, {"location_fit": 0.9})])
     rec.observe_semantic({"j1": 0.82})
-    rec.observe_phase2({"j1": NS(status="success", analysis=NS(profile_match_score=0.30))})
     rec.finalize([NS(job_id="j1", final_score=0.8, deterministic_score=0.8, semantic_score=0.82,
                      personalization_adjustment=0.0)])
     (r,) = DecisionStorage(db).get_decisions_for_run("r")
     a = r.signals["assessment"]
-    assert a["signals"] == {"rules": 0.8, "semantic": 0.82, "phase2": 0.3, "eligibility": "REJECT", "user": None}
-    assert a["state"] == "review" and a["spread"] == pytest.approx(0.52)
-    assert any("said REJECT" in x for x in a["reasons"]) and any("signals disagree" in x for x in a["reasons"])
-    assert {c.description for c in r.conflicts} >= {"LLM eligibility REJECT vs deterministic accept"}
-    assert r.signals["eligibility"]["llm_self_reported_confidence"] == 0.4        # kept as a signal only
-    assert r.decision_confidence < 0.5 and r.outcome == "accepted"                 # shadow: outcome untouched
+    assert a["signals"] == {"rules": 0.8, "semantic": 0.82, "phase2": None, "eligibility": None, "user": None}
+    assert r.outcome == "accepted"                 # shadow: outcome untouched
 
 
 def test_disagreement_config_hash_is_recorded_not_part_of_strategy_version(tmp_path):

@@ -73,10 +73,9 @@ def server():
 
 
 def test_settings_precedence(tmp_path):
-    (tmp_path / ".env").write_text("FYJ_PORT=8100\nPHASE2_LLM_ENDPOINT=http://localhost:11434/\n",
-                                   encoding="utf-8")
+    (tmp_path / ".env").write_text("FYJ_PORT=8100\n", encoding="utf-8")
     s = Settings.load(tmp_path, environ={})
-    assert (s.backend_port, s.llm_endpoint) == (8100, "http://localhost:11434")
+    assert s.backend_port == 8100
     assert Settings.load(tmp_path, environ={"FYJ_PORT": "8200"}).backend_port == 8200
     assert Settings.load(tmp_path, environ={}, backend_port=9000).backend_port == 9000
 
@@ -206,20 +205,6 @@ def test_instance_lock_roundtrip_is_private(tmp_path):
         assert settings.instance_file.stat().st_mode & 0o077 == 0
     core.Instance.remove(settings)
     assert not settings.instance_file.exists() and not settings.port_file.exists()
-
-
-def test_probe_llm(server):
-    s = server({"/v1/models": (200, b'{"data": []}')})
-    assert core.probe_llm(f"http://127.0.0.1:{s.port}/")
-    assert not core.probe_llm(f"http://127.0.0.1:{free_port()}", timeout_s=0.5)
-
-
-@pytest.mark.parametrize("url,expected", [
-    ("http://localhost:1234", True), ("http://127.0.0.1:11434", True), ("http://[::1]:1234", True),
-    ("http://192.168.1.10:1234", False), ("https://api.example.com", False),
-])
-def test_is_loopback_url(url, expected):
-    assert core.is_loopback_url(url) is expected
 
 
 # -- prerequisites and commands ------------------------------------------------------------
@@ -427,8 +412,7 @@ def _launcher(tmp_path: Path, port: int, monkeypatch, *, patch: bool = True) -> 
                             lambda python, p, reload=False: [python, str(script), str(p)])
         monkeypatch.setattr(core, "prerequisite_checks", lambda root: [])
         monkeypatch.setattr(run.Launcher, "_ensure_frontend", lambda self: True)
-    settings = Settings(root=tmp_path, backend_port=port,
-                        llm_endpoint=f"http://127.0.0.1:{free_port()}", startup_timeout_s=60)
+    settings = Settings(root=tmp_path, backend_port=port, startup_timeout_s=60)
     launcher = run.Launcher(settings, run.Output(None), mode="start", window="none")
     launcher.graceful_stop_s = 5
     return launcher
@@ -531,7 +515,7 @@ def test_a_stale_lock_is_recovered(tmp_path, monkeypatch):
 
 
 def test_status_reports_a_stale_lock(tmp_path):
-    settings = Settings(root=tmp_path, llm_endpoint=f"http://127.0.0.1:{free_port()}")
+    settings = Settings(root=tmp_path)
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
     dead.wait()
     core.Instance(pid=dead.pid, created=1, port=free_port(), instance_token="old",
@@ -672,12 +656,10 @@ def test_stop_command_stops_a_running_launcher(tmp_path, monkeypatch):
 
 
 def test_status_lists_every_component(tmp_path):
-    settings = Settings(root=tmp_path, backend_port=free_port(),
-                        llm_endpoint="http://192.168.0.2:1")
+    settings = Settings(root=tmp_path, backend_port=free_port())
     rows = {name: text for _level, name, text in run.status_lines(settings)}
-    assert set(rows) >= {"backend", "dashboard", "local LLM"}
+    assert set(rows) >= {"backend", "dashboard"}
     assert rows["backend"] == "not running"
-    assert "NOT a local address" in rows["local LLM"]
 
 
 def test_shortcut_command_builds_no_script_from_paths(monkeypatch, tmp_path):

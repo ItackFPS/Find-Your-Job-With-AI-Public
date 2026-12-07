@@ -50,22 +50,12 @@ class LabelRecord(_Strict):
     labeled_at: str
 
 
-class LLMSpec(_Strict):
-    endpoint: str
-    model_name: str
-    timeout_seconds: int = 30
-    max_tokens: int = 512
-    # Free-form, user supplied (quantisation, server, VRAM...) — not detectable.
-    model_meta: dict[str, str] = Field(default_factory=dict)
-
-
 class StrategyRef(_Strict):
     name: str = "current"
     config_dir: str = "config"
     # Overrides the dataset's pinned profile (default: dataset profile, else
     # <config_dir>/profile.yaml).
     profile_path: str | None = None
-    llm: LLMSpec | None = None
     # ESCO database enabling the production synonym lookup in scoring. None (default) =
     # disabled, so results do not depend on a developer's local data/esco.db.
     esco_db: str | None = None

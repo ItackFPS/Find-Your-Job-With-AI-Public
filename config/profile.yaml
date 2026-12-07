@@ -76,9 +76,6 @@ matching:
   education_preferred_penalty: 0.2
   principal_skill_gate: true
   mandatory_central_skill_gate: false
-  llm_extraction_enabled: false
-  llm_eligibility_enabled: false
-  llm_eligibility_reject_confidence: 0.75
 looking_for: ''
 # Profile v2: career targets and the highest held diploma (education, one entry).
 # Countries, regions, remote scope and work modes are forced by the app (France only,

@@ -77,14 +77,8 @@ class PipelineRunner:
 
     # -- public API -----------------------------------------------------------
 
-    def start_run(self, use_ai: bool = False) -> str:
+    def start_run(self) -> str:
         """Trigger a background pipeline run.
-
-        Args:
-            use_ai: When True, runs Phase 2 (local LLM job understanding) —
-                same flag the CLI's ``--ai`` switch controls. Defaults to
-                False, preserving the pre-existing (AI-disabled) behavior for
-                any caller that omits it.
 
         Returns:
             The run_id to poll for status.
@@ -110,21 +104,17 @@ class PipelineRunner:
             rs = RunStorage(db_path=self._db_path)
             rs.init_db()
             rs.create_run(run_id)
-            # Recorded immediately (before collection even starts) so the
-            # dashboard/API can show whether this run was AI-enabled from
-            # the very first poll, not just once stats start accumulating.
-            rs.update_run_stats(run_id, {"use_ai": use_ai})
             rs.close()
         except Exception:
             with self._lock:
                 self._current_run_id = None
             raise
 
-        self._publish_event(run_id, "pipeline.started", "running", {"use_ai": use_ai, "current_stage": ""})
+        self._publish_event(run_id, "pipeline.started", "running", {"current_stage": ""})
 
         t = threading.Thread(
             target=self._execute,
-            args=(run_id, use_ai),
+            args=(run_id,),
             daemon=True,
             name=f"pipeline-{run_id[:8]}",
         )
@@ -141,7 +131,7 @@ class PipelineRunner:
 
     # -- internal -------------------------------------------------------------
 
-    def _execute(self, run_id: str, use_ai: bool = False) -> None:
+    def _execute(self, run_id: str) -> None:
         rs = RunStorage(db_path=self._db_path)
         rs.init_db()
 
@@ -173,7 +163,6 @@ class PipelineRunner:
                 db_path=self._db_path,
                 config_dir=self._config_dir,
                 progress_callback=progress_callback,
-                use_ai=use_ai,
                 prefetched_hellowork_jobs=prefetched_by_source.get("hellowork", []),
                 run_id=run_id,          # one id for the run row and the decisions journaled for it
             )

@@ -52,28 +52,6 @@ class TestPipelineStatsToDictAdditive:
         assert d["hard_filter_rejected"] == 1400
         assert d["requirements_gate_rejected"] == 900
 
-    def test_filter_rejected_is_cumulative_across_all_three_gates(self):
-        """A third gate (LLM eligibility) was added after this file's original
-        two-gate contract was written. `filter_rejected` must still equal the
-        SUM of all three gates' rejections — it is deliberately NOT meant to
-        be added on top of hard_filter_rejected/requirements_gate_rejected/
-        llm_eligibility_rejected by a consumer, since it already subsumes them
-        (see the comment in PipelineStats.to_dict())."""
-        stats = PipelineStats(collected=100, validated=100, deduplicated=100)
-        stats.hard_filter_input = 100
-        stats.hard_filter_passed = 80          # hard filter rejects 20
-        stats.requirements_gate_input = 80
-        stats.requirements_gate_passed = 70    # requirements gate rejects 10
-        stats.llm_eligibility_input = 70
-        stats.llm_eligibility_passed = 65      # eligibility gate rejects 5
-        stats.llm_eligibility_rejected = 5     # not auto-derived; orchestrator.py sets this directly
-        stats.filtered = 65                    # final survivor count, as orchestrator.py sets it
-        d = stats.to_dict()
-        assert d["hard_filter_rejected"] == 20
-        assert d["requirements_gate_rejected"] == 10
-        assert d["llm_eligibility_rejected"] == 5
-        assert d["filter_rejected"] == 35  # 100 - 65, i.e. 20 + 10 + 5
-
     def test_stage_chain_is_consistent(self):
         """hard_filter output must feed requirements_gate input, which must end at `filtered`."""
         stats = PipelineStats()

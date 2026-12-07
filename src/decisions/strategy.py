@@ -51,18 +51,11 @@ def rule_versions() -> dict[str, str]:
 
     out = {"requirements_gate": GateResult(passes=True).rule_version, "freshness": FRESHNESS_RULE_VERSION,
            "profile_schema": str(PROFILE_SCHEMA_VERSION), "career_level": CAREER_RULE_VERSION}
-    try:
-        from src.ai.prompt import ELIGIBILITY_PROMPT_VERSION, PERSONALIZED_PROMPT_VERSION, PROMPT_VERSION
-
-        out.update(eligibility_prompt=ELIGIBILITY_PROMPT_VERSION, phase2_prompt=PROMPT_VERSION,
-                   phase2_personalized_prompt=PERSONALIZED_PROMPT_VERSION)
-    except Exception:  # noqa: BLE001 — versions are metadata
-        pass
     return out
 
 
 def build_strategy_manifest(
-    config_dir: str | Path, profile_path: str | Path, *, use_ai: bool = False,
+    config_dir: str | Path, profile_path: str | Path, *,
     active: ActiveStrategy | None = None,
 ) -> dict[str, Any]:
     """Manifest for the strategy active in a run: file hashes + rule versions + run mode.
@@ -81,7 +74,7 @@ def build_strategy_manifest(
         "semantic": cdir / "semantic_config.yaml",
         "personalization": cdir / "personalization.yaml",
     }
-    extra: dict[str, Any] = {"rule_versions": rule_versions(), "use_ai": bool(use_ai)}
+    extra: dict[str, Any] = {"rule_versions": rule_versions()}
     if active is not None and use_bundle:
         pointer = active.pointer or {}
         extra["active_strategy"] = {"pointer_id": pointer.get("pointer_id"), "bundle_hash": pointer.get("bundle_hash")}

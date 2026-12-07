@@ -326,15 +326,11 @@ class MatchingPreferences(BaseModel):
     # Reject when a skill is mandatory+principal, detected heuristically from
     # description phrasing (centrality signals) — does not require the LLM.
     mandatory_central_skill_gate: bool = True
-    # Enable LLM-based requirement extraction (requires LM Studio/Ollama)
-    # Configure the LLM endpoint via REQGATE_LLM_ENDPOINT env var.
+    # Deprecated, ignored: the local-LLM stages were removed. Still accepted so a
+    # profile.yaml / profile.local.yaml written by an older version keeps loading
+    # (this model forbids unknown keys).
     llm_extraction_enabled: bool = False
-    # Enable the lightweight LLM semantic eligibility gate (src/ai/eligibility.py).
-    # Requires --ai in addition to this flag. See that module's docstring.
     llm_eligibility_enabled: bool = False
-    # Minimum confidence (0.0-1.0) an LLM REJECT decision must reach to actually
-    # remove a job from the eligibility gate; UNCERTAIN and low-confidence
-    # REJECT both pass through unchanged.
     llm_eligibility_reject_confidence: float = 0.75
 
 

@@ -28,10 +28,7 @@ if str(ROOT) not in sys.path:
 
 from src.models.job import Job  # noqa: E402
 from src.requirements.extractor import RequirementExtractor  # noqa: E402
-from src.requirements.llm_corroboration import evaluate_llm_tech_claim  # noqa: E402
 from src.requirements.principal_skill import (  # noqa: E402
-    _norm,
-    _normalize_user_skills,
     detect_missing_principal_skills_with_or,
     extract_known_technologies,
     is_skill_label,
@@ -71,8 +68,6 @@ NEGATIVE_PROBES: list[str] = [
     "js", "node", "nodejs", "developpeur", "engineer", "lead",
 ]
 
-CLAIMS = ["js", "django", "vue", "spring", "flutter", "rust"]
-CLAIM_PROFILES: list[list[str]] = [["javascript"], ["python"], ["java"]]
 
 
 def _load_jobs() -> tuple[list[dict[str, str]], dict[str, list[str]]]:
@@ -141,17 +136,6 @@ def build() -> dict:
     assert all(is_skill_label(w, technologies_only=True) for w in known_sorted)
     assert not any(is_skill_label(w, technologies_only=True) for w in NEGATIVE_PROBES)
 
-    claims = []
-    for skills in CLAIM_PROFILES:
-        user_norm = _normalize_user_skills(skills)
-        for claim in CLAIMS:
-            text = f"Poste de developpeur. Competences : {claim} requis."
-            verdict = evaluate_llm_tech_claim(
-                claim, target_domains=[], user_skills_norm=user_norm, corroboration_text=text,
-                corroboration_text_norm=_norm(text), extractor_id="golden",
-            )
-            claims.append([skills, claim, verdict.outcome])
-
     return {
         "cases": [{"title": c["title"], "description": c["description"]} for c in cases],
         "skill_sets": skill_sets,
@@ -161,7 +145,6 @@ def build() -> dict:
         "free_text": free_text,
         "known_technologies": known_sorted,
         "negative_probes": NEGATIVE_PROBES,
-        "claims": claims,
     }
 
 
