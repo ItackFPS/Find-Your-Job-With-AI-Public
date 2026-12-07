@@ -537,7 +537,7 @@ class Storage:
         return cur.rowcount > 0
 
     def upsert_jobs_batch(
-        self, jobs: list[Job], detect_field_changes: bool = False, return_inserted_ids: bool = False
+        self, jobs: list[Job], return_inserted_ids: bool = False
     ) -> dict[str, Any]:
         """Upsert a batch of jobs, committing periodically in chunks.
 
@@ -555,24 +555,11 @@ class Storage:
         without a second query, feeding source_checkpoints observability.
         ``return_inserted_ids`` (default False, same shape when omitted) adds ``inserted_ids``:
         the ids stored for the first time (Phase B B8-A "newly discovered").
-
-        ``detect_field_changes`` (EXPERIMENTAL / I19, default False — zero
-        cost and byte-identical return shape when omitted) additionally
-        bulk-fetches each already-known job's previous full row (one extra
-        query, only for ids already present in this batch) and runs
-        ``src.pipeline.job_change_detector.detect_change`` against it,
-        returning ``"field_changes": {job_id: [field, ...]}`` for every job
-        whose meaningful fields actually changed. This is purely observational
-        bookkeeping about what changed — it never alters which fields get
-        written (the upsert below is unchanged either way) and never affects
-        ranking/eligibility.
         """
         if not jobs:
             empty_result: dict[str, Any] = {
                 "inserted": 0, "updated": 0, "unchanged": 0, "by_source": {}
             }
-            if detect_field_changes:
-                empty_result["field_changes"] = {}
             if return_inserted_ids:
                 empty_result["inserted_ids"] = []
             return empty_result
@@ -590,11 +577,6 @@ class Storage:
                 job_ids,
             ).fetchall()
         }
-
-        old_jobs_by_id: dict[str, Job] = {}
-        field_changes: dict[str, list[str]] = {}
-        if detect_field_changes and existing:
-            old_jobs_by_id = self.get_jobs_by_ids(list(existing.keys()))
 
         # Cross-run same-source content-hash dedup: detect location variants that
         # survived intra_source_deduplicate because they arrived in a prior scan
@@ -644,15 +626,6 @@ class Storage:
                 unchanged += 1
                 by_source[job.source]["unchanged"] += 1
                 continue
-
-            if detect_field_changes and current is not None:
-                old_job = old_jobs_by_id.get(job.id)
-                if old_job is not None:
-                    from src.pipeline.job_change_detector import detect_change
-
-                    change_result = detect_change(old_job, job)
-                    if change_result.status == "changed":
-                        field_changes[job.id] = [c.field for c in change_result.changed_fields]
 
             new_hash = job.content_hash or ""
             first_seen = (
@@ -753,8 +726,6 @@ class Storage:
         }
         if return_inserted_ids:
             result["inserted_ids"] = inserted_ids
-        if detect_field_changes:
-            result["field_changes"] = field_changes
         return result
 
     # -- embedding cache --------------------------------------------------------
