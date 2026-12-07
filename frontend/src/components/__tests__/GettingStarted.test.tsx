@@ -8,9 +8,15 @@ function renderGuide() {
 }
 
 describe('GettingStarted', () => {
-  it('says the daily search waits for a saved profile', () => {
-    renderGuide()
-    expect(screen.getByText(/Une fois votre profil enregistré, l’application cherche d’elle-même une fois par jour\. D’ici là, elle ne collecte rien\./)).toBeInTheDocument()
+  it('promises no automatic search', () => {
+    const { container } = renderGuide()
+    expect(screen.getByText('Rien ne démarre seul : lancez la recherche quand vous le souhaitez, une fois votre profil enregistré.')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/quotidien|chaque jour|d’elle-même|désactivées/)
+  })
+
+  it('says HelloWork is searched right after each search', () => {
+    const { container } = renderGuide()
+    expect(container.textContent).toContain('Sources sans compte : France Travail et HelloWork. HelloWork est parcourue juste après chaque recherche ; ses offres arrivent environ 30 minutes plus tard.')
   })
 
   it('asks for no file edit and no credential', () => {

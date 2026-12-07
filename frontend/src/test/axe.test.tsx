@@ -18,9 +18,6 @@ vi.mock('axios', () => {
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
     } }
     if (p === '/privacy/learning') return { data: { paused: false, reset_at: null } }
-    if (p === '/settings/autostart') return { data: { supported: true, enabled: false } }
-    if (p === '/settings/background') return { data: { enabled: true, daily_time: '08:00' } }
-    if (p === '/scheduler/status') return { data: { schedules: [], paused: false, background: null } }
     return { data: resolveFixture(p) ?? [] }
   }
   const client = { get: answer, post: answer, put: answer, patch: answer, delete: answer }

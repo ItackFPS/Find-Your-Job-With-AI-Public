@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '../../components'
-import type { SchedulerStatus } from '../../api/client'
 import Settings from '../Settings'
 
 type Call = { method: string; url: string; body?: unknown }
@@ -35,24 +34,6 @@ vi.mock('axios', () => {
   return { default: { create: () => client } }
 })
 
-const scheduler: SchedulerStatus = {
-  paused: false,
-  background: { enabled: true, daily_time: '08:00' },
-  schedules: [
-    {
-      id: 'pipeline_daily', source_id: 'pipeline', label: 'Daily search', enabled: true,
-      startup_policy: 'when_profile_saved', daily: true, due: false, next_run_at: '2026-10-31T07:00:00+00:00',
-      is_running: false,
-      last_execution: { id: 'e1', trigger: 'startup', status: 'completed', started_at: '2026-10-30T07:00:00+00:00', finished_at: '2026-10-30T07:04:00+00:00', error: null },
-    },
-    {
-      id: 'hellowork_daily', source_id: 'hellowork', label: 'HelloWork daily scan', enabled: true,
-      startup_policy: 'when_opted_in', daily: false, due: false, next_run_at: null, is_running: false,
-      last_execution: { id: 'e2', trigger: 'manual', status: 'failed', started_at: '2026-10-29T10:00:00+00:00', finished_at: '2026-10-29T10:01:00+00:00', error: 'hellowork did not complete (run_ref=x)' },
-    },
-  ],
-}
-
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -65,10 +46,6 @@ function renderPage() {
 beforeEach(() => {
   calls.length = 0
   routes = {
-    'GET /settings/background': { enabled: true, daily_time: '08:00' },
-    'GET /scheduler/status': scheduler,
-    'PUT /settings/background': { enabled: false, daily_time: '08:00' },
-    'POST /scheduler/run/pipeline_daily': { exec_id: 'e3', status: 'started' },
     'GET /settings/data': {
       database_bytes: 3.5 * 2 ** 30, offers: { active: 1200, expired: 340 },
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
@@ -85,54 +62,24 @@ beforeEach(() => {
   }
 })
 
-describe('Settings › Sources and background', () => {
-  it('turns background collection off', async () => {
+describe('Settings', () => {
+  it('Paramètres shows only its data cards: no background collection, no daily runs (issue #344)', async () => {
     renderPage()
-    const toggle = await screen.findByRole('switch', { name: /Collecter en arrière-plan/i })
-    expect(toggle).toHaveAttribute('aria-checked', 'true')
-    await userEvent.click(toggle)
-    expect(calls).toContainEqual({ method: 'PUT', url: '/settings/background', body: { enabled: false } })
-  })
-
-  it('saves the daily time', async () => {
-    renderPage()
-    const input = await screen.findByLabelText(/Heure quotidienne \(heure locale\)/i)
-    await userEvent.clear(input)
-    await userEvent.type(input, '07:30')
-    await userEvent.click(screen.getByRole('button', { name: /Enregistrer l'heure/i }))
-    expect(calls).toContainEqual({ method: 'PUT', url: '/settings/background', body: { daily_time: '07:30' } })
-  })
-
-  it('shows each daily run in plain words and starts one now', async () => {
-    renderPage()
-    const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
-    expect(within(search).getByText(/Prochaine exécution :/i)).toBeInTheDocument()
-    const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
-    expect(within(scan).getByText(/Seulement quand vous la lancez : activez la source ci-dessous pour une exécution quotidienne\./i)).toBeInTheDocument()
-    expect(within(scan).getByText(/Elle n'a pas abouti\. Elle sera relancée automatiquement, ou relancez-la maintenant\./i)).toBeInTheDocument()
-    expect(within(scan).queryByText(/run_ref/)).not.toBeInTheDocument()
-
-    await userEvent.click(within(search).getByRole('button', { name: /Lancer maintenant/i }))
-    expect(calls).toContainEqual({ method: 'POST', url: '/scheduler/run/pipeline_daily', body: undefined })
-  })
-
-  it('says nothing runs daily while background collection is off', async () => {
-    routes['GET /scheduler/status'] = {
-      ...scheduler, background: { enabled: false, daily_time: '08:00' },
-      schedules: scheduler.schedules.map(s => ({ ...s, daily: false, next_run_at: null })),
+    expect(await screen.findByText('Données')).toBeInTheDocument()
+    for (const title of ['Apprentissage', 'Effacer mon activité', 'Supprimer toutes les données de l’application']) {
+      expect(screen.getByText(title)).toBeInTheDocument()
     }
-    renderPage()
-    const search = await screen.findByRole('listitem', { name: 'Recherche quotidienne' })
-    expect(within(search).getByText(/La collecte en arrière-plan est désactivée : seulement quand vous la lancez\./i)).toBeInTheDocument()
-    expect(within(search).queryByText(/saved your profile/i)).not.toBeInTheDocument()
-    const scan = screen.getByRole('listitem', { name: 'Collecte HelloWork' })
-    expect(within(scan).queryByText(/Seulement quand vous la lancez : activez la source ci-dessous pour une exécution quotidienne\./i)).not.toBeInTheDocument()
+    expect(screen.getByText('Vos données sur cet ordinateur.')).toBeInTheDocument()
+    expect(screen.queryByText('Collecte en arrière-plan')).not.toBeInTheDocument()
+    expect(screen.queryByText('Exécutions quotidiennes')).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /Démarrer avec Windows|Collecter en arrière-plan/i })).not.toBeInTheDocument()
+    expect(calls.some(c => ['/settings/background', '/settings/autostart', '/scheduler/status'].includes(c.url))).toBe(false)
   })
 
   it('shows no Sources section and no collection-paused notice', async () => {
     // Issue #344 (owner 2026-12-05/06): every source is on; the freeze is gone.
     renderPage()
-    expect(await screen.findByRole('switch', { name: /Collecter en arrière-plan/i })).toBeInTheDocument()
+    expect(await screen.findByText('Données')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Sources' })).not.toBeInTheDocument()
     expect(screen.queryByText('Collecte en pause')).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /Collecter depuis/i })).not.toBeInTheDocument()
@@ -143,7 +90,7 @@ describe('Settings › Sources and background', () => {
   it('shows no model card: the model downloads by itself', async () => {
     // Issue #344 (owner Q10, 2026-12-05): "Auto-download at start", no UI.
     renderPage()
-    expect(await screen.findByRole('switch', { name: /Collecter en arrière-plan/i })).toBeInTheDocument()
+    expect(await screen.findByText('Données')).toBeInTheDocument()
     expect(screen.queryByText('Modèle local de rapprochement')).not.toBeInTheDocument()
     expect(calls.some(c => c.url.startsWith('/embedding-model'))).toBe(false)
   })

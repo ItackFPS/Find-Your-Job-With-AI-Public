@@ -7,8 +7,9 @@ import { dashboard, job } from '../../test/apiFixtures'
 import type { Dashboard, Job } from '../../api/client'
 
 const listJobs = vi.fn()
-const getSchedulerStatus = vi.fn()
 const countJobs = vi.fn()
+// The scheduler status an older card read its "next search" from (issue #344 removed both).
+const getSchedulerStatus = vi.fn()
 vi.mock('../../api/client', async importOriginal => ({
   ...await importOriginal<typeof import('../../api/client')>(),
   listJobs: (params: unknown) => listJobs(params),
@@ -34,7 +35,7 @@ beforeEach(() => {
 describe('TodayCard', () => {
   it('asks only for strong matches, five at most', async () => {
     show(dashboard)
-    await screen.findByText(/Prochaine recherche :/)
+    await screen.findByText(/7 offres sont pertinentes ou mieux/)
     expect(listJobs).toHaveBeenCalledWith({ min_tier: 'strong', limit: 5 })
   })
 
@@ -95,7 +96,7 @@ describe('TodayCard', () => {
 
   it('adds nothing for a successful run or one recorded before outcomes', async () => {
     show(dashboard)
-    await screen.findByText(/Prochaine recherche :/)
+    await screen.findByText(/7 offres sont pertinentes ou mieux/)
     expect(screen.queryByTestId('run-outcome')).toBeNull()
   })
 
@@ -128,6 +129,14 @@ describe('TodayCard', () => {
     expect(row).toHaveTextContent('France Travail (API officielle) a été ignoré : sa connexion a échoué.')
     expect(row).toHaveTextContent(/a refusé les identifiants de l’API \(invalid_client\)/)
     expect(screen.getByRole('link', { name: /a été ignoré : sa connexion a échoué\./ })).toHaveAttribute('href', '/settings')
+  })
+
+  it('shows no next-search line, even when the API would offer one (issue #344)', async () => {
+    show(dashboard)
+    await screen.findByText(/7 offres sont pertinentes ou mieux/)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(screen.queryByText(/Prochaine recherche/)).toBeNull()
+    expect(getSchedulerStatus).not.toHaveBeenCalled()
   })
 
   it('says so before any search', async () => {

@@ -50,10 +50,10 @@ NOTIFICATION_AVAILABLE: dict[str, bool] = {
     "saved_expiring": False,  # TODO(F6.6)
 }
 
-# The first-run setup's last step (frontend/src/pages/Onboarding.tsx: welcome, profile, background, done).
-# Issue #344 removed the Sources and Rapprochement steps: a step stored by the older six-step setup reads as
-# this last step (see onboarding_state).
-ONBOARDING_MAX_STEP = 3
+# The first-run setup's last step (frontend/src/pages/Onboarding.tsx: welcome, profile, done).
+# Issue #344 removed the Sources and Rapprochement steps, then the daily-search step (owner Q9): a step
+# stored by an older setup reads as this last step (see onboarding_state).
+ONBOARDING_MAX_STEP = 2
 
 _lock = threading.Lock()
 

@@ -95,7 +95,7 @@
     "next": "Suivant",
     "back": "Retour",
     "skip": "Ignorer la configuration",
-    "steps": { "welcome": "Bienvenue", "profile": "Votre recherche", "background": "Recherche quotidienne", "done": "Terminer" },
+    "steps": { "welcome": "Bienvenue", "profile": "Votre recherche", "done": "Terminer" },
     "welcome": {
       "title": "Bienvenue",
       "intro": "Quelques étapes, aucun fichier à modifier, aucune commande à saisir. Tout reste sur cet ordinateur et vous pourrez tout changer ensuite.",
@@ -110,7 +110,7 @@
     },
     "done": {
       "title": "Tout est prêt",
-      "body": "L’application cherche désormais d’elle-même une fois par jour. Vous pouvez lancer la première recherche maintenant ; elle peut durer plusieurs minutes.",
+      "body": "Lancez la recherche quand vous le souhaitez ; elle peut durer plusieurs minutes.",
       "search": "Lancer ma première recherche",
       "later": "Pas maintenant",
       "failed": "Impossible de lancer. Réessayez."
@@ -127,7 +127,6 @@
       "lastRun": "Dernière recherche : {date}. {count, number} offres sont pertinentes ou mieux pour votre profil.",
       "lastRunDate": "Dernière recherche : {date}.",
       "noRun": "Aucune recherche pour le moment.",
-      "nextRun": "Prochaine recherche : {date}.",
       "problems": "{count, plural, one {# source a eu} other {# sources ont eu}} un problème lors de la dernière recherche",
       "offline": "Aucune source n'a répondu lors de la dernière recherche. Vérifiez votre connexion internet ; la prochaine recherche réessaiera.",
       "top": "Meilleures correspondances",
@@ -224,9 +223,9 @@
     },
     "gettingStarted": {
       "title": "Bien démarrer",
-      "intro": "Une fois votre profil enregistré, l’application cherche d’elle-même une fois par jour. D’ici là, elle ne collecte rien.",
+      "intro": "Rien ne démarre seul : lancez la recherche quand vous le souhaitez, une fois votre profil enregistré.",
       "profile": "Remplissez votre <profile>profil</profile> : postes visés, compétences et lieux. Les recherches en découlent.",
-      "sources": "Sources sans compte : {noAccount}. {scanners} sont des sources non officielles : elles restent désactivées sauf si vous les choisissez ou cliquez sur <b>Lancer la collecte</b> sur leurs cartes ci-dessous.",
+      "sources": "Sources sans compte : {noAccount} et {scanners}. {scanners} est parcourue juste après chaque recherche ; ses offres arrivent environ 30 minutes plus tard.",
       "and": " et ",
       "scope": "La recherche part de votre profil : tous les métiers peuvent être cherchés.",
       "run": "Pour chercher tout de suite, cliquez sur <b>Lancer la recherche</b>. La première exécution télécharge une seule fois le modèle local de rapprochement (environ 470 Mo). Aucune donnée d’offre n’est envoyée à un service d’IA dans le cloud."
@@ -690,46 +689,8 @@
   },
   "settings": {
     "title": "Paramètres",
-    "subtitle": "Sources et collecte en arrière-plan : ce que l'application collecte, quand, et comment ça s'est passé.",
+    "subtitle": "Vos données sur cet ordinateur.",
     "loadFailed": "Impossible de charger cette section. L'application est-elle toujours lancée ?",
-    "background": {
-      "title": "Collecte en arrière-plan",
-      "subtitle": "L'application cherche de nouvelles offres une fois par jour, même fenêtre fermée.",
-      "enabled": "Collecter en arrière-plan",
-      "enabledOn": "Activée : les exécutions quotidiennes ci-dessous démarrent seules.",
-      "enabledOff": "Désactivée : rien ne démarre seul. Vous pouvez toujours lancer une exécution vous-même.",
-      "time": "Heure quotidienne (heure locale)",
-      "saveTime": "Enregistrer l'heure",
-      "timeHelp": "Si l'ordinateur est éteint à cette heure-là, l'exécution démarre dès le lancement de l'application. Après plusieurs jours, elle ne s'exécute qu'une fois.",
-      "autostart": "Démarrer avec Windows",
-      "autostartHelp": "L’application démarre dans la zone de notification à l’ouverture de session, sans fenêtre, pour que la recherche quotidienne puisse se lancer.",
-      "autostartFailed": "Impossible de modifier le démarrage avec Windows. Réessayez.",
-      "saved": "Collecte en arrière-plan mise à jour.",
-      "saveFailed": "Enregistrement impossible. Réessayez."
-    },
-    "runs": {
-      "title": "Exécutions quotidiennes",
-      "subtitle": "Ce qui s'exécute seul chaque jour, la dernière exécution et la prochaine.",
-      "labels": {
-        "pipeline_daily": "Recherche quotidienne",
-        "hellowork_daily": "Collecte HelloWork"
-      },
-      "runningNow": "En cours",
-      "notChosen": "Seulement quand vous la lancez : activez la source ci-dessous pour une exécution quotidienne.",
-      "needsProfile": "Démarre une fois votre profil enregistré.",
-      "manualOnly": "Seulement quand vous la lancez.",
-      "backgroundOff": "La collecte en arrière-plan est désactivée : seulement quand vous la lancez.",
-      "dueToday": "L'exécution du jour va démarrer.",
-      "next": "Prochaine exécution : {when}",
-      "never": "Jamais exécutée",
-      "failedHelp": "Elle n'a pas abouti. Elle sera relancée automatiquement, ou relancez-la maintenant.",
-      "interruptedHelp": "Elle a été arrêtée à la fermeture de l'application et reprendra d'elle-même.",
-      "runNow": "Lancer maintenant",
-      "started": "Lancée.",
-      "busy": "Elle est déjà en cours.",
-      "startFailed": "Lancement impossible. Réessayez.",
-      "paused": "Les analyses sont en pause depuis l'icône de la zone de notification : rien ne démarre seul tant que vous ne les reprenez pas."
-    },
     "sources": {
       "names": {
         "france-travail": "France Travail (API officielle)",

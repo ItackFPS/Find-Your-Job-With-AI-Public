@@ -34,9 +34,9 @@ def test_an_upgraded_install_with_a_profile_does_not(client, tmp_path):
 
 
 def test_the_step_survives_a_restart(client):
-    assert client.put("/api/settings/onboarding", json={"step": 3}).json()["step"] == 3
+    assert client.put("/api/settings/onboarding", json={"step": 2}).json()["step"] == 2
     assert client.get("/api/settings/onboarding").json() == {
-        "started": True, "step": 3, "completed": False, "profile_saved": False}
+        "started": True, "step": 2, "completed": False, "profile_saved": False}
 
 
 def test_saving_the_profile_during_the_setup_does_not_end_it(client, tmp_path):
@@ -46,27 +46,28 @@ def test_saving_the_profile_during_the_setup_does_not_end_it(client, tmp_path):
 
 
 def test_it_can_be_completed(client):
-    client.put("/api/settings/onboarding", json={"step": 3})
+    client.put("/api/settings/onboarding", json={"step": 2})
     assert client.put("/api/settings/onboarding", json={"completed": True}).json() == {
-        "started": True, "step": 3, "completed": True, "profile_saved": False}
+        "started": True, "step": 2, "completed": True, "profile_saved": False}
 
 
 def test_an_old_stored_step_is_clamped_to_the_last_step(client, tmp_path):
     """Issue #344 removed the Sources and Rapprochement steps (owner 2026-12-05/06): a step stored by
-    the six-step wizard (4 background, 5 done) reads as the last step, never as the first."""
+    the six-step wizard (4 background, 5 done), or by the four-step one (2 background, 3 done), reads
+    as the last step, never as the first. Issue #344 also removed the daily-search step (owner Q9)."""
     import json
 
-    for old in (4, 5, 99):
+    for old in (2, 3, 4, 5, 99):
         (tmp_path / "settings.json").write_text(
             json.dumps({"onboarding": {"step": old, "completed": False}}), encoding="utf-8")
-        assert client.get("/api/settings/onboarding").json()["step"] == 3, old
+        assert client.get("/api/settings/onboarding").json()["step"] == 2, old
     for bad in (-1, True, "2"):
         (tmp_path / "settings.json").write_text(
             json.dumps({"onboarding": {"step": bad, "completed": False}}), encoding="utf-8")
         assert client.get("/api/settings/onboarding").json()["step"] == 0, bad
 
 
-@pytest.mark.parametrize("body", [{"step": -1}, {"step": 4}, {"step": True}, {"step": "2"},
+@pytest.mark.parametrize("body", [{"step": -1}, {"step": 3}, {"step": True}, {"step": "2"},
                                   {"completed": "yes"}, {"completed": 1}])
 def test_invalid_values_are_refused(client, body):
     assert client.put("/api/settings/onboarding", json=body).status_code == 422

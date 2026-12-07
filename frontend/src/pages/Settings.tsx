@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { BackgroundCard, DailyRunsCard, DataCard, DeleteAllCard, EraseCard, LearningCard } from '../components/settings'
+import { DataCard, DeleteAllCard, EraseCard, LearningCard } from '../components/settings'
 
-// Settings: background collection and the user's data (issue #82; Sources removed by #344):
-// everything about collection, without a terminal or a settings file.
+// Settings: the user's data (issue #82). Issue #344 removed Sources, then the background
+// collection and daily-run cards: nothing runs on its own any more (owner Q9).
 export default function Settings() {
   const { t } = useTranslation()
   return (
@@ -11,8 +11,6 @@ export default function Settings() {
         <h1 style={{ marginBottom: 'var(--space-1)' }}>{t('settings.title')}</h1>
         <p style={{ margin: 0, color: 'var(--color-muted)' }}>{t('settings.subtitle')}</p>
       </div>
-      <BackgroundCard />
-      <DailyRunsCard />
       <DataCard />
       <LearningCard />
       <EraseCard />

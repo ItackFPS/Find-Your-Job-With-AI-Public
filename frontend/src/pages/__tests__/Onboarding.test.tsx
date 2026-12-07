@@ -81,19 +81,21 @@ describe('Onboarding', () => {
     await waitFor(() => expect(onboardingPuts()).toContainEqual({ step: 0 }))
   })
 
-  it('shows four steps, without Sources and Rapprochement', async () => {
-    // Issue #344 (owner Q8, 2026-12-05): the wizard drops the Sources and Modèle steps.
+  it('shows three steps, without Sources, Rapprochement and the daily search', async () => {
+    // Issue #344 (owner Q8, 2026-12-05): the wizard drops the Sources and Modèle steps;
+    // owner Q9: nothing runs on its own, so the daily-search step goes too.
     show()
     await screen.findByText(/La recherche part de votre profil/)
-    for (const label of ['Bienvenue', 'Votre recherche', 'Recherche quotidienne', 'Terminer']) {
+    for (const label of ['Bienvenue', 'Votre recherche', 'Terminer']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
+    expect(screen.queryByText('Recherche quotidienne')).not.toBeInTheDocument()
     expect(screen.queryByText('Rapprochement')).not.toBeInTheDocument()
     expect(screen.queryByText('Sources')).not.toBeInTheDocument()
   })
 
   it('resumes at the stored step', async () => {
-    net.onboarding = { started: true, step: 3, completed: false }
+    net.onboarding = { started: true, step: 2, completed: false }
     show()
     expect(await screen.findByRole('button', { name: 'Lancer ma première recherche' })).toBeInTheDocument()
   })
@@ -153,7 +155,7 @@ describe('Onboarding', () => {
   })
 
   it('the last step can start the first search', async () => {
-    net.onboarding = { started: true, step: 3, completed: false }
+    net.onboarding = { started: true, step: 2, completed: false }
     show()
     await userEvent.click(await screen.findByRole('button', { name: 'Lancer ma première recherche' }))
     await waitFor(() => expect(net.posts).toContain('/pipeline/run'))

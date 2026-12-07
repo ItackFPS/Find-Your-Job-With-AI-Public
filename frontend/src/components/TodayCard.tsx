@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { countJobs, getSchedulerStatus, listJobs, type Dashboard } from '../api/client'
+import { countJobs, listJobs, type Dashboard } from '../api/client'
 import { formatDateTime } from '../utils'
 import { Card } from './Card'
 
@@ -16,11 +16,9 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
     queryKey: ['today-matches', run?.id ?? null],
     queryFn: () => listJobs({ min_tier: 'strong', limit: 5 }),
   })
-  const scheduler = useQuery({ queryKey: ['scheduler-status'], queryFn: getSchedulerStatus, retry: false })
   // The headline counts what the Jobs page lists by default (relevant or better), P-017.
   const listed = useQuery({ queryKey: ['default-list-count', run?.id ?? null], queryFn: () => countJobs({ min_tier: 'relevant' }) })
 
-  const nextRun = scheduler.data?.schedules.find(s => s.id === 'pipeline_daily')?.next_run_at ?? null
   // Sources by their display name (owner 2026-12-07: "Friendly names"), the id when there is none.
   const sourceName = (id: string) => t(`settings.sources.names.${id}`, { defaultValue: id })
   const sources = Object.values(run?.stats.by_source ?? {})
@@ -47,7 +45,6 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
               : t('dashboard.today.lastRunDate', { date: formatDateTime(run.completed_at) }))
             : t('dashboard.today.noRun')}
         </p>
-        {nextRun && <p style={{ ...line, color: 'var(--color-muted)' }}>{t('dashboard.today.nextRun', { date: formatDateTime(nextRun) })}</p>}
         {offline && <p style={{ ...line, color: 'var(--color-warning)' }}>{t('dashboard.today.offline')}</p>}
         {problems > 0 && !offline && (
           <p style={line}>

@@ -48,42 +48,7 @@ export const getHelloWorkStatus = () =>
 export const listHelloWorkScans = (limit = 10) =>
   api.get<HelloWorkScanRun[]>(`/hellowork/scans?limit=${limit}`).then(r => r.data)
 
-// ---- Settings › background (issue #82) -----------------------------------
-
-// data/settings.json "background": every automatic run on/off, and the local time each
-// day's runs become due (src/scheduler/service.py, issue #80).
-export interface BackgroundSettings {
-  enabled: boolean
-  daily_time: string // "HH:MM", local time
-}
-
-export interface ScheduleExecution {
-  id: string
-  trigger: string
-  status: 'running' | 'completed' | 'failed' | 'interrupted' | 'skipped' | string
-  started_at: string
-  finished_at: string | null
-  error: string | null
-}
-
-export interface ScheduleStatus {
-  id: string
-  source_id: string
-  label: string
-  enabled: boolean
-  startup_policy: string
-  daily: boolean // runs on its own every day
-  due: boolean // today's run is still to come
-  next_run_at: string | null
-  is_running: boolean
-  last_execution: ScheduleExecution | null
-}
-
-export interface SchedulerStatus {
-  schedules: ScheduleStatus[]
-  paused: boolean
-  background: BackgroundSettings | null
-}
+// ---- Settings › onboarding (issue #82) -----------------------------------
 
 export interface OnboardingState {
   started: boolean
@@ -95,22 +60,6 @@ export const getOnboarding = () =>
   api.get<OnboardingState>('/settings/onboarding').then(r => r.data)
 export const updateOnboarding = (changes: Partial<Pick<OnboardingState, 'step' | 'completed'>>) =>
   api.put<OnboardingState>('/settings/onboarding', changes).then(r => r.data)
-export const getBackgroundSettings = () =>
-  api.get<BackgroundSettings>('/settings/background').then(r => r.data)
-export const updateBackgroundSettings = (changes: Partial<BackgroundSettings>) =>
-  api.put<BackgroundSettings>('/settings/background', changes).then(r => r.data)
-export interface AutostartSettings {
-  supported: boolean
-  enabled: boolean
-}
-export const getAutostart = () =>
-  api.get<AutostartSettings>('/settings/autostart').then(r => r.data)
-export const updateAutostart = (enabled: boolean) =>
-  api.put<AutostartSettings>('/settings/autostart', { enabled }).then(r => r.data)
-export const getSchedulerStatus = () =>
-  api.get<SchedulerStatus>('/scheduler/status').then(r => r.data)
-export const runScheduleNow = (id: string) =>
-  api.post<{ exec_id: string }>(`/scheduler/run/${id}`).then(r => r.data)
 
 // Settings › Data (issue #86): database size and removing old expired offers.
 export interface DataSettings {
