@@ -9,10 +9,7 @@ import Pipeline from './pages/Pipeline'
 import Stats from './pages/Stats'
 import Review from './pages/Review'
 import Skills from './pages/Skills'
-import Lab from './pages/Lab'
-import Quality from './pages/Quality'
 import Settings from './pages/Settings'
-import DesignSystem from './pages/DesignSystem'
 import Onboarding from './pages/Onboarding'
 import { ONBOARDING_QUERY_KEY } from './components/settings'
 import { getOnboarding } from './api/client'
@@ -41,11 +38,8 @@ export default function App() {
           <Route path="/stats" element={<Stats />} />
           <Route path="/review" element={<Review />} />
           <Route path="/skills" element={<Skills />} />
-          <Route path="/quality" element={<Quality />} />
-          <Route path="/lab" element={<Lab />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
-          <Route path="/design" element={<DesignSystem />} />
         </Routes>
       </main>
     </div>

@@ -22,11 +22,6 @@ const EMPTY: Record<string, unknown> = {
   '/jobs/stats': { total_jobs: 0, skills: [], tools: [], score_tiers: [], rejections: [], title_categories: [] },
   '/decisions/review-queue': { total: 0, limit: 50, offset: 0, items: [] },
   '/skills/graph': { ...fixtures.skillGraph, nodes: [], edges: [], gaps: [] },
-  '/lab/runs': { total: 0, unreadable: 0, runs: [] },
-  '/lab/experiments': { experiments: [] },
-  '/lab/memory': { items: [] },
-  '/quality/health': { self_check: null, evaluation: null },
-  '/quality/jobs': { active_id: null, jobs: [] },
   '/hellowork/status': { ...fixtures.helloWorkStatus, last_scan: null },
   '/hellowork/scans': [],
 }
@@ -89,7 +84,7 @@ function untranslated(root: HTMLElement): string[] {
   )
 }
 
-const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/stats', '/review', '/skills', '/lab', '/quality', '/pipeline', '/design']
+const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/stats', '/review', '/skills', '/pipeline']
 
 async function renderPage(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

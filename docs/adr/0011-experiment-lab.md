@@ -2,6 +2,10 @@
 
 Status: accepted
 
+Note (2026-12, #345): the Lab/Quality pages, the calibration screen and the alerts card were removed
+from the app UI; the API routes stay. The approval tier is shown by `python -m src.lab status` and
+`GET /api/lab/active-strategy`.
+
 ## Context
 Decisions are now recorded (ADR 0007–0010) and measurable (evaluation harness). Changing scoring or
 filters must stay a measured, reversible, human-approved act.

@@ -1,7 +1,7 @@
 # Pre-registered lab candidates (2.0)
 
 These candidates are frozen on 2026-10-30, **before any `real-v2` label exists**: the export has 0
-labels, and labelling starts with the in-app calibration (Quality page). Freezing first keeps a later
+labels, and labelling starts with the in-app calibration (Quality page; removed from the app in #345, the calibration API stays). Freezing first keeps a later
 result from being tuned to the labels that judge it. The hashes below are the sha256 of each file's
 exact bytes, kept as committed by `.gitattributes` (`-text`). `tests/test_preregistered_candidates.py`
 fails if a file changes or no longer applies to `config/`.
@@ -98,7 +98,7 @@ weight override and does not change H1, H2 or rules 1–8.
 
 ## Using a candidate on held-out labels (owner decision D4, 2026-11-14)
 
-Every tool reads a real dataset's **tuning** part by default (Quality page, `python -m src.evaluation
+Every tool reads a real dataset's **tuning** part by default (`python -m src.evaluation
 run` / `compare`, `python -m src.lab run` / `approve`). Reading its held-out labels (`--split heldout`,
 or `all` which includes them) needs the id of a file in this folder (`--candidate <id>` for the
 evaluation commands, `--preregistered <id>` for the lab) and is refused otherwise. Each such run adds

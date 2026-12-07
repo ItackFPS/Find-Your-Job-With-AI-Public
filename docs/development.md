@@ -617,7 +617,7 @@ python -m src.lab --lab-db data/lab/lab.db agent <dataset> --require-isolation  
   served on `[::1]` cannot write through the real API (the origin guard refuses its `Origin`), but it
   could imitate the UI.
 - **Lab database location:** `agent --require-isolation` insists on a lab database under `data\lab\`.
-  That is where the Lab page and `GET /api/lab/*` read it when `data\lab.db` is absent; move an old
+  That is where `GET /api/lab/*` reads it when `data\lab.db` is absent; move an old
   `data\lab.db` there yourself.
 
 What the setup proves, and what it does not:
@@ -667,5 +667,6 @@ Evidence before calling the setup complete:
 See ADR 0011. `run_pipeline` honours the latest pointer: an approved bundle replaces `config/filters.yaml`
 and `config/scoring.yaml`; a missing/modified bundle, a pointer approved before pointers were honoured
 (`inert`), or a bundle that no longer reproduces from the current `config/` (`stale`, e.g. after you edit
-`config/filters.yaml`) all fall back to `config/`. The run's `stats.active_strategy` and the Lab page
-say which one ran. The lab commands replay that same strategy by default (`--base-config active`).
+`config/filters.yaml`) all fall back to `config/`. The run's `stats.active_strategy`, `python -m src.lab
+status` and `GET /api/lab/active-strategy` say which one ran. The lab commands replay that same strategy
+by default (`--base-config active`).

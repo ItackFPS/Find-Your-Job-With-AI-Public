@@ -29,6 +29,12 @@ describe('Sidebar', () => {
     expect(screen.getByRole('button', { name: 'Avancé' })).toHaveAttribute('aria-expanded', 'true')
   })
 
+  it('has no Qualité entry, even with Avancé open', async () => {
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'Avancé' }))
+    expect(screen.queryByRole('link', { name: 'Qualité' })).not.toBeInTheDocument()
+  })
+
   it('stays open on an advanced page', () => {
     show('/stats')
     expect(screen.getByRole('link', { name: 'Statistiques' })).toBeInTheDocument()

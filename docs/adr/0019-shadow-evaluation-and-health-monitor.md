@@ -6,6 +6,9 @@ learning module was removed). Was: accepted (2026-11-05). Implemented: the rule,
 arithmetic, schema and simulator scenarios:
 `docs/design/learning-architecture-decisions.md` §4.5 (AD-5).
 
+Note (2026-12, #345): the Lab/Quality pages, the calibration screen and the alerts card were removed
+from the app UI; the API routes stay.
+
 ## Context
 A personal model (ADR 0018) must not change what the user sees until it has shown it agrees with the
 user's actual choices better than today's ranking (INV-6). Every outcome is observed while

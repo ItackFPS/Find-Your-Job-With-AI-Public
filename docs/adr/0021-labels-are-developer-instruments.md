@@ -4,6 +4,10 @@ Status: accepted (2026-11-05). Mostly a rule on product flows; UI test lands wit
 Source: `docs/design/learning-architecture-decisions.md` §4.10 (AD-10, approved unchanged
 from the v1 proposal).
 
+Note (2026-12, #345): the Lab/Quality pages, the calibration screen and the alerts card were removed
+from the app UI; the API routes stay. Quality › Calibration is no longer in the app; labels come
+from `python -m src.evaluation annotate-import` or the calibration API.
+
 ## Context
 The 2.0 plan treated the owner's 100 blind labels (F0.2, R-Q5) as a step toward personal quality.
 Asking every user to label offers before the application improves would block most users and turn a

@@ -1,10 +1,9 @@
 // Deterministic API payloads for page-level tests (and for a local mock API when checking
 // pages by eye). Shapes follow src/api/client.ts; every value is made up.
 import type {
-  ActiveStrategy, Dashboard, DecisionRecord, EvalRunSummary, FeedbackEvent, FeedbackVocabulary, FrenchDepartment,
-  HelloWorkScanRun, HelloWorkStatus, Job, JobExplanation, JobStats, LabExperiment, LabMemoryItem,
-  PipelineRun, Profile, ReviewQueuePage, RunStats, SelfCheckResponse, SkillGraph,
-  CountriesResponse, QualityHealth, QualityJob, QualitySummary,
+  Dashboard, DecisionRecord, FeedbackEvent, FeedbackVocabulary, FrenchDepartment,
+  HelloWorkScanRun, HelloWorkStatus, Job, JobExplanation, JobStats,
+  PipelineRun, Profile, ReviewQueuePage, RunStats, SkillGraph, CountriesResponse,
 } from '../api/client'
 
 const NOW = '2026-10-20T09:30:00+00:00'
@@ -136,66 +135,6 @@ export const skillGraph: SkillGraph = {
   owned: ['Python'], limitations: ['Skill names are matched literally'],
 }
 
-export const evalRuns: { total: number; unreadable: number; runs: EvalRunSummary[] } = {
-  total: 1, unreadable: 0,
-  runs: [{
-    file: 'real-v1/r.json', run_id: 'r', created_at: NOW,
-    dataset: { id: 'real-v1', version: '2', kind: 'real', jobs_sha256: 'j', labels_sha256: 'l' },
-    strategy: { name: 'current', fingerprint: '2e1fd5b3c584aaaa' }, n_labelled: 250,
-    overall: { tp: 7, tn: 115, fp: 116, fn: 3, borderline: 9, accuracy: 0.5, precision: 0.06, recall: 0.7, unsafe_rejection_rate: 0.3 },
-    review_status: null, warnings: [],
-  }],
-}
-
-export const labExperiments: { experiments: LabExperiment[] } = {
-  experiments: [{
-    experiment_id: 'exp-1', created_at: NOW, candidate_id: 'cand-1', dataset_id: 'real-v1', verdict: 'insufficient_evidence',
-    eligible_for_approval: false, candidate_status: 'candidate', hypothesis: 'exclude defense', overrides: {},
-    explanation: '4 discordant pairs', fixed: 4, broken: 0, guardrails: { no_new_unsafe_rejection: true },
-    delta: { precision: 0.002 }, limitations: ['few labels'], promotion_evidence: 'not_eligible',
-    independently_validated: false, evidence_basis: 'mixed',
-  }],
-}
-
-export const labMemory: { items: LabMemoryItem[] } = {
-  items: [{ item_id: 'm1', created_at: NOW, kind: 'observation', statement: 'Defense jobs are often false positives', status: null }],
-}
-
-export const activeStrategy: ActiveStrategy = {
-  current: null, history: [], honoured_by_pipeline: true,
-  pipeline: { status: 'default', reason: 'no approved bundle', pointer_id: null, bundle_hash: null, action: null,
-    approved_by: null, approval_basis: null },
-  note: 'config/ is used',
-}
-
-export const selfCheck: SelfCheckResponse = { latest: null, unreadable: 0, history: [] }
-
-export const qualitySummary: QualitySummary = {
-  kind: 'self_check', status: 'pass', created_at: NOW, report_file: 'r.json',
-  datasets: [{
-    id: 'synthetic-ai-filter-50', version: '1', kind: 'synthetic', n_jobs: 50, suitable: 22, status: 'pass',
-    unsafe_rejections: 0, rejections_without_reason: 0, false_positives: 3, precision: 0.88, recall: 1,
-    ranking: 'not_measured', review: 'insufficient_evidence', baseline: 'identical', flips: { fixed: 0, broken: 0 },
-    flags: ['synthetic_benchmark', 'few_suitable_labels', 'review_insufficient_evidence'],
-  }],
-  feedback: { status: 'measured', answered: 5, decided: 50, coverage: 0.1, contradictions: 1 },
-}
-
-export const qualityHealth: QualityHealth = {
-  self_check: qualitySummary,
-  evaluation: { ...qualitySummary, kind: 'evaluation', status: 'measured', feedback: { status: 'not_requested' } },
-}
-
-export const qualityJobs: { active_id: string | null; jobs: QualityJob[] } = {
-  active_id: null,
-  jobs: [
-    { id: 'qj-2', kind: 'evaluation', status: 'failed', phase: null, options: {}, created_at: NOW, finished_at: NOW,
-      summary: null, error_code: 'tool_failed' },
-    { id: 'qj-1', kind: 'self_check', status: 'completed', phase: null, options: {}, created_at: EARLIER,
-      finished_at: EARLIER, summary: qualitySummary, error_code: null },
-  ],
-}
-
 export const helloWorkScan: HelloWorkScanRun = {
   id: 'hw-1', started_at: EARLIER, completed_at: NOW, status: 'completed', jobs_found: 30, jobs_new: 5, error: null,
   stats: { collector_errors: 0, collection_duration_seconds: 1700, metier_slugs_queried: 120 },
@@ -228,18 +167,6 @@ export function resolveFixture(path: string): unknown {
     [/^\/decisions\/review-queue$/, reviewQueue],
     [/^\/decisions\/[^/]+\/snapshot$/, { title: 'Développeur Python', company: 'Acme', location: 'Toulon', description: 'Texte' }],
     [/^\/skills\/graph$/, skillGraph],
-    [/^\/lab\/runs$/, evalRuns],
-    [/^\/lab\/experiments$/, labExperiments],
-    [/^\/lab\/memory$/, labMemory],
-    [/^\/lab\/active-strategy$/, activeStrategy],
-    [/^\/lab\/self-check$/, selfCheck],
-    [/^\/quality\/health$/, qualityHealth],
-    [/^\/quality\/jobs$/, qualityJobs],
-    [/^\/quality\/alerts$/, { alerts: [] }],
-    [/^\/quality\/extractor-agreement$/, { status: 'no_france_travail_offers', offers: 0, limit: 2000, years_tolerance: 1, rome_coverage: { k: 0, n: 0, value: null, ci95: null }, experience: { precision: { k: 0, n: 0, value: null, ci95: null }, recall: { k: 0, n: 0, value: null, ci95: null }, disagreement: { k: 0, n: 0, value: null, ci95: null }, beginner_conflicts: 0 }, education: { precision: { k: 0, n: 0, value: null, ci95: null }, recall: { k: 0, n: 0, value: null, ci95: null }, disagreement: { k: 0, n: 0, value: null, ci95: null } } }],
-    [/^\/quality\/ft-coverage$/, { status: 'no_api_offers', window_days: 7, days_with_both: 0, api_offers: 0, web_offers: 12, found_by_web: 0, share: null, ci95: null }],
-    [/^\/quality\/calibration$/, { datasets: [], exports_found: [], reasons: ['location', 'other'], max_session: 30 }],
-    [/^\/quality\/jobs\/[^/]+$/, qualityJobs.jobs[1]],
     [/^\/hellowork\/status$/, helloWorkStatus],
     [/^\/hellowork\/scans$/, [helloWorkScan]],
   ]

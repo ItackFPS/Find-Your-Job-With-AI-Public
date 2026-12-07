@@ -5,6 +5,10 @@ Status: accepted (2026-11-05). Base implemented: source yield and field-complete
 Source: `docs/design/learning-architecture-decisions.md` §4.9 (AD-9), with the v1
 proposal's AD-9.
 
+Note (2026-12, #345): the Lab/Quality pages, the calibration screen and the alerts card were removed
+from the app UI; the API routes stay. Alerts are still recorded and served by
+`GET /api/quality/alerts`, but no screen shows them.
+
 ## Context
 Sources change format, collectors degrade, extractors drift, duplicates grow and rules start
 rejecting offers the user wants (objective O-3). Today these show up only as scattered figures

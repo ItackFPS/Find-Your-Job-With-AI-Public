@@ -1,4 +1,4 @@
-// WCAG 2.x contrast maths, shared by the contrast test and the /design page.
+// WCAG 2.x contrast maths, used by the contrast test.
 
 export type Rgb = [number, number, number]
 

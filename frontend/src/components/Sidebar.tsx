@@ -70,15 +70,6 @@ const NAV_ITEMS: { to: string; label: string; icon: React.ReactNode; end?: boole
     ),
   },
   {
-    to: '/quality', label: 'quality',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
-        <path d="M9 2 3.5 4v4.6c0 3.3 2.3 6.1 5.5 7.4 3.2-1.3 5.5-4.1 5.5-7.4V4L9 2Z" strokeLinejoin="round" />
-        <path d="m6.5 9 1.8 1.8L11.8 7.3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-  {
     to: '/pipeline', label: 'pipeline',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -103,7 +94,7 @@ const NAV_ITEMS: { to: string; label: string; icon: React.ReactNode; end?: boole
 ]
 
 // Pages for curious users, folded so that the everyday ones stand out (ADR 0028, D5).
-const ADVANCED = new Set(['/pipeline', '/stats', '/skills', '/quality'])
+const ADVANCED = new Set(['/pipeline', '/stats', '/skills'])
 
 function StatusRow({ label, connected }: { label: string; connected: boolean | undefined }) {
   const color = connected === undefined ? 'var(--color-muted)' : connected ? 'var(--color-success)' : 'var(--color-error)'
