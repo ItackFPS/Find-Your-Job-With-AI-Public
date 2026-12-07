@@ -18,12 +18,12 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 | [#284](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/284) | [P2] Proposal: keep user data outside the installation folder | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#290](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/290) | [P2] Proposal: import a CV to draft the profile | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#292](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/292) | [P3] Proposal: tailored CV and cover letter drafts | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#344](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/344) | [P2] Paramètres: remove Sources, model, learning and delete-all; redo Effacer mon activité | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-05 |
 
 ## Recently closed
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#344](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/344) | [P2] Paramètres: remove Sources, model, learning and delete-all; redo Effacer mon activité | Done: closed by push of a232cdd as rebased (push A 1ef7f8b…5439e17; push B 33fd1d5…8d0af50; push C 6d063ce…c2db26c; J1 ad495b6) | — | c2db26c | 2026-12-07 |
 | [#345](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/345) | [P2] Dashboard, Compétences/Statistiques merge, remove Qualité/Labo, page bugs | Done: closed by push of 3137d5f (F6 3db7cd5, F5 1aa416d, F4 9283e97, F1a a2ec782, F3 65acfd2+45a6d9c, F2 2b8cda9, F1b 45c863c+b3535ed+3137d5f) | — | 3137d5f | 2026-12-07 |
 | [#261](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/261) | [P1] Validate non-IT job recall end to end | Closed by owner (not planned) | — | — | 2026-12-07 |
 | [#262](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/262) | [P1] Full end-to-end validation on a clean Windows account or VM | Closed by owner (not planned) | — | — | 2026-12-07 |

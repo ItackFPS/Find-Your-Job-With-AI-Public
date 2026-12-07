@@ -2120,4 +2120,18 @@ VERDICT: APPROVE · PLAN_SHA256: e5fd0ca0742c566559e8f8051583a64cefefb7d4ef1c80b
 - F27 · low · line refs: `test_crash_resume.py:159-162`; `test_privacy_erasure.py:73`.
 - F28 · low · B2 accepted risk: a task `/Query` cannot read is treated as absent and not retried; the logged output and the B5 fallback command cover it.
 
-Status: Approved for implementation (2026-12-07); F25–F28 are applied during implementation.
+Status: Approved for implementation (2026-12-07); F25–F28 are applied during implementation. Done: push B 8d0af50, push C c2db26c (closes #344), 2026-12-07.
+
+## Red Team verdict — round 1 (implementation, push B)
+
+VERDICT: APPROVE · REVIEWED_SHA: 8d0af506a18c5dc12335fd14ea760965493022b8
+
+- I1 · low · `legacy_task._run` decodes schtasks output as cp1252 (UnicodeDecodeError on OEM bytes) — fixed in 6d063ce (push C).
+- I2 · low · stale `retry_max` wording in `_dispatch` — fixed in 644c986 (push C).
+
+## Red Team verdict — round 1 (implementation, push C)
+
+VERDICT: APPROVE · REVIEWED_SHA: a232cdd1ef644672bdf25ef4215e572c2d4429a9 (pushed after a clean rebase onto e08d0ff, identical range-diff, as c2db26c)
+
+- I1, I2 resolved.
+- J1 · low · `data_classes.py` docstring still named delete all — fixed in ad495b6.
