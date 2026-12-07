@@ -100,19 +100,6 @@ def test_agreement_report_without_france_travail_offers(tmp_path):
     assert r["status"] == "no_france_travail_offers" and r["rome_coverage"]["value"] is None
 
 
-def test_api_reports_extractor_agreement(tmp_path):
-    from fastapi.testclient import TestClient
-
-    from src.api.app import app
-
-    path = _db(tmp_path, [_job(1, "x", romeCode="M1805")])
-    saved = app.state.db_path
-    app.state.db_path = str(path)
-    try:
-        r = TestClient(app).get("/api/quality/extractor-agreement").json()
-    finally:
-        app.state.db_path = saved
-    assert r["status"] == "measured" and r["rome_coverage"]["value"] == 1.0
 
 
 def test_the_constants_name_the_stored_france_travail_source():

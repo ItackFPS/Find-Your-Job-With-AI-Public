@@ -135,12 +135,6 @@ def test_the_application_installs_it_outermost():
     assert app.user_middleware[0].cls is SameUserPeerGuardMiddleware
 
 
-def test_isolation_check_recognises_its_refusals():
-    from src.lab import isolation
-
-    assert isolation.PEER_GUARD_HEADER == REFUSAL_HEADER
-
-
 # -- against the real OS: real sockets, a real server --------------------------------------------------
 
 @pytest.mark.skipif(not SUPPORTED, reason="peer lookup is implemented for Windows and Linux")
@@ -227,8 +221,6 @@ def serve():
 def test_end_to_end_the_server_tells_its_own_account_from_another(serve):
     import http.client
 
-    from src.lab.isolation import probe_port
-
     mine, mine_calls = _app(enabled=True)
     port_mine = serve(mine)
     # a server whose own account is someone else's: this process is then the foreign one
@@ -243,9 +235,6 @@ def test_end_to_end_the_server_tells_its_own_account_from_another(serve):
 
     assert put(port_mine) == (200, None) and mine_calls == ["profile"]
     assert put(port_other) == (403, "refused") and other_calls == []
-    # and isolation-check reads those answers correctly
-    assert probe_port(port_other) == "refused"
-    assert probe_port(port_mine) == "reachable"
 
 
 def test_a_forged_forwarded_for_cannot_borrow_an_open_connection(serve):

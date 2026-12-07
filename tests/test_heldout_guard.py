@@ -93,13 +93,3 @@ def test_compare_classifies_flips_on_tuning_labels_by_default(real, tmp_path, ca
     assert _cli("compare", str(a), str(b), "--dataset", str(real), "--split", "all") != 0
     assert hg.read_log(real) == []
 
-
-def test_lab_split_guard(real) -> None:
-    from src.lab.__main__ import _split
-
-    ds = load_dataset(real, require_complete_labels=False)
-    assert _split(ds, None).manifest.dataset_id == "real-t@tuning"
-    with pytest.raises(hg.HeldoutRefused):
-        _split(ds, "heldout")
-    assert _split(ds, "heldout", candidate=PREREGISTERED, what="lab run c1").manifest.dataset_id == "real-t@heldout"
-    assert [x["caller"] for x in hg.read_log(real)] == ["lab"]

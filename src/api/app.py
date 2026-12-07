@@ -55,7 +55,6 @@ from src.api.peer_guard import (
 )
 from src.api.routes import (
     ai,
-    calibration,
     dashboard,
     decisions,
     departments,
@@ -65,11 +64,9 @@ from src.api.routes import (
     geo,
     hellowork,
     jobs,
-    lab,
     pipeline,
     privacy,
     profile,
-    quality,
     scheduler as scheduler_routes,
     settings as settings_routes,
     skills,
@@ -464,9 +461,6 @@ app.include_router(hellowork.router)
 app.include_router(scheduler_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(skills.router)
-app.include_router(lab.router)
-app.include_router(quality.router)
-app.include_router(calibration.router)
 app.include_router(ai.router)
 app.include_router(sources.router)
 app.include_router(privacy.router)

@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 import yaml
 
-from src.lab.bundle import create_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 PRE = ROOT / "docs" / "lab" / "preregistered"
@@ -55,7 +54,7 @@ def test_a_dataset_preregistration_is_frozen_and_names_only_frozen_candidates(na
 
 
 @pytest.mark.parametrize("name", CURRENT)
-def test_a_current_candidate_changes_only_existing_weights_and_still_sums_to_one(name, tmp_path):
+def test_a_current_candidate_changes_only_existing_weights_and_still_sums_to_one(name):
     overrides = json.loads((PRE / name).read_text(encoding="utf-8"))
     assert list(overrides) == ["scoring.yaml"]
     changed = overrides["scoring.yaml"]["scoring"]
@@ -64,7 +63,6 @@ def test_a_current_candidate_changes_only_existing_weights_and_still_sums_to_one
     assert all("weight" in base[k] for k in changed)
     total = sum(changed.get(k, base[k])["weight"] for k in WEIGHTS)
     assert total == pytest.approx(1.0)
-    create_bundle(ROOT / "config", overrides, tmp_path)      # applies to the configuration as it is now
 
 
 @pytest.mark.parametrize("name", sorted(STRATEGIES))

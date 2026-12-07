@@ -79,7 +79,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "linkedin_scan_checkpoint": "operational",
     "hellowork_scan_runs": "operational",
     "hellowork_scan_checkpoint": "operational",
-    "quality_jobs": "operational",
+    "quality_jobs": "operational",         # left by the removed Quality page; no longer written
 }
 
 # Personal columns inside non-personal tables: set to NULL by "Erase my activity".
