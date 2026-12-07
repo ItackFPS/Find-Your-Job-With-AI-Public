@@ -25,9 +25,12 @@ Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]
 
 def _run(args: list[str]) -> subprocess.CompletedProcess[str]:
     # The tray runs under pythonw: without CREATE_NO_WINDOW each call would flash a console.
+    # schtasks writes the console (OEM) code page, not the ANSI one ``text=True`` assumes; a byte
+    # that does not decode is replaced, so the outcome is still logged and the marker written.
+    encoding = "oem" if sys.platform == "win32" else None
     return subprocess.run(  # noqa: S603 - fixed arguments, no shell
-        args, capture_output=True, text=True, timeout=SCHTASKS_TIMEOUT_S,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        args, capture_output=True, text=True, encoding=encoding, errors="replace",
+        timeout=SCHTASKS_TIMEOUT_S, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
 
 

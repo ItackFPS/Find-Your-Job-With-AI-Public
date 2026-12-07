@@ -609,3 +609,27 @@ def test_the_tray_removes_no_task_unless_given_one(tmp_path: Path, monkeypatch) 
     app, _launcher = _launch(tmp_path, _Registry().autostart(tmp_path))
     assert app.legacy_task is None and calls == []
     assert not (tmp_path / "logs" / LEGACY_TASK_MARKER).exists()
+
+
+def test_schtasks_output_that_is_not_valid_text_never_raises() -> None:
+    """schtasks writes the OEM code page: undecodable bytes are replaced, never a UnicodeDecodeError
+    (which would leave no marker and retry at every launch)."""
+    from src.launcher.legacy_task import _run
+
+    result = _run([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'\\x81\\x8d\\xff ok')"])
+    assert result.returncode == 0 and result.stdout.endswith(" ok")
+
+
+def test_schtasks_output_is_read_in_the_oem_code_page_on_windows(monkeypatch) -> None:
+    from src.launcher import legacy_task
+
+    seen: dict = {}
+
+    def fake_run(args, **kwargs):  # noqa: ANN001, ANN003
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(legacy_task.subprocess, "run", fake_run)
+    monkeypatch.setattr(legacy_task.sys, "platform", "win32")
+    legacy_task._run(["schtasks", "/Query", "/TN", TASK_NAME])
+    assert seen["encoding"] == "oem" and seen["errors"] == "replace" and seen["timeout"] == 15
