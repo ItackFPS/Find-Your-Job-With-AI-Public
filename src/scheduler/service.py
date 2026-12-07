@@ -427,7 +427,7 @@ class SchedulerService:
                     )
                 else:
                     # A genuine failure inside the source (see
-                    # DispatchResult.completed): counts against retry_max.
+                    # DispatchResult.completed): not retried; the user starts it again.
                     storage.fail_execution(
                         exec_id,
                         error=(
@@ -439,8 +439,8 @@ class SchedulerService:
                     )
                     logger.warning(
                         "Scheduler: %s did not complete in %.1fs (run_ref=%s) -- "
-                        "recorded as failed (retry_max=%d).",
-                        defn.id, duration, run_ref, defn.retry_max,
+                        "recorded as failed; not retried, the user starts it again.",
+                        defn.id, duration, run_ref,
                     )
 
                 # Auto-trigger the pipeline after any successful scan so jobs flow
