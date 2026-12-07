@@ -4,7 +4,7 @@ Every open issue of `ItackFPS/Find-Your-Job-With-AI-Public` has a row (owner con
 Maintained by the `/issue-run` orchestrator only; refreshed against GitHub at session start,
 after every push to `main` and at session end. Statuses and lifecycle: [`README.md`](README.md).
 
-Last refresh: 2026-12-06 — open issues on GitHub: 34, rows below: 34.
+Last refresh: 2026-12-07 — open issues on GitHub: 7, rows below: 7.
 
 Classification and priority are preliminary (from labels and the `[P0]`–`[P3]` title prefix)
 until an issue is investigated. Work is pushed directly to `main` (no PRs since 2026-12-02).
@@ -13,45 +13,45 @@ until an issue is investigated. Work is pushed directly to `main` (no PRs since 
 
 | Issue | Title | Class | Prio | Status | Plan | Red Team | Commit on main | Updated |
 |---|---|---|---|---|---|---|---|---|
-| [#261](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/261) | [P1] Validate non-IT job recall end to end | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
-| [#262](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/262) | [P1] Full end-to-end validation on a clean Windows account or VM | Enhancement | P1 | Blocked (owner action): needs a clean Windows account/VM | — | — | — | 2026-12-01 |
-| [#263](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/263) | [P1] 2.0 release checklist | Enhancement | P1 | Blocked (owner action): release publication checklist | — | — | — | 2026-12-01 |
-| [#265](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/265) | [P2] Decide whether a preflight-skipped source carries its stored offers | Decision | P2 | Decided 2026-12-04 (split by cause, ISSUE_DECISIONS.md); implementation pending | — | — | — | 2026-12-04 |
 | [#267](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/267) | [P2] Search the profile's own terms before preset terms (B8-B) | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#269](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/269) | [P2] Refactor plan for run_pipeline (P-034) | Tech debt | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#271](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/271) | [P2] Proposal: ROME domain and job suggestions with in-app setup | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#272](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/272) | [P2] Experience and seniority evidence (P-025 remainder) | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#273](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/273) | [P2] Measure France Travail web description length on stored offers | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#276](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/276) | [P3] Profile v1 fields still drive the hard filter | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#278](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/278) | [P3] Proposal: read employers' boards found in collected offers | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#280](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/280) | [P3] Work down the mypy baseline | Tech debt | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#281](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/281) | [P1] Validate ranking relevance of the final list across profiles | Validation | P1 | Pending investigation | — | — | — | 2026-12-01 |
 | [#282](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/282) | [P2] Verify that profile changes propagate to discovery, filters and the list | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
 | [#284](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/284) | [P2] Proposal: keep user data outside the installation folder | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#286](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/286) | [P2] Verify lab isolation and the approve / rollback / deactivate workflow | Validation | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#289](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/289) | [P3] Clean derived-table orphans and legacy inactive rows (data hygiene) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#290](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/290) | [P2] Proposal: import a CV to draft the profile | Feature request | P2 | Pending investigation | — | — | — | 2026-12-01 |
-| [#291](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/291) | [P3] Proposal: AI setup in the app and grounded offer analysis (2.1) | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
 | [#292](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/292) | [P3] Proposal: tailored CV and cover letter drafts | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#293](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/293) | [P3] Proposal: 'more like this' discovery with yield tracking | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#294](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/294) | [P3] Proposal: on-demand translation of postings | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#295](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/295) | [P3] Proposal: disagreement browser and strategy comparison on the Quality page | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#296](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/296) | [P3] Proposal: Spanish, Italian and German interface (beta) | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#297](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/297) | [P3] Proposal: compare offers and saved views on the Jobs page | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#298](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/298) | [P3] Proposal: paste a job URL to add one offer | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#299](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/299) | [P3] Proposal: more official sources (La Bonne Alternance, public sector) | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#300](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/300) | [P3] Proposal: check for application updates | Feature request | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | [P3] France Travail credentials in the UI when API access reopens | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Enhancement | P3 | Pending investigation | — | — | — | 2026-12-01 |
-| [#339](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/339) | [P3] Code-sign the Windows installer after 2.0 | Enhancement | P3 | Pending investigation (needs a certificate) | — | — | — | 2026-12-04 |
-| [#342](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/342) | [P1] Offres: stricter filter, accurate ranking, IT-support skills | Enhancement | P1 | Pending investigation | — | — | — | 2026-12-05 |
 | [#344](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/344) | [P2] Paramètres: remove Sources, model, learning and delete-all; redo Effacer mon activité | Enhancement | P2 | Pending investigation | — | — | — | 2026-12-05 |
-| [#345](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/345) | [P2] Dashboard, Compétences/Statistiques merge, remove Qualité/Labo, page bugs | Bug | P2 | Pending investigation | — | — | — | 2026-12-05 |
+| [#345](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/345) | [P2] Dashboard, Compétences/Statistiques merge, remove Qualité/Labo, page bugs | Bug | P2 | In progress: F6, F5, F4, F1a, F3, F2 pushed; F1b (Dashboard slim) waits for #344 | issue-345-plan.md (F3+F2) | Plan R1 APPROVE (medium) | 3db7cd5 … 2b8cda9 | 2026-12-07 |
 
 ## Recently closed
 
 | Issue | Title | How it closed | PR | Commit | Date |
 |---|---|---|---|---|---|
+| [#261](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/261) | [P1] Validate non-IT job recall end to end | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#262](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/262) | [P1] Full end-to-end validation on a clean Windows account or VM | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#263](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/263) | [P1] 2.0 release checklist | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#265](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/265) | [P2] Decide whether a preflight-skipped source carries its stored offers | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#269](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/269) | [P2] Refactor plan for run_pipeline (P-034) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#271](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/271) | [P2] Proposal: ROME domain and job suggestions with in-app setup | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#272](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/272) | [P2] Experience and seniority evidence (P-025 remainder) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#273](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/273) | [P2] Measure France Travail web description length on stored offers | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#276](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/276) | [P3] Profile v1 fields still drive the hard filter | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#278](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/278) | [P3] Proposal: read employers' boards found in collected offers | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#280](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/280) | [P3] Work down the mypy baseline | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#281](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/281) | [P1] Validate ranking relevance of the final list across profiles | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#286](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/286) | [P2] Verify lab isolation and the approve / rollback / deactivate workflow | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#289](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/289) | [P3] Clean derived-table orphans and legacy inactive rows (data hygiene) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#291](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/291) | [P3] Proposal: AI setup in the app and grounded offer analysis (2.1) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#293](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/293) | [P3] Proposal: 'more like this' discovery with yield tracking | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#294](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/294) | [P3] Proposal: on-demand translation of postings | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#295](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/295) | [P3] Proposal: disagreement browser and strategy comparison on the Quality page | Closed (not planned): owner decision 2026-12-07, Quality page removed by #345 F3 (45a6d9c) | — | — | 2026-12-07 |
+| [#296](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/296) | [P3] Proposal: Spanish, Italian and German interface (beta) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#297](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/297) | [P3] Proposal: compare offers and saved views on the Jobs page | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#298](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/298) | [P3] Proposal: paste a job URL to add one offer | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#299](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/299) | [P3] Proposal: more official sources (La Bonne Alternance, public sector) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#300](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/300) | [P3] Proposal: check for application updates | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#301](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/301) | [P3] France Travail credentials in the UI when API access reopens | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#302](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/302) | [P3] Occupation layers L6–L8 (deferred) | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#339](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/339) | [P3] Code-sign the Windows installer after 2.0 | Closed by owner (not planned) | — | — | 2026-12-07 |
+| [#342](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/342) | [P1] Offres: stricter filter, accurate ranking, IT-support skills | Closed by owner (not planned) | — | — | 2026-12-07 |
 | [#343](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/343) | [P2] Profil: France only, single highest-diploma field, remove unused sections | Done — pushed to main, closed by `Closes #343` | — | 26af89a..c2d6d24 | 2026-12-06 |
 | [#287](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/287) | [P3] Expiry counts an offer missing after its query or board was removed | Pushed to main (Big: Red Team plan APPROVE R3, implementation APPROVE R1) | — | `c460018..19a2d83` | 2026-12-04 |
 | [#337](https://github.com/ItackFPS/Find-Your-Job-With-AI-Public/issues/337) | [P3] Free-text skill tags match ordinary words (Express, Shell, Spring…) | Pushed to main (Medium: Red Team plan APPROVE R1) | — | `4c4d2d5, f942b72` | 2026-12-04 |

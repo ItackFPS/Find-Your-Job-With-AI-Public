@@ -349,3 +349,23 @@ Size: Big (contract change, ~620 lines). Red Team plan: R1 REQUEST_CHANGES (F1�
 - Commits 26af89a, 2454652, 5273249, 324830e, c2d6d24 (Closes #343). compare_failures: `OK: no new failures (2 known, 0 now passing)`; frontend 442 tests, tsc, lint, build ok.
 - Push to main denied to the agent by the auto-mode classifier → owner pushed c2d6d24 on 2026-12-06; #343 closed.
 - Proposed follow-ups (not created): delete the hidden no-home location path (Priorités de lieu data, scoring tier, FT fallback); GET /api/profile returns stored instead of forced values for hidden fields; dead v1 Profil branch and unused `experience_years()` / `years_override` (#276).
+
+## 2026-12-07 — /issue-run #345 (pages)
+Owner answers, 2026-12-07 (chat):
+- Order: "Now, minus dashboard slim (Recommended)" — F6, F5, F4, F1a, F3, F2 now; F1b (Dashboard slim, HelloWork card, live view move) after #344's next push.
+- Review: "Per push (Recommended)" — F6/F5/F4/F1a Small; F2 Medium; F3 Medium (deletion only).
+- F1 Dashboard: "Today card + button (Recommended)" — Today card, Lancer la recherche, header counts, one 'Recherche en cours — <étape>' line linking to Recherches.
+- F1 live view: "Dashboard's rich card (Recommended)" — moves to Recherches, AI stages that did not run hidden.
+- F2 content: "Short version (Recommended)" — top 10 skills (vous l'avez / à acquérir), top 5 to acquire, latest search's rejection reasons in French; drop tools, rings, score distribution, title categories, 60-row list, window buttons (fixed 90 days). Placement: "Main menu (Recommended)".
+- F3: "UI only, keep APIs (Recommended)", "Remove self-monitoring alerts card", "Close #295", "Remove /design dev page".
+- F4/F6: "'Interrompue', /welcome harmless (Recommended)".
+- F1a: "Friendly names (Recommended)".
+- F4 8,380 s: "Fix display, follow-up (Recommended)".
+- Investigation: F1 partly done (Today card exists; wrong counts: carried offers missing from validation input / per-source rejected; TodayCard counted only failed), F2/F3 not started, F4 interrupted runs get completed_at at recovery (runs.py recover_stale_runs), F5 `<main>` flex min-width:auto, F6 update_onboarding defaulted completed=False over a derived state. #344 push B pending → F1b deferred.
+- Pushed to main (all `Refs #345`):
+  - Small (orchestrator read the diffs): `3db7cd5` F6 fix(api) onboarding stays finished; `1aa416d` F5 fix(frontend) minWidth 0 on main (Chromium 800 px: doc 1021 → 800 px); `9283e97` F4 durations "2 h 19 min", "Interrompue", no ids; `a2ec782` F1a carried offers in validation/funnel/rejected, TodayCard counts failed+partial, friendly names, link to Recherches.
+  - Medium (plan issue-345-plan.md, Red Team plan R1 APPROVE at e0ec2f25; F1, F2 medium + F3, F4 low non-blocking, all accepted in Dispositions — round 1): `65acfd2` refactor api/skills.ts; `45a6d9c` F3 remove Qualité, Labo, OpsAlerts, /design (352 keys); `2b8cda9` F2 one Compétences page in the main menu, /stats → /skills, "Autre motif" fallback, LLM rejections labelled by stage.
+  - Checks: frontend 392 tests, tsc, lint, i18n, vite build; pytest onboarding/app_settings 20 passed; compare_failures not run (no Linux baseline; backend change limited to update_onboarding).
+- #295 closed (not planned) per owner answer "Close #295".
+- Registry: owner closed 26 issues as not planned on 2026-12-07; 27 rows moved; open 7 = rows 7.
+- Proposed follow-ups (not created): catch-all route (/quality, /lab, /design now render an empty main area); stale comment frontend/src/api/journal.ts:128; GET /api/jobs/stats still computes tools/tiers/categories no screen shows (contract trim); F4 8,380 s run — owner to run `SELECT id, started_at, completed_at, status, json_extract(stats_json,'$.duration_seconds'), json_extract(stats_json,'$.post_seconds'), json_extract(stats_json,'$.stage_times') FROM pipeline_runs ORDER BY started_at DESC LIMIT 10` (read-only); TodayCard login-failed line still links to /settings; Dashboard source table still shows ids (moot after F1b).
