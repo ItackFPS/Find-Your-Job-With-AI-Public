@@ -115,30 +115,7 @@ export interface SessionState {
   data_epoch: string
   erasure_generation: number
   token: string
-  learning_paused: boolean
-  learning_reset_at: string | null
 }
-
-export interface LearningState { paused: boolean; reset_at: string | null }
-export const getLearningState = () => api.get<LearningState>('/privacy/learning').then(r => r.data)
-export const setLearningPaused = (paused: boolean) =>
-  api.put<LearningState>('/privacy/learning/pause', { paused }).then(r => r.data)
-export const resetLearning = () =>
-  api.post<LearningState & { cleared: Record<string, number> }>('/privacy/learning/reset', { confirm: true }).then(r => r.data)
-// Personal ranking state (ADR 0019, v5 L4.4). `strata` is for the Quality page only.
-// What was recorded (Phase B B9-A): read only.
-export interface RecordedEventRow { type: string; signal_class: string; count: number; counted: number; last_at: string | null }
-export interface RecordedActivity {
-  learning: { paused: boolean; reset_at: string | null }
-  events: RecordedEventRow[]
-  event_surfaces: Record<string, number>
-  exposures: {
-    total: number; by_surface: Record<string, number>; by_source: Record<string, number>
-    oldest_at: string | null; compact_after_days: number; keep_days: number
-  }
-  repeated_views: string
-}
-export const getRecordedActivity = () => api.get<RecordedActivity>('/privacy/recorded').then(r => r.data)
 
 /** Erase my activity (ADR 0015): the latest erasure job; counts and checks only, never content. */
 export interface ErasureStatus {

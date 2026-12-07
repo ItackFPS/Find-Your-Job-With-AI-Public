@@ -249,8 +249,6 @@ def test_api_erase_flow_and_423(isolated_app):
         assert client.post("/api/privacy/erase", json={}).status_code == 400
         # a pending erasure locks writes but not the privacy routes
         erasure.request(db, erasure.Scope())
-        r = client.put("/api/privacy/learning/pause", json={"paused": True})
-        assert r.status_code == 200
         r = client.post("/api/jobs/j1/feedback", json={"type": "interested", "source": "ui"})
         assert r.status_code == 423 and r.json()["detail"] == "erasure_running"
         assert client.post("/api/privacy/erase", json={"confirm": True}).status_code == 409

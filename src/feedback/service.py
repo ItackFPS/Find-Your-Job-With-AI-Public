@@ -73,6 +73,16 @@ def _parse(ts: str) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+def _after_reset(occurred_at: str, reset_at: str | None) -> bool:
+    """True when a signal recorded at ``occurred_at`` counts for learning (no marker, or after it)."""
+    if not reset_at:
+        return True
+    try:
+        return _parse(occurred_at) >= _parse(reset_at)
+    except ValueError:
+        return occurred_at >= reset_at
+
+
 def client_time_trusted(client_created_at: str, occurred_at: str) -> bool:
     """True when the client time falls inside the trust window around the server receipt time."""
     try:
@@ -257,7 +267,6 @@ class FeedbackService:
         from src.personalization.storage import PersonalizationStorage
         from src.storage.sqlite import Storage
 
-        from src.privacy.learning import after_reset
         from src.storage import app_state
 
         fs = FeedbackStorage(self._db_path)
@@ -266,7 +275,8 @@ class FeedbackService:
             latest = fs.latest_explicit(_BRIDGED_TYPES, job_ids)
         finally:
             fs.close()
-        # Reset learning (ADR 0015): signals recorded before the marker no longer reach learning.
+        # A reset marker an older version stored (issue #344, owner F2 "Keep honouring it"): signals
+        # recorded before it never reach learning. Nothing can set a new one.
         reset_at = app_state.current(self._db_path).learning_reset_at
         st = Storage(db_path=self._db_path)
         ps = PersonalizationStorage(db_path=self._db_path)
@@ -277,7 +287,7 @@ class FeedbackService:
             for job_id in (job_ids if job_ids is not None else sorted(latest)):
                 removed += ps.delete_feedback_with_id_prefix(BRIDGE_PREFIX, job_id)
                 event = latest.get(job_id)
-                if event is None or event.type == "unsure" or not after_reset(event.occurred_at, reset_at):
+                if event is None or event.type == "unsure" or not _after_reset(event.occurred_at, reset_at):
                     continue
                 job = st.get_job_by_id(job_id)
                 if job is None:

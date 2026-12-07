@@ -4,7 +4,9 @@
   database carries another epoch and is rejected, whatever its generation.
 * ``erasure_generation``: starts at 0, incremented only inside an erasure's DB_ERASED transaction,
   never set by a client.
-* ``learning_paused`` / ``learning_reset_at``: Pause and Reset learning (ADR 0015 four actions).
+* ``learning_paused`` / ``learning_reset_at``: written by the Pause and Reset learning actions that
+  issue #344 removed (owner Q4). The columns stay; nothing writes them any more. A stored pause is
+  ignored, and a stored reset marker still keeps earlier signals out of learning (owner, F2).
 
 Every personal write carries the token ``<data_epoch>:<generation>`` the client held when the user
 acted; ``check_token`` compares it with the current value inside the writer's transaction.
@@ -95,18 +97,6 @@ def increment_generation(conn: sqlite3.Connection) -> int:
     conn.execute("UPDATE app_state SET erasure_generation = erasure_generation + 1, updated_at = ? WHERE id = 1",
                  (_now(),))
     return read(conn).erasure_generation
-
-
-def set_learning_paused(conn: sqlite3.Connection, paused: bool) -> None:
-    ensure(conn)
-    conn.execute("UPDATE app_state SET learning_paused = ?, updated_at = ? WHERE id = 1", (int(paused), _now()))
-
-
-def mark_learning_reset(conn: sqlite3.Connection, at: str | None = None) -> str:
-    ensure(conn)
-    at = at or _now()
-    conn.execute("UPDATE app_state SET learning_reset_at = ?, updated_at = ? WHERE id = 1", (at, _now()))
-    return at
 
 
 def current(db_path: str) -> AppState:

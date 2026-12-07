@@ -1,14 +1,13 @@
 """Where personal data lives: every SQLite table the application creates, classified (ADR 0015).
 
-The four in-app privacy actions (pause, reset, erase my activity, delete all) decide what to keep or
-delete from this registry, and ``tests/test_data_classification.py`` fails on any table created in
+The in-app privacy actions (erase my activity, delete all) decide what to keep or delete from this
+registry, and ``tests/test_data_classification.py`` fails on any table created in
 ``src/`` that is not listed here. Adding a table therefore means classifying it.
 
 Classes (ADR 0014 planes, ADR 0015):
 
 * ``personal``    — what the user did or said (plane P). Deleted by "Erase my activity".
-* ``derived``     — computed from personal data (plane P). Cleared by "Reset learning", deleted by
-  "Erase my activity".
+* ``derived``     — computed from personal data (plane P). Deleted by "Erase my activity".
 * ``control``     — erasure bookkeeping and application state; counts and opaque ids only. Never in
   an erasure's scope.
 * ``public``      — collected offers and what the engine computed from them (planes E, M). Kept by
@@ -37,7 +36,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- derived from personal data
     "personalization_score_cache": "derived",
     # Tables of the removed personal learning module (#250). No longer created or written; an older
-    # database may still hold them, so erasure and "Reset learning" keep clearing them.
+    # database may still hold them, so erasure keeps clearing them.
     "personal_model_state": "derived",      # personal model summary (ADR 0018)
     "ranking_shadow": "derived",            # production vs challenger positions per run (ADR 0019)
     "shadow_positive": "derived",           # one anchored positive per offer (ADR 0019)
@@ -89,19 +88,6 @@ PERSONAL_COLUMNS: dict[str, tuple[str, ...]] = {
     # left by the removed personal learning module (#250); no longer written
     "job_scores": ("personal_adjustment", "personal_model_version", "visible_position"),
 }
-
-# Cleared by "Reset learning" (v5 §4.12): derived learned state plus the legacy learning tables.
-# The journal, exposure log, tracker and stored scores are kept; learning ignores pre-marker signals.
-RESET_CLEARED_TABLES: tuple[str, ...] = (
-    "personalization_score_cache",
-    "personal_model_state",
-    "ranking_shadow",
-    "shadow_positive",
-    "personal_health",
-    "s4_draw",
-    "job_feedback",
-    "outcome_events",
-)
 
 # Separate read-only or developer databases. They never hold application-user activity, except the
 # lab, whose results may hold per-offer content derived from labels (ADR 0015, lab purge rules).

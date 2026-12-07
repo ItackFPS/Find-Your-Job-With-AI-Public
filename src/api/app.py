@@ -480,10 +480,9 @@ app.state.supervised = os.environ.pop(SUPERVISED_ENV, "") == "1"
 @app.get("/api/session")
 def session_state(request: Request) -> dict[str, str | int | bool | None]:
     """What the frontend reads at load: the data epoch and erasure generation it stamps on personal
-    writes, and the learning switches (ADR 0015)."""
+    writes (ADR 0015)."""
     st = app_state.current(request.app.state.db_path)
-    return {"data_epoch": st.data_epoch, "erasure_generation": st.erasure_generation, "token": st.token,
-            "learning_paused": st.learning_paused, "learning_reset_at": st.learning_reset_at}
+    return {"data_epoch": st.data_epoch, "erasure_generation": st.erasure_generation, "token": st.token}
 
 
 @app.get("/api/health")

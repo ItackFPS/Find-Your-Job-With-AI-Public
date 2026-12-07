@@ -51,9 +51,6 @@ beforeEach(() => {
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
     },
     'POST /settings/data/cleanup': { state: 'running' },
-    'GET /privacy/learning': { paused: false, reset_at: null },
-    'PUT /privacy/learning/pause': { paused: true, reset_at: null },
-    'POST /privacy/learning/reset': { paused: false, reset_at: '2026-11-05T10:00:00+00:00', cleared: {} },
     'GET /privacy/erase': { state: null, pending: false, running: false },
     'POST /privacy/erase': { state: 'COMPLETE', pending: false, running: false, completed_at: '2026-11-05T11:00:00+00:00' },
     'POST /privacy/erase/retry': { state: 'COMPLETE', pending: false, running: false, completed_at: '2026-11-05T11:00:00+00:00' },
@@ -66,14 +63,16 @@ describe('Settings', () => {
   it('Paramètres shows only its data cards: no background collection, no daily runs (issue #344)', async () => {
     renderPage()
     expect(await screen.findByText('Données')).toBeInTheDocument()
-    for (const title of ['Apprentissage', 'Effacer mon activité', 'Supprimer toutes les données de l’application']) {
+    for (const title of ['Effacer mon activité', 'Supprimer toutes les données de l’application']) {
       expect(screen.getByText(title)).toBeInTheDocument()
     }
     expect(screen.getByText('Vos données sur cet ordinateur.')).toBeInTheDocument()
     expect(screen.queryByText('Collecte en arrière-plan')).not.toBeInTheDocument()
+    expect(screen.queryByText('Apprentissage')).not.toBeInTheDocument()   // removed (issue #344, owner Q4)
     expect(screen.queryByText('Exécutions quotidiennes')).not.toBeInTheDocument()
     expect(screen.queryByRole('switch', { name: /Démarrer avec Windows|Collecter en arrière-plan/i })).not.toBeInTheDocument()
     expect(calls.some(c => ['/settings/background', '/settings/autostart', '/scheduler/status'].includes(c.url))).toBe(false)
+    expect(calls.some(c => c.url.startsWith('/privacy/learning') || c.url === '/privacy/recorded')).toBe(false)
   })
 
   it('shows no Sources section and no collection-paused notice', async () => {
@@ -105,22 +104,6 @@ describe('Settings', () => {
     expect(dialog).toHaveTextContent(/irréversible/i)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
-  })
-
-  it('pauses learning', async () => {
-    renderPage()
-    const toggle = await screen.findByRole('switch', { name: /Mettre l’apprentissage en pause/i })
-    await userEvent.click(toggle)
-    expect(calls).toContainEqual({ method: 'PUT', url: '/privacy/learning/pause', body: { paused: true } })
-  })
-
-  it('resets learning only after a confirmation', async () => {
-    renderPage()
-    await userEvent.click(await screen.findByRole('button', { name: 'Réinitialiser l’apprentissage' }))
-    expect(calls.some(c => c.url === '/privacy/learning/reset')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: 'Réinitialiser l’apprentissage' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Réinitialiser' }))
-    expect(calls).toContainEqual({ method: 'POST', url: '/privacy/learning/reset', body: { confirm: true } })
   })
 
   it('keeps the tracker and the calibration answers by default (owner decision D6)', async () => {

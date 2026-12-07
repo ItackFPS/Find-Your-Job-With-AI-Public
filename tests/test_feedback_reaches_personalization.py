@@ -151,3 +151,56 @@ def test_turning_the_bridge_off_and_clearing_undoes_its_effect(tmp_path):
     assert all(s.personalization_adjustment == 0 for s in again.scored_jobs)
     assert [(s.job_id, s.final_score) for s in again.scored_jobs] == \
         [(s.job_id, s.final_score) for s in before.scored_jobs]
+
+
+# -- Apprentissage removed (issue #344, owner Q4): no pause; a stored reset marker still filters ----------
+
+def _store(db: Path, column: str, value: object) -> None:
+    import sqlite3
+
+    from src.storage import app_state
+
+    app_state.current(str(db))                                    # creates the row when missing
+    conn = sqlite3.connect(db)
+    try:
+        with conn:
+            conn.execute(f"UPDATE app_state SET {column} = ? WHERE id = 1", (value,))  # noqa: S608 — fixed names
+    finally:
+        conn.close()
+
+
+def test_a_stored_pause_no_longer_skips_personalization(tmp_path):
+    """A ``learning_paused = 1`` an older version stored is ignored: personalization always runs."""
+    _before, after, db = _around_one_answer(tmp_path, True)
+    assert any(s.personalization_adjustment > 0 for s in after.scored_jobs)
+    _store(db, "learning_paused", 1)
+    again = _pipeline(db, tmp_path / "config")
+    assert any(s.personalization_adjustment > 0 for s in again.scored_jobs)
+
+
+def test_a_stored_reset_marker_separates_same_second_signals(tmp_path):
+    """Owner, 2026-12-06 (F2): "Keep honouring it". A reset marker an older version stored (the next
+    whole second after the reset) still keeps every earlier signal out of the bridge, one recorded in
+    the same second included, and lets every later one in."""
+    import time
+    from datetime import UTC, datetime, timedelta
+
+    before, _after, db = _around_one_answer(tmp_path, True)
+    marker = datetime.now(UTC).replace(microsecond=0) + timedelta(seconds=1)
+    _store(db, "learning_reset_at", marker.isoformat(timespec="seconds"))
+    svc = FeedbackService(str(db), config_dir=str(tmp_path / "config"))
+    early, late = before.scored_jobs[1].job_id, before.scored_jobs[2].job_id
+    svc.record_explicit(early, "interested", source="ui")       # before the marker, maybe in its second
+    time.sleep(max(0.0, (marker - datetime.now(UTC)).total_seconds()) + 0.05)
+    svc.record_explicit(late, "interested", source="ui")
+    svc.sync_bridge()
+    assert [job for _, job, _ in _bridged_rows(db)] == [late]
+
+
+def test_after_reset_compares_instants():
+    from src.feedback.service import _after_reset
+
+    assert _after_reset("2026-11-05T10:00:01+00:00", "2026-11-05T10:00:00+00:00")
+    assert not _after_reset("2026-11-05T09:59:59+00:00", "2026-11-05T10:00:00+00:00")
+    assert _after_reset("2026-11-05T12:00:00+02:00", "2026-11-05T09:30:00+00:00")
+    assert _after_reset("anything", None)

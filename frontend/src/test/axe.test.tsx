@@ -17,7 +17,6 @@ vi.mock('axios', () => {
       database_bytes: 3.5 * 2 ** 30, offers: { active: 1200, expired: 340 },
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
     } }
-    if (p === '/privacy/learning') return { data: { paused: false, reset_at: null } }
     return { data: resolveFixture(p) ?? [] }
   }
   const client = { get: answer, post: answer, put: answer, patch: answer, delete: answer }
