@@ -560,7 +560,7 @@ class Storage:
         cost and byte-identical return shape when omitted) additionally
         bulk-fetches each already-known job's previous full row (one extra
         query, only for ids already present in this batch) and runs
-        ``src.experimental.job_change_detector.detect_change`` against it,
+        ``src.pipeline.job_change_detector.detect_change`` against it,
         returning ``"field_changes": {job_id: [field, ...]}`` for every job
         whose meaningful fields actually changed. This is purely observational
         bookkeeping about what changed — it never alters which fields get
