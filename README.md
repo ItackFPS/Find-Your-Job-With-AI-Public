@@ -61,7 +61,6 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | Feedback journal, disagreement/abstention review queue ([ADR 0009](docs/adr/0009-feedback-journal.md), [0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
 | Local-LLM enrichment and LLM eligibility gate | ⚙️ backend only, **off**, no control in the 2.0 interface; setup comes in 2.1 ([ADR 0028](docs/adr/0028-release-2.0-before-occupation-layers.md)) |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
-| Experiment lab with human-approved promotion ([ADR 0011](docs/adr/0011-experiment-lab.md)) | 🧪 experimental; the lab agent is OS-isolated only when you run it in its sandbox (`python -m src.lab sandbox`, Windows AppContainer) |
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
@@ -445,11 +444,6 @@ issue for a security problem.
   they collected before stay in your history. A `config/sources.yaml` from 1.x that still
   lists `apec` or `wttj` is skipped with that reason on each run; delete those entries.
 - Several registered collectors have no configured source.
-- The lab agent is OS-isolated only when it runs in the lab sandbox (Windows AppContainer:
-  `python -m src.lab sandbox grant --apply`, then `sandbox run -- …`; see
-  [docs/development.md](docs/development.md#sandboxed-lab-agent-windows-appcontainer-no-administrator)).
-  Started any other way, only an in-process guard keeps it away from your data. Treat lab
-  output as untrusted either way ([ADR 0011](docs/adr/0011-experiment-lab.md)).
 - `ruff` and `mypy` run in CI as advisory checks against documented baselines.
 
 ---

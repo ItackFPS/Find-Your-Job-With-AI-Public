@@ -85,11 +85,9 @@ see the README's [Local AI](../README.md#local-ai) section to opt in to a local 
 
 Start Menu → **Find Your Job With AI self-check** replays the current strategy on the
 bundled synthetic benchmark (50 labelled jobs), compares it with its recorded baseline and
-prints the result; the report then appears on the **Lab** page. It reports safety
+prints the result. It reports safety
 (unsafe rejections) and eligibility quality separately; ranking quality is `not_measured`
-until reviewed relevance labels exist. Nothing it finds changes your strategy: only a
-human approval from the command line (`python -m src.lab approve`, see
-[ADR 0011](adr/0011-experiment-lab.md)) can promote one.
+until reviewed relevance labels exist. Nothing it finds changes your strategy.
 
 ## Logs
 
@@ -198,7 +196,3 @@ that audit on every pull request (`Dependency audit`), and
   patch release to pick up its security fixes.
 - Application files and user data share one folder; the uninstaller keeps the data, but
   "repair" means reinstalling over it.
-- The installer does not set up the lab agent's sandbox. Nothing in the app starts a lab agent;
-  if you run one, use the AppContainer sandbox (from the install folder:
-  `runtime\python.exe -m src.lab sandbox grant --apply`, then `sandbox run -- python -m src.lab …`;
-  see [docs/development.md](development.md#sandboxed-lab-agent-windows-appcontainer-no-administrator)).
