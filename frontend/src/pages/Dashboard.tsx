@@ -218,6 +218,7 @@ function ScannerStatusRow() {
 interface SourceRow {
   name: string
   collected: number
+  carried: number
   accepted: number
   errors: number
   status?: string | null
@@ -232,15 +233,21 @@ const sourceColumns = (t: TFunction): DataTableColumn<SourceRow>[] => [
   { key: 'name', header: t('dashboard.sourceTable.source'), render: r => <span style={{ fontWeight: 'var(--font-weight-medium)' }}>{r.name}</span> },
   { key: 'collected', header: t('dashboard.sourceTable.collected'), align: 'right', render: r => <span style={{ color: 'var(--color-muted)' }}>{r.collected}</span> },
   { key: 'accepted', header: t('dashboard.sourceTable.accepted'), align: 'right', render: r => <span style={{ color: 'var(--color-success)' }}>{r.accepted}</span> },
-  { key: 'rejected', header: t('dashboard.sourceTable.rejected'), align: 'right', render: r => <span style={{ color: 'var(--color-muted)' }}>{r.collected - r.accepted}</span> },
+  { key: 'rejected', header: t('dashboard.sourceTable.rejected'), align: 'right', render: r => <span style={{ color: 'var(--color-muted)' }}>{sourceRejected(r)}</span> },
   { key: 'errors', header: t('dashboard.sourceTable.errors'), align: 'right', render: r => <span style={{ color: r.errors > 0 ? 'var(--color-error)' : 'var(--color-muted)' }}>{r.errors}</span> },
   { key: 'status', header: t('dashboard.sourceTable.status'), render: r => <SourceStatus status={r.status} reason={r.reason} reasonKey={r.reason_key} pausedUntil={r.paused_until} consecutiveFailures={r.consecutive_failures} lastError={r.last_failure_reason} /> },
 ]
 
-function BySourceTable({ bySource }: { bySource: Record<string, SourceStats> }) {
+// A source's accepted offers include its carried ones (issue #253), which `collected` leaves out:
+// rejected counts against both, never below zero (issue #345 F1a: a source showed "-810").
+function sourceRejected(r: SourceRow): number {
+  return Math.max(r.collected + r.carried - r.accepted, 0)
+}
+
+function BySourceTable({ bySource, carriedBySource }: { bySource: Record<string, SourceStats>; carriedBySource?: Record<string, number> }) {
   const { t } = useTranslation()
   const rows: SourceRow[] = Object.entries(bySource)
-    .map(([name, s]) => ({ name, ...s }))
+    .map(([name, s]) => ({ name, ...s, carried: carriedBySource?.[name] ?? 0 }))
     .sort((a, b) => b.collected - a.collected)
   if (rows.length === 0) return null
   return <DataTable columns={sourceColumns(t)} rows={rows} rowKey={r => r.name} />
@@ -333,7 +340,7 @@ function CurrentRunCard({ run, activity, isLive }: { run: CurrentRun; activity: 
       {Object.keys(s.by_source).length > 0 && (
         <div style={{ marginTop: 'var(--space-5)' }}>
           <SectionLabel>{run.stage === 'collect' ? t('dashboard.sections.bySourceLive') : t('dashboard.sections.bySource')}</SectionLabel>
-          <BySourceTable bySource={s.by_source} />
+          <BySourceTable bySource={s.by_source} carriedBySource={s.carried_by_source} />
         </div>
       )}
 

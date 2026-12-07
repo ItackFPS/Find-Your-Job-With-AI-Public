@@ -21,15 +21,18 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
   const listed = useQuery({ queryKey: ['default-list-count', run?.id ?? null], queryFn: () => countJobs({ min_tier: 'relevant' }) })
 
   const nextRun = scheduler.data?.schedules.find(s => s.id === 'pipeline_daily')?.next_run_at ?? null
+  // Sources by their display name (owner 2026-12-07: "Friendly names"), the id when there is none.
+  const sourceName = (id: string) => t(`settings.sources.names.${id}`, { defaultValue: id })
   const sources = Object.values(run?.stats.by_source ?? {})
-  const problems = sources.filter(s => s.status === 'failed').length
   const offline = sources.some(s => s.network_outage)
   // Phase B B7-A: what the run achieved, and the sources to name when some failed (OQ-3).
   const outcome = run?.stats.outcome ?? ''
   const failedNames = Object.entries(run?.stats.by_source ?? {})
-    .filter(([, s]) => s.status === 'failed' || s.status === 'partial').map(([name]) => name).sort()
+    .filter(([, s]) => s.status === 'failed' || s.status === 'partial').map(([name]) => sourceName(name)).sort()
+  // Issue #345 F1a: the count is the number of sources named (it counted only `failed` ones).
+  const problems = failedNames.length
   const suspect = Object.entries(run?.stats.incomplete_sources ?? {})
-    .filter(([, reason]) => reason === 'suspect_empty').map(([name]) => name).sort()
+    .filter(([, reason]) => reason === 'suspect_empty').map(([name]) => sourceName(name)).sort()
   // #321: a set-up source skipped after its login failed, with the failure class in the user's language.
   const loginFailed = Object.entries(run?.stats.incomplete_sources ?? {})
     .filter(([, reason]) => reason.startsWith('ft_')).sort(([a], [b]) => a.localeCompare(b))
@@ -48,7 +51,8 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
         {offline && <p style={{ ...line, color: 'var(--color-warning)' }}>{t('dashboard.today.offline')}</p>}
         {problems > 0 && !offline && (
           <p style={line}>
-            <Link to="/settings" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.problems', { count: problems })}</Link>
+            {/* Recherches shows each source's status and reason for the run. */}
+            <Link to="/pipeline" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.problems', { count: problems })}</Link>
             {failedNames.length > 0 && <span data-testid="failed-sources" style={{ color: 'var(--color-muted)' }}> ({failedNames.join(', ')})</span>}
           </p>
         )}
@@ -60,7 +64,7 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
         )}
         {loginFailed.map(([name, reason]) => (
           <p key={name} style={{ ...line, color: 'var(--color-warning)' }} data-testid="login-failed-source">
-            <Link to="/settings" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.loginFailed', { name })}</Link>{' '}
+            <Link to="/settings" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.loginFailed', { name: sourceName(name) })}</Link>{' '}
             <span style={{ color: 'var(--color-muted)' }}>
               {i18n.exists(`sourceStatus.reason.${reason}`) ? t(`sourceStatus.reason.${reason}`) : reason}
             </span>

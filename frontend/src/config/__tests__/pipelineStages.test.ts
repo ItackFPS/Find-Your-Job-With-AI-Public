@@ -67,6 +67,17 @@ describe('PIPELINE_STAGES', () => {
     expect(stage.input({ ...old, use_ai: true })).toBe(206)
   })
 
+  it('validation receives the collected offers plus the carried ones (issue #345 F1a)', () => {
+    // Issue #253 reports carried offers apart from `collected`, but they are validated too: a run
+    // that collected 11,561 and carried 4,370 validated 15,931 out of 15,931, not "15,931 / 11,561".
+    const stage = findPipelineStage('validate')!
+    const run = baseStats({ collected: 11561, carried: 4370, validated: 15931 })
+    expect(stage.input(run)).toBe(15931)
+    expect(stage.done(run)).toBe(15931)
+    // a run recorded before carried existed
+    expect(stage.input(baseStats({ collected: 1240, validated: 1198 }))).toBe(1240)
+  })
+
   it('scoring counts what the eligibility gates passed on, not the hard filter output', () => {
     const stage = findPipelineStage('score')!
     const run = baseStats({ hard_filter_passed: 259, requirements_gate_passed: 174, llm_eligibility_passed: 174, scored: 174 })

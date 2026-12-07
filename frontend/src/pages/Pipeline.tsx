@@ -48,7 +48,8 @@ function runErrorText(run: PipelineRun, t: TFunction): string | null {
 }
 
 function pipelineFunnelRows(s: RunStats, t: TFunction): FunnelRow[] {
-  const base = s.collected || 1
+  // What entered validation: the collected offers plus the carried ones (issue #345 F1a).
+  const base = s.collected + (s.carried ?? 0) || 1
   // The hard filter (keyword/location/seniority/work-mode/etc., src/pipeline/filter.py),
   // the requirements gate (education/skills, src/requirements/gate.py), and the
   // optional AI eligibility check (implicit education/seniority, src/ai/eligibility.py)
@@ -93,6 +94,7 @@ function FunnelRows({ s }: { s: RunStats }) {
 interface SourceRow {
   name: string
   collected: number
+  carried: number
   accepted: number
   errors: number
   status?: string | null
@@ -106,16 +108,17 @@ interface SourceRow {
 const sourceColumns = (t: TFunction): DataTableColumn<SourceRow>[] => [
   { key: 'name', header: t('pipeline.sourceTable.source'), render: r => <span style={{ fontFamily: 'monospace', fontSize: 'var(--font-size-sm)' }}>{r.name}</span> },
   { key: 'collected', header: t('pipeline.sourceTable.collected'), align: 'right', render: r => r.collected },
+  { key: 'carried', header: t('pipeline.sourceTable.carried'), align: 'right', render: r => r.carried },
   { key: 'accepted', header: t('pipeline.sourceTable.accepted'), align: 'right', render: r => r.accepted },
   { key: 'errors', header: t('pipeline.sourceTable.errors'), align: 'right', render: r => <span style={{ color: r.errors > 0 ? 'var(--color-error)' : 'inherit' }}>{r.errors}</span> },
   { key: 'status', header: t('pipeline.sourceTable.status'), render: r => <SourceStatus status={r.status} reason={r.reason} reasonKey={r.reason_key} pausedUntil={r.paused_until} consecutiveFailures={r.consecutive_failures} lastError={r.last_failure_reason} /> },
 ]
 
-function SourcesTable({ bySource }: { bySource: RunStats['by_source'] }) {
+function SourcesTable({ bySource, carriedBySource }: { bySource: RunStats['by_source']; carriedBySource?: RunStats['carried_by_source'] }) {
   const { t } = useTranslation()
   const entries = Object.entries(bySource)
   if (entries.length === 0) return null
-  const rows: SourceRow[] = entries.map(([name, st]) => ({ name, ...st }))
+  const rows: SourceRow[] = entries.map(([name, st]) => ({ name, ...st, carried: carriedBySource?.[name] ?? 0 }))
   return (
     <div style={{ marginTop: 'var(--space-4)' }}>
       <div style={{ fontSize: 'var(--font-size-sm)', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-muted)', letterSpacing: '0.06em', marginBottom: 'var(--space-2)' }}>
@@ -232,7 +235,7 @@ function RunDetailPanel({ run }: { run: PipelineRun }) {
       <FunnelRows s={s} />
 
       {/* Sources */}
-      <SourcesTable bySource={s.by_source} />
+      <SourcesTable bySource={s.by_source} carriedBySource={s.carried_by_source} />
 
       {/* Errors list */}
       {s.errors.length > 0 && (

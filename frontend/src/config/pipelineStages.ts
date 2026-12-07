@@ -44,7 +44,8 @@ const STAGE_SPECS: StageSpec[] = [
   },
   {
     key: 'validate', unit: 'jobs',
-    input: s => s.collected, done: s => s.validated,
+    // Carried offers (issue #253) are reported apart from `collected` but validated too (#345).
+    input: s => s.collected + (s.carried ?? 0), done: s => s.validated,
   },
   {
     key: 'deduplicate', unit: 'jobs',

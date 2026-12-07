@@ -1009,6 +1009,7 @@
     "sourceTable": {
       "source": "Source",
       "collected": "Collectées",
+      "carried": "Reprises",
       "accepted": "Acceptées",
       "errors": "Erreurs",
       "status": "Statut"
