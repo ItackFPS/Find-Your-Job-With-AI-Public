@@ -94,13 +94,11 @@ function Invoke-Launcher([string]$Root, [string[]]$Arguments) {
         -WorkingDirectory $Root -WindowStyle Hidden -PassThru -Wait
     return $p.ExitCode
 }
-function Assert-NoScan([string]$When, [switch]$ProfileSaved) {
-    # Once a profile is saved the daily search is meant to run (when_profile_saved); before, nothing may.
-    if (-not $ProfileSaved) {
-        # raw body: PowerShell turns an empty JSON array into $null, and @($null) has one element
-        $raw = (Invoke-WebRequest -Uri "$Base/api/pipeline/runs" -UseBasicParsing -TimeoutSec 10).Content.Trim()
-        Check ($raw -eq "[]") "$When : no pipeline run was started (runs: $($raw.Substring(0, [Math]::Min(80, $raw.Length))))"
-    }
+function Assert-NoScan([string]$When) {
+    # Nothing runs on its own, profile saved or not (issue #344, ADR 0037): searches and scans start only on request.
+    # raw body: PowerShell turns an empty JSON array into $null, and @($null) has one element
+    $raw = (Invoke-WebRequest -Uri "$Base/api/pipeline/runs" -UseBasicParsing -TimeoutSec 10).Content.Trim()
+    Check ($raw -eq "[]") "$When : no pipeline run was started (runs: $($raw.Substring(0, [Math]::Min(80, $raw.Length))))"
     foreach ($source in @("hellowork")) {
         $s = Get-Json "/api/$source/status"
         Check ($null -ne $s -and -not $s.is_scanning -and $null -eq $s.last_scan) "$When : no $source scan started (state $($s.state))"
@@ -168,6 +166,7 @@ print(json.dumps(out))
         Check ($CountsBefore.integrity -eq "ok") "v1 database is intact before the upgrade"
 
         Step "First start of the new version on the v1 data"
+        $startedAt = [datetimeoffset]::UtcNow
         Start-App $App
         $h = Wait-Health
         Check ($null -ne $h) "upgraded app starts"
@@ -185,15 +184,11 @@ print(json.dumps(out))
         }
         $sched = (Invoke-WebRequest -Uri "$Base/api/scheduler/status" -UseBasicParsing -TimeoutSec 10).Content
         Check ($sched -match "pipeline_daily") "scheduler knows pipeline_daily"
-        # The daily search must really start on an upgraded install with a saved profile.
-        $deadline = (Get-Date).AddSeconds(150)
-        $dispatched = $false
-        while (-not $dispatched -and (Get-Date) -lt $deadline) {
-            $raw = (Invoke-WebRequest -Uri "$Base/api/scheduler/executions" -UseBasicParsing -TimeoutSec 10).Content
-            $dispatched = $raw -match "pipeline_daily"
-            if (-not $dispatched) { Start-Sleep 3 }
-        }
-        Check $dispatched "the daily search was dispatched by the scheduler"
+        # Nothing runs on its own, even on an upgraded install with a saved profile (issue #344): the scheduler
+        # dispatches no search or scan. Executions the v1 data already holds started before this start.
+        Start-Sleep 30
+        $new = @(Get-Json "/api/scheduler/executions?limit=50" | Where-Object { $_ -and [datetimeoffset]$_.started_at -ge $startedAt })
+        Check ($new.Count -eq 0) "no search or scan was dispatched on its own ($(($new | ForEach-Object { $_.definition_id }) -join ', '))"
         $learning = Get-Json "/api/learning/health"
         if ($learning) { Check (-not $learning.activation_enabled) "learning activation stays off" }
 
@@ -294,7 +289,7 @@ print(json.dumps(out))
     $h3 = Wait-Health
     Check ($null -ne $h3) "backend healthy again"
     Check ((Get-Json "/api/profile").target_skills -contains $Marker) "setting kept across the restart"
-    Assert-NoScan "restart" -ProfileSaved
+    Assert-NoScan "restart"
 
     if ($Installer) {
         # -- 6. upgrade while running -------------------------------------------------------------
@@ -310,7 +305,7 @@ print(json.dumps(out))
         $h4 = Wait-Health
         Check ($null -ne $h4) "upgraded app starts"
         Check ((Get-Json "/api/profile").target_skills -contains $Marker) "setting kept across the upgrade"
-        Assert-NoScan "after upgrade" -ProfileSaved
+        Assert-NoScan "after upgrade"
 
         # -- 7. uninstall ------------------------------------------------------------------------
         Step "Uninstall (silent)"
