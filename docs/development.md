@@ -129,7 +129,6 @@ Run the smallest relevant set while working; CI runs the full backend suite.
 | `src/pipeline/filter.py` | `pytest tests/test_filter_*.py tests/test_hard_filter_*.py` |
 | `src/pipeline/scoring.py` | `pytest tests/test_*scoring*.py tests/test_score_*.py tests/test_ranking_*.py tests/test_location_priority_protection.py` |
 | `src/requirements/` | `pytest tests/test_education_*.py tests/test_experience_requirement.py tests/test_requirement*.py` |
-| `src/ai/` | `pytest tests/test_eligibility_gate*.py tests/test_phase2*.py tests/test_pipeline_ai_integration.py` |
 | `src/api/` | `pytest tests/test_api_*.py` |
 | `src/evaluation/` | `pytest tests/test_evaluation_*.py` |
 | `src/storage/` | `pytest tests/test_storage.py tests/test_run_*.py tests/test_source_checkpoints.py` |
@@ -214,7 +213,7 @@ anonymisation salt: never share it. The template is
 blind (no production score is shown, to avoid anchoring). `jobs.db` only holds jobs
 accepted at the time, so such a dataset exposes false positives but **cannot** measure false
 negatives — unless `export --rejected N` is given: it adds up to N jobs whose latest decision-journal
-record is a rejection at an opportunity stage (filter, requirements gate, LLM gate, score, ranking;
+record is a rejection at an opportunity stage (filter, requirements gate, the LLM gate of older runs, score, ranking;
 not validation/dedup), drawn uniformly with the same seed and rebuilt from their journal snapshot,
 through the same anonymisation and leak check. False negatives are then measurable on that
 subsample only (rejections older than the journal, or whose text retention purged, are not

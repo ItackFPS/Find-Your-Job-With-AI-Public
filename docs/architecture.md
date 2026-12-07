@@ -22,13 +22,9 @@ HARD CONSTRAINT FILTERING
     ↓
 REQUIREMENTS GATE  (education / experience / skill hard constraints)
     ↓
-LLM ELIGIBILITY GATE  (optional — no-op unless enabled)
-    ↓
 DETERMINISTIC SCORING
     ↓
 STORAGE  (SQLite jobs.db — canonical job record + deterministic score)
-    ↓
-LOCAL AI ENRICHMENT  (optional, --ai / use_ai — Phase 2)
     ↓
 SEMANTIC MATCHING  (local sentence embeddings)
     ↓
@@ -42,8 +38,8 @@ entry point (`src/main.py`) and the web API (`src/api/runner.py`). Business logi
 in the orchestrator exactly once.
 
 **Storage timing note**: the job's canonical record and deterministic score are
-persisted to `jobs.db` immediately after scoring — *before* local AI enrichment,
-semantic matching, and personalization run. Those three later stages operate on that
+persisted to `jobs.db` immediately after scoring — *before* semantic matching and
+personalization run. Those two later stages operate on that
 run's in-memory job list and produce a per-run ranking (final blended score, semantic
 score, personalization adjustment) recorded in the `job_scores` table; they do not
 mutate the job's stored deterministic score.
@@ -107,10 +103,9 @@ a decision of its own.
 
 ## Disagreement and abstention
 
-`src/decisions/disagreement.py` compares the deterministic fit, semantic similarity, Phase 2
-profile match, the LLM eligibility verdict, UNKNOWN density, evidence completeness and
+`src/decisions/disagreement.py` compares the deterministic fit, semantic similarity, UNKNOWN density, evidence completeness and
 contradictions and answers `accept | review | reject` with an uncalibrated, agreement-based
-`decision_confidence` (never the LLM's own stated confidence). It starts in **shadow** mode
+`decision_confidence`. It starts in **shadow** mode
 (`config/disagreement.yaml`): recorded in the journal, nothing changes; `review` never removes a
 job from ranking. See [ADR 0010](adr/0010-disagreement-and-abstention.md).
 
@@ -140,17 +135,15 @@ not counted).
 | Stage | Module | Purpose |
 |---|---|---|
 | Discovery | `src/discovery/registry.py` | Loads and validates source configurations from `config/sources.yaml` |
-| Query expansion | `src/discovery/query_expansion.py` | Generates multilingual search terms per source: the applicable preset's baseline (`config/presets/`) plus the profile's own terms and optional LLM-derived additions, capped at `max_queries` (default 12) |
+| Query expansion | `src/discovery/query_expansion.py` | Generates multilingual search terms per source: the applicable preset's baseline (`config/presets/`) plus the profile's own terms, capped at `max_queries` (default 12) |
 | Collection | `src/collectors/*.py` | Fetches raw jobs from each active source; never raises — returns a `CollectorResult` with `.errors` populated on failure |
 | Normalization | `src/pipeline/normalize.py` | Maps source-specific data to the unified `Job` Pydantic model |
 | Validation | `src/pipeline/validate.py` | Checks required fields and data integrity |
 | Deduplication | `src/pipeline/deduplicate.py` | Intra- and cross-source deduplication via a deterministic identity hierarchy |
 | Filtering | `src/pipeline/filter.py` | Ordered hard-constraint checks: location, remote, work_mode, seniority, published_age, salary, title_keywords, contract_type — first failure rejects the job |
 | Requirements gate | `src/requirements/gate.py` (`HardConstraintGate`) | Hard/soft rejection on stated education, years of experience, and principal/mandatory skills vs. the profile. Failures are caught and treated as pass-through (recorded in `stats.requirements_gate_error`), never fatal |
-| LLM eligibility gate | `src/ai/eligibility.py` (`EligibilityGate`) | Optional local-LLM check for implicit requirement mismatches the deterministic gate can't see. `run_stage()` is called unconditionally by the orchestrator but returns immediately (`ran=False`) unless both `use_ai` and `profile.matching.llm_eligibility_enabled` are true. Fail-open on LLM error |
 | Scoring | `src/pipeline/scoring.py` | 5-factor weighted composite (location/domain/skills/seniority/experience) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
 | Storage | `src/storage/sqlite.py` | Batch upsert into SQLite with an FTS5 full-text index; runs immediately after scoring |
-| Local AI enrichment (Phase 2) | `src/ai/pipeline.py` (`Phase2Pipeline`) | Analyzes only the top `PHASE2_MAX_CANDIDATES` (default 100) jobs by deterministic score via a local LLM; builds enriched text that feeds semantic matching. Only runs if `use_ai` is true; any failure is caught and logged, pipeline continues |
 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings (`paraphrase-multilingual-MiniLM-L12-v2`), with a persistent SQLite-backed cache |
 | Personalization | `src/personalization/engine.py` | Feedback-driven score nudges with a persistent bulk cache; `cap_personalization_at_gates()` re-applies the scoring stage's domain/seniority gates afterward so feedback cannot undo them |
 | Web API | `src/api/app.py` | FastAPI application serving REST endpoints, background workers, and the built React frontend |
@@ -209,8 +202,7 @@ scoring, and can reject a job regardless of how well it would otherwise score:
 
 - **Education**: a level above `profile.max_education` that the posting *requires*
   (mandatory wording, or stated as the bar: "Bac+4 ou équivalent") → hard reject; a
-  level only wished for ("souhaité", "apprécié", "un plus") or an LLM-only ("core")
-  reading → soft penalty (`education_preferred_penalty`, default 20%); explicitly
+  level only wished for ("souhaité", "apprécié", "un plus") → soft penalty (`education_preferred_penalty`, default 20%); explicitly
   non-eliminatory ("non éliminatoire", "not required") or unqualified mentions →
   nothing. See ADR 0004.
 - **Experience**: mandatory years above the profile's max → hard reject; preferred
@@ -282,27 +274,6 @@ wrong-seniority job back above its gated ceiling.
 | Job embedding | job content hash + model name | Content or model change |
 | Profile embedding | profile YAML hash + model name | Profile or model change |
 | Personalization | job id + profile hash | Profile or feedback history change |
-| AI analysis (Phase 2 / eligibility) | job content hash + profile version | Job content or profile change |
-
-## AI / LLM Layers (optional)
-
-Two independent, opt-in stages, both targeting an OpenAI-compatible local chat
-completions API (LM Studio or Ollama) via `LocalLLMProvider`
-(`src/ai/interfaces.py`):
-
-- **LLM eligibility gate** (`src/ai/eligibility.py`) — runs after the deterministic
-  requirements gate, before scoring. No-op unless `use_ai` **and**
-  `profile.matching.llm_eligibility_enabled` are both true. Fail-open.
-- **Local AI enrichment / Phase 2** (`src/ai/`) — runs after storage, before semantic
-  matching. Only the top `PHASE2_MAX_CANDIDATES` jobs by deterministic score are
-  analyzed. Only runs if `use_ai` is true (CLI `--ai`, or the API's `use_ai` request
-  field — **not** an environment variable). Configuration is entirely
-  environment-variable driven via `PHASE2_*` vars (`src/ai/config.py`); there is no
-  YAML config file for this. Non-blocking: any failure is logged and the run continues
-  without AI enrichment.
-
-Both stages cache results keyed by job content hash + profile version
-(`src/ai/storage.py`), so repeated runs only pay the LLM cost for changed jobs.
 
 ## Web API and Frontend
 

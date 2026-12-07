@@ -65,8 +65,8 @@ Then:
 3. **Run pipeline** on the Dashboard. The first run
    downloads the multilingual embedding model (~470 MB) from Hugging Face once.
 
-Local AI (LM Studio / Ollama) is off. The app never sends job data to a cloud AI service;
-see the README's [Local AI](../README.md#local-ai) section to opt in to a local model.
+The app never sends job data to a cloud AI service; see the README's
+[Local AI](../README.md#local-ai) section.
 
 ## Stop, restart
 

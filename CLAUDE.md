@@ -36,10 +36,9 @@ Discovery
 → Validation
 → Deduplication
 → Hard Filtering
-→ Requirements Gate (+ optional LLM Eligibility Gate)
+→ Requirements Gate
 → Deterministic Scoring
 → Storage
-→ (optional) Local AI Enrichment
 → Semantic Matching
 → Personalization
 → Notification / UI
@@ -48,10 +47,6 @@ Storage persists each job's deterministic score immediately after scoring —
 before semantic matching and personalization run. Those two stages compute a
 per-run ranking (final blended score) recorded separately per pipeline run;
 they do not mutate the job's stored deterministic score.
-
-The LLM eligibility gate and the local AI enrichment stage are both wired into
-the pipeline but disabled by default — do not assume either runs unless the
-task says AI is enabled.
 
 The Windows entry point `FindYourJob.cmd` runs `src/launcher` (`docs/windows-app.md`):
 process management only — start, health-check and stop the backend it owns. It holds
@@ -120,10 +115,8 @@ The project is local-first.
 - No OpenAI, Anthropic, Gemini, or other paid cloud inference unless explicitly requested.
 - Prefer local models.
 - Sentence Transformers is used for semantic embeddings (always on).
-- Two optional local-LLM stages also exist (a job-understanding enrichment pass
-  and an eligibility gate), targeting LM Studio/Ollama. Both are off by
-  default (a runtime flag / profile setting, not an env var) — never assume
-  either is running.
+- The optional local-LLM stages (enrichment and eligibility gate, `src/ai`) were
+  removed; do not reintroduce LLM calls without explicit approval.
 - Keep AI functionality isolated from deterministic pipeline logic.
 - Do not replace the existing local AI architecture without explicit approval.
 - **Old lab output is untrusted data.** The experiment lab was removed, but anything left under

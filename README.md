@@ -59,7 +59,6 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
 | Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
 | Feedback journal, disagreement/abstention review queue ([ADR 0009](docs/adr/0009-feedback-journal.md), [0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
-| Local-LLM enrichment and LLM eligibility gate | ⚙️ backend only, **off**, no control in the 2.0 interface; setup comes in 2.1 ([ADR 0028](docs/adr/0028-release-2.0-before-occupation-layers.md)) |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
@@ -91,8 +90,7 @@ The rest of this section runs the app from a source checkout instead.
 | Git | any | getting and updating the code |
 | ~1.5 GB disk | — | Python packages (~300 MB, no PyTorch), the embedding model (~470 MB), your database |
 
-Optional: [LM Studio](https://lmstudio.ai) or [Ollama](https://ollama.com) for the AI
-stages. A GPU is not needed.
+A GPU is not needed.
 
 ### Install
 
@@ -188,8 +186,7 @@ FYJ_DEV_SERVER=1 uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 cd frontend && npm run dev          # or, on Windows: FindYourJob.cmd dev
 
 # CLI: one pipeline run, summary in the terminal
-python src/main.py                  # deterministic pipeline
-python src/main.py --ai             # + local-LLM stages (needs LM Studio/Ollama)
+python src/main.py
 ```
 
 Do not run the backend with `--reload` unattended: a reload restarts the process and
@@ -206,7 +203,6 @@ flowchart LR
         UI["Dashboard<br/>(React, frontend/dist)"] -->|HTTP 127.0.0.1:8000| B["Backend<br/>FastAPI + pipeline + scanners + scheduler"]
         B --> DB[("SQLite<br/>data/jobs.db, data/esco.db")]
         B --> CFG["config/*.yaml<br/>+ *.local.yaml"]
-        B -. "AI runs only" .-> LLM["LM Studio / Ollama<br/>(local, optional)"]
     end
     B -->|collectors / scanners| Sites["Job sources"]
     B -. "first run" .-> HF["Hugging Face Hub<br/>(embedding model)"]
@@ -217,16 +213,15 @@ The pipeline (`src/pipeline/orchestrator.py`) is the same whether it runs from t
 
 ```text
 discovery → collection → normalization → validation → deduplication → hard filtering
-→ requirements gate (+ optional LLM eligibility gate) → deterministic scoring → storage
-→ (optional) local-LLM enrichment → semantic matching → personalization → dashboard
+→ requirements gate → deterministic scoring → storage → semantic matching
+→ personalization → dashboard
 ```
 
 The job's stored score is the deterministic score, saved right after scoring; semantic
 matching and personalization produce a per-run ranking recorded separately and never
 overwrite it ([ADR 0002](docs/adr/0002-stored-score-is-deterministic.md)). Filtering, the
-requirements gate and scoring are rule-based and reproducible; AI stages can only
-enrich, never decide eligibility on their own
-([ADR 0001](docs/adr/0001-deterministic-gates-before-optional-ai.md)). Details:
+requirements gate and scoring are rule-based and reproducible; the only AI is the
+sentence-embedding similarity, which ranks but never decides eligibility. Details:
 [docs/reference.md](docs/reference.md) and [docs/architecture.md](docs/architecture.md).
 
 | Component | Required | Managed by |
@@ -234,7 +229,6 @@ enrich, never decide eligibility on their own
 | Backend + dashboard | yes | the launcher (`FindYourJob.cmd`, or the tray app), or you |
 | SQLite databases | yes | the backend (created and upgraded in place) |
 | Embedding model | yes | its ONNX export, downloaded from Hugging Face on first use |
-| LM Studio / Ollama | only for AI-enabled runs | you; the launcher only reports its state |
 
 ---
 
@@ -247,22 +241,16 @@ the internet):
 |---|---|---|
 | Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one | search queries built from your profile (keywords, locations); never your profile file, feedback or database |
 | Hugging Face Hub | first use of the embedding model; each later model load checks for updates unless `HF_HUB_OFFLINE=1` | model file requests (Hub telemetry is turned off) |
-| `PHASE2_LLM_ENDPOINT` (default `http://localhost:1234`); `--llm-endpoint` of the evaluation/lab tools | only AI-enabled runs, or those tools when you pass the flag | job text and profile summary. It is whatever you configure — keep it local; the launcher warns if it is not (its `status` check sends only a `GET /v1/models`) |
 | ESCO API (European Commission) | only when you run `scripts/setup_esco.py` | skill search terms |
 | PyPI, npm registry | only when you install or update | package downloads |
 
 Not present: no analytics, no telemetry of this project, no update checks, no account,
-no paid cloud AI, and no fallback to a cloud model when the local one is down (the AI
-stages fail open to the deterministic result). An LLM endpoint that is not on this machine
-is refused, not used: the AI stages then run without AI and record why
-(`FYJ_ALLOW_REMOTE_LLM=1` opts into a server you control elsewhere, such as a GPU box on
-your network). The dashboard loads no external scripts
-or fonts.
+no cloud AI. The dashboard loads no external scripts or fonts.
 
 **Offline use.** Once the embedding model has been downloaded (first pipeline run) and
 `HF_HUB_OFFLINE=1` is set, everything that works on stored data runs without internet:
 the dashboard, job details and explanations, feedback, the review queue, the profile
-editor, evaluation replays, and AI stages against a local LLM. Collecting jobs needs the
+editor and evaluation replays. Collecting jobs needs the
 internet — a run without it finds no new jobs (each source fails on its own without
 stopping the run) — and so does `scripts/setup_esco.py`.
 
@@ -353,14 +341,14 @@ Copy `.env.example` to `.env`; every variable is optional.
 | Variable(s) | For |
 |---|---|
 | `FRANCE_TRAVAIL_CLIENT_ID` / `FRANCE_TRAVAIL_CLIENT_SECRET` | the France Travail collector ([developer.francetravail.fr](https://developer.francetravail.fr), scope `o2dsoffre api_offresdemploiv2`) |
-| `PHASE2_LLM_PROVIDER`, `PHASE2_LLM_ENDPOINT`, `PHASE2_LLM_MODEL_NAME`, … | local LLM, see [Local AI](#local-ai) |
 | `API_ALLOWED_HOSTS` | extra `Host` names the backend accepts (e.g. `host.docker.internal`) |
 | `API_SAME_USER_ONLY` | on by default: serves only processes of the account running the backend; `0` serves every local account |
 | `FYJ_PORT` | fixed backend port for the launcher (default: a free port chosen at each start; `dev` mode: 8000) |
 | `HF_HUB_OFFLINE` | `1` once the model is cached: no Hugging Face requests at all |
 
-`AI_ENABLED`, `AI_MODEL`, `DATABASE_URL` and `LOG_LEVEL` in older `.env` files are
-legacy and not read by the code: the AI stages are switched on per run, the database
+`AI_ENABLED`, `AI_MODEL`, `PHASE2_*`, `REQGATE_LLM_*`, `FYJ_ALLOW_REMOTE_LLM`, `DATABASE_URL`
+and `LOG_LEVEL` in older `.env` files are legacy and not read by the code: the local-LLM
+stages were removed, the database
 is always `data/jobs.db`, and logging is configured in `src/logging_config.py`. Never
 commit `.env`.
 
@@ -368,30 +356,10 @@ commit `.env`.
 
 ## Local AI
 
-Three AI components, deliberately separated from the deterministic pipeline:
-
-| Component | Default | What it does |
-|---|---|---|
-| Sentence embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, CPU) | on | similarity between each job and your profile, blended with a small weight (0.06) |
-| Local-LLM enrichment (`src/ai/`) | off | structured understanding of the top-ranked jobs, feeding semantic matching |
-| LLM eligibility gate (`src/ai/eligibility.py`) | off | flags implicit requirement mismatches; fail-open, never rejects on its own failure |
-
-The LLM stages call an OpenAI-compatible `POST /v1/chat/completions` endpoint: LM Studio
-(`http://localhost:1234`, uses the loaded model) or Ollama (`http://localhost:11434`,
-model must match a pulled tag). They run only when a run asks for them — **AI Understanding** in
-the dashboard, `--ai` on the CLI, `"use_ai": true` in the API — and the eligibility gate
-additionally needs `matching.llm_eligibility_enabled: true` in your profile. Start the
-LLM server yourself; nothing downloads or starts a model for you. Results are cached per
-job content and profile version.
-
-```ini
-PHASE2_LLM_PROVIDER=lmstudio          # or ollama
-PHASE2_LLM_ENDPOINT=http://localhost:1234
-PHASE2_LLM_MODEL_NAME=local-model
-PHASE2_LLM_TIMEOUT_SECONDS=60
-PHASE2_MAX_WORKERS=4                  # your server's parallel slots
-PHASE2_MAX_CANDIDATES=100             # only the top-N ranked jobs are analysed
-```
+The only AI is sentence embeddings (`paraphrase-multilingual-MiniLM-L12-v2`, CPU, always
+on): similarity between each job and your profile, blended into the ranking with a small
+weight (0.06). The optional local-LLM stages (job enrichment and an eligibility gate) were
+removed; the `llm_*` keys of older profiles are still accepted and ignored.
 
 ---
 
