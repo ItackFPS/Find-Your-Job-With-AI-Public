@@ -9,26 +9,28 @@ import { LoadingState } from '../LoadingState'
 import { useToast } from '../toastContext'
 import { ERASURE_QUERY_KEY } from './queryKeys'
 
-const muted = { margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }
 const row = { display: 'flex', gap: 'var(--space-2)', alignItems: 'center' }
+const heading = { margin: 0, fontSize: 'var(--font-size-base)' }
+const list = { margin: 0, paddingLeft: '1.25rem' }
+const ERASED = ['erasedOffers', 'erasedAnswers', 'erasedDerived', 'erasedBackups'] as const
+const KEPT = ['keptOffers', 'keptProfile', 'keptTracker'] as const
 
 /** Ongoing while the marker exists and the job is not BLOCKED: the status is polled until it ends. */
 const ongoing = (s?: ErasureStatus) => !!s && s.pending && s.state !== 'BLOCKED'
 
 /**
- * Settings › Erase my activity (ADR 0015): deletes your actions, what was learned from them and older
- * backups. The application tracker and the calibration answers are kept unless ticked (owner decision D6). "Erasure complete" appears only once the job
- * reached COMPLETE, i.e. after its checks passed.
+ * Settings › Erase my activity (ADR 0015): deletes your actions, what was deduced from them and the
+ * database backups made before (said in the list and the confirmation, issue #344 owner Q6). The
+ * tracker is kept unless unticked; calibration answers are always kept (owner Q5). "Erasure complete"
+ * appears only once the job reached COMPLETE, i.e. after its checks passed.
  */
 export function EraseCard() {
   const { t, i18n } = useTranslation()
   const toast = useToast()
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
-  // Owner decision D6: by default the tracker and the calibration answers are kept.
+  // Owner decision D6: by default the tracker is kept.
   const [keepTracker, setKeepTracker] = useState(true)
-  const [eraseCalibration, setEraseCalibration] = useState(false)
-  const [purgeLab, setPurgeLab] = useState(false)
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ERASURE_QUERY_KEY,
     queryFn: getErasure,
@@ -44,9 +46,7 @@ export function EraseCard() {
     toast.show({ message: t('settings.erase.failed'), tone: 'danger' })
   }
   const erase = useMutation({
-    mutationFn: () => eraseActivity({
-      keep_tracker: keepTracker, erase_calibration: eraseCalibration, purge_lab: purgeLab && !!data?.lab_present,
-    }),
+    mutationFn: () => eraseActivity({ keep_tracker: keepTracker }),
     onSuccess: onDone,
     onError: failed,
   })
@@ -59,7 +59,7 @@ export function EraseCard() {
       {data && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
           {ongoing(data) && (
-            <p role="status" style={{ margin: 0 }}>{t('settings.erase.running', { step: data.state ?? '' })}</p>
+            <p role="status" style={{ margin: 0 }}>{t('settings.erase.running')}</p>
           )}
           {data.pending && data.state === 'BLOCKED' && (
             <div role="alert" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)' }}>
@@ -78,21 +78,18 @@ export function EraseCard() {
           )}
           {!data.pending && (
             <>
-              <p style={muted}>{t('settings.erase.help')}</p>
+              <h3 id="erase-erased" style={heading}>{t('settings.erase.erasedTitle')}</h3>
+              <ul aria-labelledby="erase-erased" style={list}>
+                {ERASED.map(key => <li key={key}>{t(`settings.erase.${key}`)}</li>)}
+              </ul>
+              <h3 id="erase-kept" style={heading}>{t('settings.erase.keptTitle')}</h3>
+              <ul aria-labelledby="erase-kept" style={list}>
+                {KEPT.map(key => <li key={key}>{t(`settings.erase.${key}`)}</li>)}
+              </ul>
               <label style={row}>
                 <input type="checkbox" checked={keepTracker} onChange={e => setKeepTracker(e.target.checked)} />
                 {t('settings.erase.keepTracker')}
               </label>
-              <label style={row}>
-                <input type="checkbox" checked={eraseCalibration} onChange={e => setEraseCalibration(e.target.checked)} />
-                {t('settings.erase.eraseCalibration')}
-              </label>
-              {data.lab_present && (
-                <label style={row}>
-                  <input type="checkbox" checked={purgeLab} onChange={e => setPurgeLab(e.target.checked)} />
-                  {t('settings.erase.purgeLab')}
-                </label>
-              )}
               {!confirming ? (
                 <div>
                   <Button variant="secondary" onClick={() => setConfirming(true)}>{t('settings.erase.action')}</Button>
@@ -100,7 +97,6 @@ export function EraseCard() {
               ) : (
                 <div role="alertdialog" aria-label={t('settings.erase.action')} style={{ ...row, flexWrap: 'wrap' }}>
                   <span>{t('settings.erase.confirm')}</span>
-                  {purgeLab && data.lab_present && <span>{t('settings.erase.confirmLab')}</span>}
                   <Button variant="danger" disabled={erase.isPending} onClick={() => erase.mutate()}>
                     {t('settings.erase.confirmYes')}
                   </Button>

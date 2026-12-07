@@ -106,31 +106,45 @@ describe('Settings', () => {
     expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
   })
 
-  it('keeps the tracker and the calibration answers by default (owner decision D6)', async () => {
+  it('lists what is erased and kept, naming the database backups', async () => {
+    // Issue #344, owner Q6 ("Delete, but say it"): the backups made before the erasure are deleted, and said so.
     renderPage()
-    expect(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Effacer aussi mes réponses de calibration' })).not.toBeChecked()
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
-    routes['GET /privacy/erase'] = routes['POST /privacy/erase']
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
-    expect(calls).toContainEqual({
-      method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: true, erase_calibration: false },
-    })
+    const erased = await screen.findByRole('list', { name: 'Ce qui est effacé' })
+    expect(within(erased).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      'vos offres enregistrées, masquées et consultées',
+      'vos réponses sur les offres',
+      'ce que l’application en a déduit',
+      'les sauvegardes de la base de données faites avant l’effacement (dossier data/backups)',
+    ])
+    const kept = screen.getByRole('list', { name: 'Ce qui est conservé' })
+    expect(within(kept).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      'les offres collectées',
+      'votre profil et vos réglages',
+      'votre suivi de candidatures, si la case est cochée',
+    ])
   })
 
-  it('erases activity only after a confirmation, with the chosen options', async () => {
+  it('has only the tracker option, on by default, and no calibration or lab option', async () => {
+    // Issue #344, owner Q5: "Tracker checkbox only"; the lab purge is never offered, even with a lab.
+    routes['GET /privacy/erase'] = { state: null, pending: false, running: false, lab_present: true }
+    renderPage()
+    expect(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' })).toBeChecked()
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+    expect(screen.queryByRole('checkbox', { name: /calibration|laboratoire/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
+    expect(screen.getByRole('alertdialog', { name: 'Effacer mon activité' })).not.toHaveTextContent(/laboratoire/i)
+  })
+
+  it('erases after one confirmation that names the backups and sends keep_tracker only', async () => {
     renderPage()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' }))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Effacer aussi mes réponses de calibration' }))
     await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
     expect(calls.some(c => c.method === 'POST' && c.url === '/privacy/erase')).toBe(false)
     const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
+    expect(dialog).toHaveTextContent('Effacer votre activité et les sauvegardes de la base faites avant ? C’est irréversible.')
     routes['GET /privacy/erase'] = routes['POST /privacy/erase']
     await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
-    expect(calls).toContainEqual({
-      method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: false, erase_calibration: true },
-    })
+    expect(calls).toContainEqual({ method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: false } })
     expect(await screen.findByText(/\) : toutes les vérifications sont passées\./)).toBeInTheDocument()
   })
 
@@ -145,18 +159,11 @@ describe('Settings', () => {
     expect(calls).toContainEqual({ method: 'POST', url: '/privacy/erase/retry', body: undefined })
   })
 
-  it('offers the lab purge only when a lab exists, with its own confirmation', async () => {
-    routes['GET /privacy/erase'] = { state: null, pending: false, running: false, lab_present: true }
+  it('shows a running erasure without its step code', async () => {
+    routes['GET /privacy/erase'] = { state: 'DB_ERASED', pending: true, running: true }
     renderPage()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Effacer aussi les données du laboratoire' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
-    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
-    expect(within(dialog).getByText(/Les bases du laboratoire, ses expériences et ses rapports sont aussi supprimés\. La production doit utiliser la stratégie par défaut\./)).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
-    expect(calls).toContainEqual({
-      method: 'POST', url: '/privacy/erase',
-      body: { confirm: true, keep_tracker: true, erase_calibration: false, purge_lab: true, confirm_lab: true },
-    })
+    expect(await screen.findByText('Effacement en cours…')).toBeInTheDocument()
+    expect(screen.queryByText(/DB_ERASED/)).not.toBeInTheDocument()
   })
 
   it('deletes all data only after a confirmation and asks for a restart', async () => {

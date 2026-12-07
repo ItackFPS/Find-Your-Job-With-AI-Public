@@ -1,7 +1,7 @@
 """Privacy actions API (ADR 0015).
 
 GET  /api/privacy/erase           — the latest erasure job (state, counts, checks; no content)
-POST /api/privacy/erase           — {"confirm": true, "keep_tracker": bool, "erase_calibration": bool}
+POST /api/privacy/erase           — {"confirm": true, "keep_tracker": bool}; calibration answers are always kept
 POST /api/privacy/erase/retry     — resume a BLOCKED erasure from its last completed step
 GET  /api/privacy/delete-all      — the pending (or last) "Delete all" state; never opens the database
 POST /api/privacy/delete-all      — {"confirm": true}: delete every application file, then restart
@@ -34,9 +34,9 @@ router = APIRouter(prefix="/api/privacy", tags=["privacy"])
 
 class EraseIn(BaseModel):
     confirm: bool = False
-    # Owner decision D6: a default erase keeps the tracker and the calibration answers.
+    # Owner decision D6: a default erase keeps the tracker. Issue #344 (owner Q5): calibration answers are
+    # always kept; an ``erase_calibration`` an older client sends is ignored, like any unknown field.
     keep_tracker: bool = True
-    erase_calibration: bool = False
     purge_lab: bool = False
     confirm_lab: bool = False         # the lab purge is confirmed separately (ADR 0015)
 
@@ -95,8 +95,7 @@ def erase_activity(body: EraseIn, request: Request) -> dict[str, Any]:
     db = request.app.state.db_path
     if erasure.pending(db):
         raise HTTPException(status_code=409, detail="erasure_pending")
-    erasure.request(db, erasure.Scope(keep_tracker=body.keep_tracker, erase_calibration=body.erase_calibration,
-                                      purge_lab=body.purge_lab))
+    erasure.request(db, erasure.Scope(keep_tracker=body.keep_tracker, purge_lab=body.purge_lab))
     _start(request)
     return _status_out(db)
 

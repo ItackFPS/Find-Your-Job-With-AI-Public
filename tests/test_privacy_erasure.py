@@ -74,7 +74,8 @@ def test_the_default_scope_keeps_the_tracker_and_the_calibration_answers(db):
     from src.api.routes.privacy import EraseIn
 
     body = EraseIn(confirm=True)
-    assert (body.keep_tracker, body.erase_calibration) == (True, False)
+    assert body.keep_tracker is True
+    assert not hasattr(body, "erase_calibration")      # issue #344, owner Q5: calibration is always kept
     erasure.request(db, erasure.Scope())
     st = erasure.run(db)
     assert st["state"] == "COMPLETE", st
@@ -262,6 +263,20 @@ def test_api_erase_flow_and_423(isolated_app):
         assert r.status_code == 202 and r.json()["state"] == "COMPLETE"
         assert r.headers["X-Erasure-Generation"].endswith(":2")
         assert client.post("/api/jobs/j1/feedback", json={"type": "interested", "source": "ui"}).status_code == 201
+
+
+def test_the_api_ignores_erase_calibration_and_keeps_calibration_answers(isolated_app):
+    """Issue #344, owner Q5 ("Tracker checkbox only"): the calibration answers are always kept; an
+    older client that still sends ``erase_calibration`` is ignored."""
+    with TestClient(isolated_app) as client:
+        db = isolated_app.state.db_path
+        _seed(db)
+        isolated_app.state.erasure_sync = True
+        r = client.post("/api/privacy/erase", json={"confirm": True, "keep_tracker": False, "erase_calibration": True})
+        assert r.status_code == 202 and r.json()["state"] == "COMPLETE"
+    assert (Path(db).parent / "calibration" / "real-v2" / "calibration_answers.jsonl").exists()
+    assert _count(db, "SELECT COUNT(*) FROM feedback_events") == 0
+    assert _count(db, "SELECT COUNT(*) FROM jobs WHERE application_status = 'applied'") == 0
 
 
 def test_startup_resumes_a_pending_erasure(isolated_app):

@@ -132,10 +132,10 @@ export interface ErasureStatus {
   lab_present?: boolean
 }
 export const getErasure = () => api.get<ErasureStatus>('/privacy/erase').then(r => r.data)
-export const eraseActivity = ({ purge_lab, ...opts }: { keep_tracker: boolean; erase_calibration: boolean; purge_lab?: boolean }) =>
-  api.post<ErasureStatus>('/privacy/erase', {
-    confirm: true, ...opts, ...(purge_lab ? { purge_lab: true, confirm_lab: true } : {}),
-  }).then(r => r.data)
+// Issue #344 (owner Q5): the tracker is the only choice; calibration answers are always kept, and the
+// lab purge is never offered (the API still accepts it).
+export const eraseActivity = ({ keep_tracker }: { keep_tracker: boolean }) =>
+  api.post<ErasureStatus>('/privacy/erase', { confirm: true, keep_tracker }).then(r => r.data)
 export const retryErasure = () => api.post<ErasureStatus>('/privacy/erase/retry').then(r => r.data)
 
 /** Delete all application data (ADR 0015): state read from a file outside the data folder. */
