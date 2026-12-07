@@ -16,7 +16,6 @@
     "loading": "Chargement…",
     "noData": "Aucune donnée",
     "tryAgain": "Réessayer",
-    "moreInformation": "Plus d’informations",
     "duration": { "seconds": "{count, number} s", "minutes": "{count, number} min", "hours": "{count, number} h", "hoursMinutes": "{hours, number} h {minutes, number} min" }
   },
   "status": {
