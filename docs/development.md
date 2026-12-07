@@ -384,37 +384,9 @@ a new commit. Do not rewrite published history.
 
 ## Agent skills
 
-- `.agents/skills/` — tracked, vendored skill pack shared by all coding agents
-  (currently `mattpocock/skills`). `skills-lock.json` pins
-  exactly these skills by source and hash; keep the two in sync when adding, updating
-  or removing one. Never hand-edit a vendored skill: fix it in its source repository
-  and pull the change back with `npx skills update <skill>`.
-- `.claude/` — gitignored, per-machine. `.claude/skills/` may symlink into
-  `.agents/skills/` and may hold personal, Claude-only skills. Those are not tracked
-  and not listed in `skills-lock.json`; a fresh clone does not have them. Exception:
-  the project's own issue-automation skill and agents (`.claude/skills/issue-run/`,
-  `.claude/agents/`) are tracked; see `docs/automation/README.md`.
-- Skills are used on demand; one not referenced in `CLAUDE.md`/`AGENTS.md` is not
-  unused and is not removed for that reason.
-
-### Installing or restoring a skill
-
-Always install to `claude-code` **and** `universal` together:
-
-```bash
-npx skills add <owner>/<repo> -a claude-code -a universal -s <skill>
-```
-
-With a single target directory the CLI silently uses copy mode and skips the canonical
-`.agents/skills/` location, leaving the skill only in gitignored `.claude/` while still
-writing a `skills-lock.json` entry. Two targets give symlink mode: real content in
-`.agents/skills/<skill>`, a junction at `.claude/skills/<skill>`. On Windows the link is
-a junction, so no elevation or Developer Mode is needed.
-
-After a fresh clone `.agents/skills/` is present but the `.claude/skills/` links are
-not, so no skill is discoverable until they are recreated — run the command above per
-skill. `npx skills experimental_install` restores `.agents/skills/` from the lockfile
-**only**; it does not create the `.claude/` links.
+- `.claude/` is gitignored and per-machine, except the project's own issue-automation
+  skill and agents (`.claude/skills/issue-run/`, `.claude/agents/`), which are tracked;
+  see `docs/automation/README.md`.
 
 ### Experiment Lab (P5)
 

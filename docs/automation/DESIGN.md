@@ -45,8 +45,8 @@ answer in an editable file.
   the private repo).
 - No ruleset on `main` (owner's choice, 2026-12-02): work is pushed directly, so the push gate
   below is the only guard. CI (`test`, `frontend`, `gitleaks`) runs on every push to `main`.
-- `.claude/` is gitignored; Claude Code loads subagents only from `.claude/agents/`. Skills are
-  tracked in `.agents/skills/` and symlinked into `.claude/skills/` (see `skills-lock.json`).
+- `.claude/` is gitignored except `.claude/agents/` and `.claude/skills/issue-run/`; Claude Code
+  loads subagents only from `.claude/agents/`.
 - `docs/README.md` says dated plans are not kept in the tree. The owner explicitly asked for
   `docs/automation/plans/`; this directory is the documented exception.
 - Owner preference: work issues sequentially, no parallel agent swarm.
@@ -66,7 +66,7 @@ answer in an editable file.
 
 | Component | Form | Location |
 |---|---|---|
-| Issue Manager | skill `issue-run` (orchestrator procedure) | `.agents/skills/issue-run/SKILL.md` (+ symlink in `.claude/skills/`) |
+| Issue Manager | skill `issue-run` (orchestrator procedure) | `.claude/skills/issue-run/SKILL.md` |
 | Implementation Agent | subagent `issue-implementer` (full tools, one worktree) | `.claude/agents/issue-implementer.md` |
 | Strategy Red Team | subagent `strategy-red-team` (read-only: Read, Grep, Glob, Bash for read-only git/gh/pytest) | `.claude/agents/strategy-red-team.md` |
 | Issue registry | Markdown table, one row per open/recent issue | `docs/automation/ISSUE_REGISTRY.md` |

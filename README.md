@@ -462,5 +462,4 @@ issue for a security problem.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Vendored agent skills under `.agents/skills/` keep their
-own licence notices.
+MIT — see [LICENSE](LICENSE).

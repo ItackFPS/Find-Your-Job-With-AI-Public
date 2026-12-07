@@ -1,7 +1,8 @@
 # Architecture Decision Records
 
 Short records of decisions that are hard to reverse, surprising without context, and
-the result of a real trade-off. Format: `.agents/skills/domain-modeling/ADR-FORMAT.md`.
+the result of a real trade-off. Format: sequential `NNNN-slug.md`, a title and a few
+sentences on the context, the decision and why.
 Each ADR cites where the decision lives in code; if code and an ADR disagree, the code
 is the source of truth and the ADR must be updated or superseded.
 
