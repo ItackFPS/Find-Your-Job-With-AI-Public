@@ -9,9 +9,9 @@ The window is the application's control panel: it shows each component's state a
 where the logs are. The dashboard opens in the app's own window (pywebview on Microsoft
 Edge WebView2, built into Windows 11), titled and iconed as the app. That window is a
 separate process: closing it ends only the window, while the backend, its scheduler and
-running scans continue (the tray icon's **Open** focuses or reopens it, **Pause scans** /
-**Resume scans** stop and restart scheduled and running scans at their next checkpoint,
-**Quit** stops everything). The window loads nothing until the backend has returned this
+running scans continue (the tray icon's **Open** focuses or reopens it, **Pause scans**
+stops a running scan at its next checkpoint and keeps the next ones from starting, **Resume
+scans** continues the scan it paused, **Quit** stops everything). The window loads nothing until the backend has returned this
 instance's token. Without pywebview or the WebView2 runtime it falls back to a chrome-less
 Edge/Chrome window, then to your default browser.
 
@@ -21,8 +21,9 @@ Windows notifications from the tray app cover only the categories you opted into
 search or a HelloWork scan failed), `source_paused` (off: a scan paused or hit a rate
 limit) and `saved_expiring` (off; not available until saved offers carry an expiry date).
 
-After a crash or a reboot, a scan resumes from its last checkpoint without duplicating offers,
-and the scheduler runs at most one catch-up scan, however many days were missed.
+Nothing runs on its own: no search or scan at start, no daily run, and the app does not start
+with Windows (ADR 0037). After a crash or a reboot there is no catch-up scan: the HelloWork scan
+that follows your next search continues from its last checkpoint without duplicating offers.
 
 ## What runs, and who manages it
 
@@ -47,8 +48,8 @@ FindYourJob.cmd                  :: same as "start"
 FindYourJob.cmd tray             :: the installed app's mode: no console, an icon in the
                                  ::   notification area; closing the dashboard keeps scans
                                  ::   running, Quit from the icon stops everything
-FindYourJob.cmd autostart on     :: installed app only: start it (tray) when you sign in;
-                                 ::   "off", "status"
+FindYourJob.cmd autostart off    :: installed app only: remove the "start at sign-in" entry
+                                 ::   an earlier version set (the tray also does it at start)
 FindYourJob.cmd start --window browser   :: default browser instead of an app window
 FindYourJob.cmd start --port 8100        :: a fixed backend port (or FYJ_PORT in .env);
                                  ::   default: a free port at each start (dev: 8000)
@@ -88,14 +89,23 @@ the Hugging Face Hub).
 
 `logs/` is git-ignored. The launcher never prints or logs the content of `.env`.
 
-## Running at logon
+## Not running at logon
 
-`FindYourJob.cmd autostart on` starts the installed app (tray) when you sign in. The
-per-user Task Scheduler task of 1.x (`FindYourJobWithAI_Backend`, which started the backend
-alone, from `scripts\install_startup.py`) is no longer created: the script was removed in
-2.0. If you once registered it, the launcher still detects and reuses that backend; remove the
-task with `schtasks /Delete /TN FindYourJobWithAI_Backend /F`. n8n support was removed in 2.0
-too: remove its logon task, if you registered one, with
+The app does not start when you sign in (ADR 0037, owner decision). At each start, the tray app
+removes this installation's "Start with Windows" entry (the per-user `Run` value
+`FindYourJobWithAI` an earlier 2.x version could set; another copy's entry is left alone). At its
+first start it also removes the per-user Task Scheduler task of 1.x, `FindYourJobWithAI_Backend`
+(which started the backend alone, from `scripts\install_startup.py`, a script removed in 2.0).
+It deletes that exact name only, logs the outcome in `logs\launcher\launcher.log`, and writes
+`logs\launcher\.legacy-task-checked` once the task is removed or found absent; if the removal
+failed, it tries again at the next start.
+
+`schtasks /Delete /TN FindYourJobWithAI_Backend /F` is now only a fallback: for when the log says
+the task could not be removed, or when the app is never started through the tray. Until the task
+is gone, the launcher still detects and reuses the backend it starts. A task that `schtasks
+/Query` cannot read (for example one created with other rights) is treated as absent and not
+retried; the logged `/Query` output and this command cover that case. n8n support was removed in
+2.0 too: remove its logon task, if you registered one, with
 `schtasks /Delete /TN FindYourJobWithAI_N8n /F`.
 
 ## Installing, updating, uninstalling
@@ -106,7 +116,7 @@ There is no installer: the app runs from its folder (which may contain spaces).
   if `pyproject.toml` changed and `cd frontend && npm ci` if `package-lock.json`
   changed. The launcher rebuilds the dashboard by itself.
 - **Uninstall:** stop the app, remove the shortcut (`FindYourJob.cmd shortcut --remove`)
-  and any startup task (scripts above), then delete the folder. Back up `data/` and your
+  and the 1.x startup task if it is still there (see above), then delete the folder. Back up `data/` and your
   `config/*.local.yaml` and `.env` first if you want to keep them. The embedding model
   cache lives in `%USERPROFILE%\.cache\huggingface`.
 

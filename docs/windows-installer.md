@@ -36,22 +36,25 @@ dashboard in an app window (Edge or Chrome) or your browser. The first start tak
 minute or two; later starts take seconds. The first time, a notification explains that
 the app keeps running in the notification area.
 
-**Closing the dashboard window does not stop the app**: the backend, its schedules and any
+**Closing the dashboard window does not stop the app**: the backend and any running search or
 HelloWork scan keep running. Reopen the dashboard from the icon (double-click,
-or right-click › **Open**). Right-click the icon for **Start with Windows** (off by
-default; it starts the app in the notification area when you sign in), **Open logs
-folder** and **Quit**. A notification says when a job search finishes. If the backend
-stops unexpectedly it is started again once, and a notification says so.
+or right-click › **Open**). Right-click the icon for **Pause scans** / **Resume scans**, **Open
+logs folder** and **Quit**. The app does not start with Windows: at each start the tray removes
+a "Start with Windows" entry an earlier version set, and once the 1.x start-up task
+(see [windows-app.md](windows-app.md#not-running-at-logon)). A notification says when a job
+search finishes. If the backend stops unexpectedly it is started again once, and a notification
+says so.
 
-**Nothing is collected until you ask.** Opening the app starts no scan and no pipeline run;
-the scanners are manual in the shipped settings and nothing runs at logon.
+**Nothing is collected until you ask.** Opening the app starts no scan and no search, nothing
+runs daily, and nothing runs at logon. When a search you started ends, the HelloWork scan
+follows it.
 
 Then:
 
 1. **Profile** page: your target roles, skills, locations, languages. It is saved to
    `config\profile.local.yaml`.
-2. **Sources.** These work without any account: the France Travail website. HelloWork and Indeed are unofficial: they run only if
-   you choose them. A run's **Sources** table shows each source as *completed*, *partial*,
+2. **Sources.** Sources without an account: France Travail and HelloWork. HelloWork is scanned
+   right after each search; its offers arrive about 30 minutes later. A run's **Sources** table shows each source as *completed*, *partial*,
    *failed* or *skipped*, with the reason for a skip.
 
    Advanced: the France Travail API is restricted and not required. If you already hold access,
@@ -108,7 +111,7 @@ The install folder holds both the application and your data:
 | Path | Owner | On upgrade | On uninstall |
 |---|---|---|---|
 | `src\`, `runtime\`, `frontend\dist\`, `scripts\`, `docs\` | application | replaced | removed |
-| `config\*.yaml` (defaults) | you, once installed | a file you never edited moves to the new default; **a file you edited is kept**, and gains only the entries the new version needs (the daily search, France Travail web) | kept |
+| `config\*.yaml` (defaults) | you, once installed | a file you never edited moves to the new default; **a file you edited is kept**, and gains only the entries the new version needs (the search schedule, France Travail web) | kept |
 | `config\*.local.yaml` (profile, notifications) | you | never touched | kept |
 | `data\` (jobs, decisions, feedback, lab) | you | never touched | kept |
 | `.env`, `logs\` | you | never touched | kept |

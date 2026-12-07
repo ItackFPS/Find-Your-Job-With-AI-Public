@@ -149,7 +149,7 @@ checkpoint/resume logic:
 
 | Scanner | Config | Notes |
 |---|---|---|
-| **HelloWork** (`src/hellowork/scanner.py`) | — | Runs on its own daily schedule (`run_once_per_day`) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/pause`, `/resume`, `/scans`); a scan can be paused and resumed from its last checkpoint |
+| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts (never on its own) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/pause`, `/resume`, `/scans`); a scan can be paused and resumed from its last checkpoint |
 
 The scanner writes to its own staging tables; a `StagedSourceAdapter` bridges its
 output back into the main pipeline as a regular source.
@@ -217,31 +217,30 @@ database of 200 MB or more, it is copied to `data/backups/` (the last 2 are kept
 enough free space the migrations wait for a later start. Rehearsed on a copy of a 3.5 GB
 database (39 035 offers): 15 s, backup included, +10 MB.
 
-## Background Scheduler
+## Scheduler (manual dispatch)
 
-`config/schedules.yaml` configures a generic scheduler service (started automatically
-with the API) that can trigger recurring pipeline runs, independent of the web UI or
-CLI. Status and manual triggers are exposed at `/api/scheduler/status`,
-`/api/scheduler/executions`, and `/api/scheduler/run/{definition_id}`.
+`config/schedules.yaml` defines two schedules, `pipeline_daily` (source `pipeline`,
+`PipelineHandler`, issue #76) and `hellowork_daily` (source `hellowork`). Since issue #344
+(ADR 0037) the scheduler service, started with the API, **starts nothing on its own**: no
+loop, no startup or daily run, no retry. `startup_policy` and the retry fields are kept in the
+file for compatibility and read by nothing. The ids stay as they are, so stored executions keep
+their history. The service only records and dispatches:
 
-`pipeline_daily` (source `pipeline`, `src/scheduler/service.py` `PipelineHandler`, issue #76)
-runs the main pipeline once per UTC day with `startup_policy: when_profile_saved`: only once
-`config/profile.local.yaml` exists, so a first start on the example profile sends no query.
-Days missed while the backend was stopped give one catch-up run. Its automatic run waits while
-a scan runs or was dispatched in the same tick; a completed scan starts the pipeline through
-this schedule (trigger `after_scan`), so that run counts for the day. A run started with
-`POST /api/pipeline/run` is recorded on the schedule too (trigger `manual`,
-`SchedulerService.adopt_pipeline_run`): once completed, it is the day's run. `retry_max: 1` after
-30 minutes; a backend shutdown during the run records it as `interrupted`. Background runs do
-not use the local LLM (`use_ai` false).
+- `POST /api/pipeline/run` records the user's search on `pipeline_daily` (trigger `manual`,
+  `SchedulerService.adopt_pipeline_run`). When that search ends, whatever its outcome,
+  `start_scans_with_search` starts the HelloWork scan (trigger `with_search`), unless the
+  scheduler is paused (tray, erase, data cleanup), the scan is running, its rate-limit cooldown
+  is still ahead, or it has no enabled schedule. A paused, interrupted or rate-limited checkpoint
+  is continued by that scan (`run_scan()` resumes it).
+- A completed scan starts one follow-up search through `pipeline_daily` (trigger `after_scan`).
+  A follow-up search never starts another scan, and the scan never runs during a search it
+  follows.
+- `POST /api/scheduler/run/{definition_id}` and `POST /api/hellowork/resume` (trigger
+  `resume`) dispatch on request.
 
-Every schedule's "day" (issue #80) is the period starting at the latest local
-`background.daily_time` from `data/settings.json` (default 08:00, system clock and its DST
-rules; `period_start` in `src/scheduler/service.py`), and retries count per period. A run
-that completed up to 12 hours before a period starts (`COMPLETED_RUN_GRACE`, issue #288) counts
-for that period: a catch-up at 07:30 is not followed by the 08:00 run. Failed runs never count.
-`background.enabled: false` stops every automatic run; manual ones still work.
-`GET/PUT /api/settings/background` read and change both.
+A backend shutdown during a run records it as `interrupted`. Status and executions are exposed
+at `/api/scheduler/status` and `/api/scheduler/executions`. `data/settings.json` may still hold
+an old `background` key; nothing reads it, and `/api/settings/background` is gone.
 
 ## Frontend
 
@@ -293,7 +292,7 @@ as a developer and diagnostic API, each covered by tests, and may change without
 | Endpoint | What it gives |
 |---|---|
 | `GET /api/scheduler/executions` | recent scheduler execution records |
-| `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | stop or restart scheduled dispatches (running scans stop at their next checkpoint) |
+| `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | pause the scans (a running scan stops at its next checkpoint, none is chained after a search) or resume the ones it paused |
 | `GET /api/pipeline/runs/{id}/decisions` | the decision journal of one run |
 | `GET /api/esco/status` | whether the local ESCO index holds concepts, and how many |
 | `GET /api/jobs/feedback/list-state` | the ids of saved and hidden offers |

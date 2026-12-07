@@ -1,6 +1,6 @@
 # 0037 — Every source on, manual searches, simpler privacy actions
 
-Status: accepted (owner decisions of 2026-12-04 to 2026-12-06 on issue #344). Supersedes
+Status: accepted (owner decisions of 2026-12-04 to 2026-12-07 on issue #344). Supersedes
 [0032](0032-temporary-collection-freeze.md). Amends [0036](0036-job-sources.md): unofficial sources no longer
 ship off and have no opt-in (plan rule I1 is withdrawn).
 
@@ -11,7 +11,7 @@ Paramètres page also offered settings the owner judged unnecessary: the model c
 "Supprimer toutes les données", the daily time and the Windows start-up entry.
 
 ## Decision
-The owner's answers (2026-12-05/06), with the part of #344 that carries each one:
+The owner's answers (2026-12-05 to 2026-12-07), with the part of #344 that carries each one:
 
 | # | Question | Answer | Lands in |
 |---|---|---|---|
@@ -27,6 +27,8 @@ The owner's answers (2026-12-05/06), with the part of #344 that carries each one
 | Q10 | Embedding model | "Auto-download at start": the backend starts the download when the model is missing; no UI | push A |
 | Q11 | Breaker reset button | "Drop the button"; the route stays | push A |
 | Q12 | HelloWork with manual searches | "Scan after search": when a search ends, the HelloWork scan starts; its end starts a follow-up search | push B |
+| Q13 | A paused HelloWork scan | "Resume it": the scan that follows each search continues a paused scan from where it stopped, like an interrupted one | push B |
+| Q14 | The 1.x start-up task | The tray app deletes the Task Scheduler task `FindYourJobWithAI_Backend` once, like the registry entry | push B |
 
 Rules that follow:
 
@@ -38,6 +40,30 @@ Rules that follow:
 - Collector validation (`src/collectors/validation.py`, `docs/collector-validation.md`) stays as a record of
   what each collector was checked against; it no longer gates collection.
 
+### Manual searches only (Q9, Q12, Q13)
+- Nothing runs on its own: the scheduler has no loop, no startup run, no daily run and no retry. It records
+  executions and dispatches on request. `config/schedules.yaml` keeps its two schedules (ids unchanged, so
+  their history stays); `startup_policy` and the retry fields are read by nothing. `/api/settings/background`
+  is removed; a stored `background` key stays in `data/settings.json`, unread.
+- When a search the user started ends, whatever its outcome, an idle HelloWork scan starts (trigger
+  `with_search`); when it completes, one follow-up search adds its offers. A follow-up search never starts
+  another scan, and in this chain the scan and the search never run together, so they do not compete for
+  `jobs.db`.
+- The scan that follows a search continues a paused, interrupted, or rate-limited scan whose cooldown has
+  passed (Q13). The chain still waits while the scheduler is paused: the tray's "Pause scans", an erase or a
+  data cleanup in progress. A scan is not chained while it runs or while its rate-limit cooldown is ahead.
+
+### No start with Windows (Q9, Q14)
+- The app never starts at sign-in. The tray menu item, `PUT /api/settings/autostart` and
+  `autostart on` are removed; `autostart off` stays for the uninstaller.
+- At each start the tray removes this installation's `Run` value (another copy's is left alone). At its first
+  start on Windows it deletes the 1.x task `FindYourJobWithAI_Backend` (exact name, no pattern), on its own
+  thread, and records the outcome in `logs/launcher/.legacy-task-checked`; a failure is logged with the manual
+  command and retried at the next start.
+- Accepted risk: a task that `schtasks /Query` cannot read is treated as absent and not retried. The logged
+  `/Query` output and the fallback command `schtasks /Delete /TN FindYourJobWithAI_Backend /F`
+  (`docs/windows-app.md`) cover it.
+
 ## Consequences
 - A fresh or upgraded install collects from every configured source at its first search, Indeed and HelloWork
   included. An install that had declined them starts collecting them. The existing safeguards against a
@@ -48,3 +74,7 @@ Rules that follow:
 - Settings › Sources is gone, with its per-source "last search" view; the breaker resumes on its own.
 - An install with a missing model downloads about 470 MB in the background at start; its progress is in the
   backend log.
+- HelloWork offers arrive about 30–35 minutes after a search is started, through the follow-up search. A scan
+  someone paused on purpose before a restart is continued by the next search's scan (Q13); to keep HelloWork
+  off, remove its entry from `config/sources.yaml`.
+- A user who relied on the app starting at sign-in, or on a 1.x logon task, opens the app by hand.

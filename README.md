@@ -56,8 +56,8 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | Decision journal: an auditable record per job and run, accepted and rejected ([ADR 0008](docs/adr/0008-decision-journal.md)) | ✅ default-on |
 | Web dashboard (FastAPI + React): runs, jobs, explanations, review queue, stats, profile editor | ✅ |
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
-| HelloWork background scanner with pause/resume | ✅ on when configured; daily, stop on a 429 and resume after a cooldown |
-| Background scheduler (recurring scans/runs) | ✅ config-gated |
+| HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
+| Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
 | Feedback journal, disagreement/abstention review queue ([ADR 0009](docs/adr/0009-feedback-journal.md), [0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
 | Local-LLM enrichment and LLM eligibility gate | ⚙️ backend only, **off**, no control in the 2.0 interface; setup comes in 2.1 ([ADR 0028](docs/adr/0028-release-2.0-before-occupation-layers.md)) |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
@@ -65,7 +65,7 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
-| First-run setup: your search, daily search | ✅ no terminal, resumable |
+| First-run setup: your search | ✅ no terminal, resumable |
 
 ---
 
@@ -106,29 +106,25 @@ cd frontend && npm ci && npm run build && cd ..
 copy .env.example .env
 ```
 
-#### Daily search in the background
+#### Searches start only when you ask
 
-Once you have saved your profile (the **Profile** page), the backend runs the search once a
-day on its own (`pipeline_daily` in `config/schedules.yaml`), from 08:00 your local time: it
-collects the official and public sources, then filters and scores the offers. If the computer
-was off at that time, it runs as soon as the app starts; after several days off, it runs once,
-not once per missed day. The time stays the same across the clock change. The time and an
-on/off switch for all background runs are in `data/settings.json`
-(`"background": {"enabled": true, "daily_time": "08:00"}`, also `GET/PUT /api/settings/background`). It waits while a
-HelloWork scan is running, and a finished scan starts it. A search you start yourself with
-**Run pipeline** counts as the day's search once it completes. Before you save a profile, nothing
-is collected on its own. To turn off only the daily search, set `startup_policy: disabled` on
-`pipeline_daily` and restart the backend; **Run pipeline** on the dashboard still works.
+Nothing runs on its own: no daily search, no scan at start, and the app does not start with
+Windows ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)). A search
+starts when you click **Lancer la recherche**; it collects the official and public sources, then
+filters and scores the offers.
 
 #### Job scans (HelloWork)
 
-The shipped config has one background scanner, HelloWork, on because `config/sources.yaml`
-lists it (ADR 0037: no opt-in). It scans once a day in the background; you can also start it from
-**Paramètres › Exécutions quotidiennes › Lancer maintenant**, and its scans are listed on
-**Avancé › Recherches**. HelloWork is read by
-fetching its job pages (about 30 minutes, one request per job). If the site answers "too many requests" (HTTP 429), the scan
-stops at once, waits (1 h, then 2 h, … up to 24 h) and resumes from where it stopped, slowly
-at first. It sends search queries built from
+The shipped config has one scanner, HelloWork, on because `config/sources.yaml` lists it
+(ADR 0037: no opt-in). When a search you started ends, whatever its outcome, the HelloWork scan
+starts; when the scan completes, one follow-up search adds its offers, about 30–35 minutes after
+your click. The scan and that search never run together, and a follow-up search never starts
+another scan. Its scans are listed on **Avancé › Recherches**. HelloWork is read by
+fetching its job pages (about 30 minutes, one request per job). A paused or interrupted scan
+(the app was closed during it) continues from where it stopped at the next search. If the site
+answers "too many requests" (HTTP 429), the scan stops at once; searches leave it alone for a
+while (1 h, then 2 h, … up to 24 h), then the next one continues it, slowly at first. Nothing is
+started while the scans are paused from the tray icon. It sends search queries built from
 your profile, so fill in the **Profile** page first — see
 [Privacy and network behaviour](#privacy-and-network-behaviour). LinkedIn was removed
 (owner decision, 2026-11-24); stored LinkedIn offers stay in the database.
@@ -137,13 +133,8 @@ To change this, edit these files, then restart the backend:
 
 | You want | Setting |
 |---|---|
-| A scan at every start, then once a day (shipped default) | `config/schedules.yaml`: `startup_policy: run_once_per_day` |
-| Manual scans only | same entries: `startup_policy: disabled` |
 | Indeed off | `config/sources.yaml`: `active: false` on the `indeed` entry |
-| HelloWork off entirely (no automatic or manual scan) | `config/sources.yaml`: delete the `- name: hellowork` entry (its `active: false` only keeps it out of pipeline runs; it does not stop the scanner) |
-
-The schedule settings are re-read from `config/schedules.yaml` at every start; the file
-wins over anything stored in the database.
+| HelloWork off entirely (no scan after your searches) | `config/sources.yaml`: delete the `- name: hellowork` entry (its `active: false` only keeps it out of pipeline runs; it does not stop the scanner) |
 
 Then:
 
@@ -162,7 +153,7 @@ Then:
 Double-click **`FindYourJob.cmd`**. It checks the installation, rebuilds the dashboard
 if needed, starts the backend on `127.0.0.1` at a free port and opens the dashboard. Press
 **Ctrl+C** or close the window to stop everything it started. A second launch opens the
-running instance; a backend the launcher did not start (for example the logon task) is never
+running instance; a backend the launcher did not start (for example the 1.x logon task) is never
 connected to: it does not know this instance's token.
 
 ```bat
@@ -174,7 +165,7 @@ FindYourJob.cmd --help
 
 Start a search from the dashboard; watch it live on **Avancé › Recherches**. The first run
 downloads the embedding model once. See [docs/windows-app.md](docs/windows-app.md) for
-every option, logs, the logon tasks, updating and uninstalling, and troubleshooting.
+every option, logs, the old 1.x logon task, updating and uninstalling, and troubleshooting.
 
 ### Update
 
@@ -241,7 +232,7 @@ enrich, never decide eligibility on their own
 
 | Component | Required | Managed by |
 |---|---|---|
-| Backend + dashboard | yes | the launcher (`FindYourJob.cmd autostart on` at sign-in), or you |
+| Backend + dashboard | yes | the launcher (`FindYourJob.cmd`, or the tray app), or you |
 | SQLite databases | yes | the backend (created and upgraded in place) |
 | Embedding model | yes | its ONNX export, downloaded from Hugging Face on first use |
 | LM Studio / Ollama | only for AI-enabled runs | you; the launcher only reports its state |
@@ -255,7 +246,7 @@ the internet):
 
 | Outbound connection | When | What is sent |
 |---|---|---|
-| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | pipeline runs, scheduled scans | search queries built from your profile (keywords, locations); never your profile file, feedback or database |
+| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one | search queries built from your profile (keywords, locations); never your profile file, feedback or database |
 | Hugging Face Hub | first use of the embedding model; each later model load checks for updates unless `HF_HUB_OFFLINE=1` | model file requests (Hub telemetry is turned off) |
 | `PHASE2_LLM_ENDPOINT` (default `http://localhost:1234`); `--llm-endpoint` of the evaluation/lab tools | only AI-enabled runs, or those tools when you pass the flag | job text and profile summary. It is whatever you configure — keep it local; the launcher warns if it is not (its `status` check sends only a `GET /v1/models`) |
 | ESCO API (European Commission) | only when you run `scripts/setup_esco.py` | skill search terms |
@@ -322,7 +313,7 @@ Profile page writes it for you.
 | `config/discovery.yaml` · `config/presets/*.yaml` | search vocabulary: profession-neutral terms; one preset per line of work (`it.yaml` ships) |
 | `config/filters.yaml` · `config/scoring.yaml` | hard filters; scoring weights and gates |
 | `config/semantic_config.yaml` · `config/personalization.yaml` | embedding model and blend weight; feedback adjustment bounds |
-| `config/schedules.yaml` | scheduler definitions |
+| `config/schedules.yaml` | the two manual schedules (search, HelloWork scan) that record executions; nothing runs on its own |
 | `config/decisions.yaml` · `config/feedback.yaml` · `config/disagreement.yaml` · `config/retention.yaml` | decision journal, feedback, review-queue rules, history retention |
 
 `scoring.yaml`, `filters.yaml`, `semantic_config.yaml` and `personalization.yaml` feed
@@ -435,7 +426,7 @@ issue for a security problem.
 - The Windows installer is not code-signed: SmartScreen warns about an unknown publisher.
   Check the published SHA-256 before running it.
 - Single user, no login; never expose the backend to a network.
-- Windows is the supported desktop platform; the launcher and logon tasks are
+- Windows is the supported desktop platform; the launcher and the tray app are
   Windows-only.
 - Some collectors use unofficial endpoints or scraping (Indeed's mobile API,
   HelloWork pages). Sites change, block automated access, or forbid it

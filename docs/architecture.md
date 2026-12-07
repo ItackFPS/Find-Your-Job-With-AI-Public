@@ -180,7 +180,7 @@ this registry:
 
 | Scanner | Module | Config | Notes |
 |---|---|---|---|
-| HelloWork | `src/hellowork/scanner.py` | — | Own daily schedule, own staging DB |
+| HelloWork | `src/hellowork/scanner.py` | — | Scanned after each user search (never on its own), own staging DB |
 
 Both bridge back into the main pipeline's job set via a `StagedSourceAdapter`.
 
@@ -311,7 +311,8 @@ Both stages cache results keyed by job content hash + profile version
 - Initializes/recovers the job and run databases (including stale "running" row
   recovery via PID + heartbeat).
 - Seeds the bundled ESCO dataset if the ESCO database is empty.
-- Starts the generic background scheduler.
+- Starts the scheduler service (manual dispatch only: it records searches and chains the HelloWork
+  scan after each one; nothing runs on its own, ADR 0037).
 - Exposes REST endpoints under `/api/` for jobs, pipeline control, profile, dashboard,
   ESCO, departments, the HelloWork scanner, and the scheduler.
 - Serves the built React frontend as a SPA from `frontend/dist/` in production, if
@@ -361,5 +362,5 @@ the local file (`src/config_files.py`).
 | `config/scoring.yaml` | Score weights and gate thresholds |
 | `config/semantic_config.yaml` | Embedding model, similarity weight/threshold, normalization anchors |
 | `config/personalization.yaml` | Feedback weights, feature weights, adjustment bounds |
-| `config/schedules.yaml` | Background scheduler definitions |
+| `config/schedules.yaml` | The two manual schedules (search, HelloWork scan) that record executions |
 | `config/retention.yaml` | Pipeline-run history retention policy |
