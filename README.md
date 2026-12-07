@@ -123,8 +123,9 @@ is collected on its own. To turn off only the daily search, set `startup_policy:
 #### Job scans (HelloWork)
 
 The shipped config has one background scanner, HelloWork, on because `config/sources.yaml`
-lists it (ADR 0037: no opt-in). It scans once a day in the background, and a scan also starts
-when you press **Scan now** on its dashboard card (and can be paused there). HelloWork is read by
+lists it (ADR 0037: no opt-in). It scans once a day in the background; you can also start it from
+**Paramètres › Exécutions quotidiennes › Lancer maintenant**, and its scans are listed on
+**Avancé › Recherches**. HelloWork is read by
 fetching its job pages (about 30 minutes, one request per job). If the site answers "too many requests" (HTTP 429), the scan
 stops at once, waits (1 h, then 2 h, … up to 24 h) and resumes from where it stopped, slowly
 at first. It sends search queries built from

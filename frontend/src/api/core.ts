@@ -217,15 +217,10 @@ export const getJobExplanation = (id: string) =>
 export const updateJobApplicationStatus = (id: string, status: string | null) =>
   api.patch<Job>(`/jobs/${id}/application-status`, { application_status: status }).then(r => r.data)
 
-// ---- Scan pause / resume (issue #81) ---------------------------------------
-// Used by the HelloWork scanner. `state` comes from the
+// ---- Scan state (issue #81) ------------------------------------------------
+// Reported by the HelloWork scan status. `state` comes from the
 // backend's persisted checkpoint: 'paused' survives restarts until resumed,
 // 'interrupted' (shutdown/crash) is resumed automatically by the scheduler.
 
 // 'rate_limited': stopped on the source's 429 (F6.4); resumed by the scheduler after its cooldown.
 export type ScanState = 'idle' | 'running' | 'pausing' | 'paused' | 'interrupted' | 'rate_limited'
-
-export interface ScanResumed {
-  scan_id: string | null
-  exec_id: string | null
-}

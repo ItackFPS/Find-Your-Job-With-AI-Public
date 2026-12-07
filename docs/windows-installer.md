@@ -59,7 +59,7 @@ Then:
    folder and restart the app.
 
    Searches are built from your profile, so any line of work can be searched.
-3. **Run pipeline** on the Dashboard (or **Scan now** on a scanner card). The first run
+3. **Run pipeline** on the Dashboard. The first run
    downloads the multilingual embedding model (~470 MB) from Hugging Face once.
 
 Local AI (LM Studio / Ollama) is off. The app never sends job data to a cloud AI service;
