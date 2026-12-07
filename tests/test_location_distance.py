@@ -13,7 +13,6 @@ from src.pipeline import location_distance as ld
 from src.pipeline.filter import build_filter_config, explain_filter_checks, filter_jobs, load_filters
 from src.pipeline.scoring import (
     build_scoring_config,
-    cap_personalization_at_gates,
     explain_score,
     load_scoring_config,
     score_jobs_with_breakdown,
@@ -274,15 +273,6 @@ def test_proximity_bonus_decays_to_zero_at_the_edge():
     home = ld.assess(_job(location="83 - Toulon"), cfg)
     beyond = ld.assess(_job(location="13 - Marseille"), cfg)      # ~59 km road > 50 km
     assert home.proximity > 0.9 and beyond.proximity == 0.0
-
-
-def test_personalization_cap_is_unchanged_by_the_location_factor():
-    """No new scoring gate: a job whose only weakness is distance keeps its personalization boost."""
-    job = _job("far", location="69 - Lyon")
-    factors = {"far": {"location_fit": ld.FAR_FLOOR, "domain_relevance": 1.0, "skills_match": 1.0,
-                       "seniority_match": 1.0, "experience_fit": 0.5}}
-    out = cap_personalization_at_gates([(job, 0.5)], [(job, 0.6)], factors, {})
-    assert out == [(job, 0.6)]
 
 
 # -- France Travail départements -------------------------------------------------------------------

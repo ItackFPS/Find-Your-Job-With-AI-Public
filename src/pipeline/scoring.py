@@ -810,9 +810,8 @@ def _seniority_gate_fired(factors: dict[str, float]) -> bool:
 
 def _gate_fired(factors: dict[str, float], config: dict[str, Any]) -> bool:
     """True if either "confirmed dealbreaker" gate (domain or seniority)
-    fires for this factor set. Shared by ``_apply_weights`` (applies the
-    cap/multiplier) and ``cap_personalization_at_gates`` (re-enforces it
-    after the later personalization stage).
+    fires for this factor set. Used by ``_apply_weights`` (applies the
+    cap/multiplier).
     """
     return _domain_gate_fired(factors, config) or _seniority_gate_fired(factors)
 
@@ -900,40 +899,6 @@ def _apply_weights(
         base = base * seniority_multiplier
 
     return min(max(base, 0.0), 1.0)
-
-
-def cap_personalization_at_gates(
-    pre_personalization: list[tuple[Job, float]],
-    post_personalization: list[tuple[Job, float]],
-    factors_by_job_id: dict[str, dict[str, float]],
-    config: dict[str, Any],
-) -> list[tuple[Job, float]]:
-    """Re-enforce the domain/seniority dealbreaker gates AFTER personalization.
-
-    Personalization (Phase 4, ``src.personalization.engine``) operates only
-    on the post-gate ``(job, score)`` composite — it has no visibility into
-    *why* that score is what it is, so it can add up to
-    ``personalization.max_abs_adjustment`` to a job whose ``domain_relevance``
-    or ``seniority_match`` already triggered a confirmed-dealbreaker gate in
-    ``_apply_weights``, undoing the gate's purpose.
-
-    This function does not change what personalization computed — it only
-    refuses the POSITIVE portion of the net adjustment for a gated job
-    (via ``_gate_fired``, the same condition ``_apply_weights`` uses): a
-    gated job's final score can drop below its pre-personalization value
-    (negative personalization still applies in full) but never rise above
-    it. Non-gated jobs are returned unchanged.
-    """
-    pre_by_id = {job.id: score for job, score in pre_personalization}
-    capped: list[tuple[Job, float]] = []
-    for job, post_score in post_personalization:
-        factors = factors_by_job_id.get(job.id)
-        if factors is not None and _gate_fired(factors, config):
-            pre_score = pre_by_id.get(job.id, post_score)
-            post_score = min(post_score, pre_score)
-        capped.append((job, post_score))
-    capped.sort(key=lambda x: x[1], reverse=True)
-    return capped
 
 
 def _detect_language_penalty(job: Job, config: dict[str, Any]) -> float:

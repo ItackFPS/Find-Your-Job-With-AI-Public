@@ -180,7 +180,7 @@ def test_recollected_undated_listing_ages_out_from_its_first_sighting_but_a_new_
     cfg = tmp_path / "config"
     cfg.mkdir()
     shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml", "personalization.yaml"):
+    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
         shutil.copy(ROOT / "config" / name, cfg / name)
     (cfg / "decisions.yaml").write_text("enabled: false\n", encoding="utf-8")
     db = tmp_path / "jobs.db"

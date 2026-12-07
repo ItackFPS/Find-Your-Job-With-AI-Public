@@ -46,7 +46,7 @@ def _run(tmp_path: Path, *, fail: bool):
     patches = [patch("src.embeddings.embedding.EmbeddingService", _FakeEmbeddingService),
                patch("src.collectors.registry.registry.get_collector_class", lambda _t: _Board)]
     if fail:
-        patches.append(patch("src.personalization.engine.apply_personalization", boom))
+        patches.append(patch("src.pipeline.counts.is_useful", boom))
     for p in patches:
         p.start()
     try:

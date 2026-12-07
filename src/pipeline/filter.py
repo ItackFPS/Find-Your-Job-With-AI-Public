@@ -5,7 +5,7 @@ title keywords, publication age, and salary requirements.
 
 PRINCIPLE: High recall at the hard-filter stage.
 Only clearly incompatible jobs are rejected. Precision is handled downstream
-by scoring, AI analysis, semantic matching, and personalization.
+by scoring and semantic matching.
 Missing data is UNKNOWN — not a rejection reason.
 """
 

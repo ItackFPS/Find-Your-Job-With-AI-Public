@@ -82,7 +82,7 @@ def _config(tmp: Path) -> Path:
     cfg = tmp / "config"
     cfg.mkdir()
     shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml", "personalization.yaml"):
+    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
         shutil.copy(ROOT / "config" / name, cfg / name)
     (cfg / "sources.yaml").write_text(SOURCES, encoding="utf-8")
     return cfg

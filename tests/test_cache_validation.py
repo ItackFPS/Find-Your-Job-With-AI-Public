@@ -1,4 +1,4 @@
-"""Cache validation tests — Phase 5 (embedding) and Phase 6 (personalization).
+"""Cache validation tests — Phase 5 (embedding).
 
 Tests the persistent caching layers independently of the live collectors:
 
@@ -15,14 +15,13 @@ Step 3 — Personalization cache:
 
 Step 4 — Two-run pipeline simulation:
     - Uses the same synthetic jobs as test_e2e_controlled_pipeline.
-    - Jobs are fed through score → semantic → personalize directly (no live collectors).
+    - Jobs are fed through score → semantic directly (no live collectors).
     - Run 1: all cache misses; Run 2: all cache hits; scores are identical.
     - Reports cache hit/miss counts matching the benchmark table format.
 """
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -30,7 +29,6 @@ import pytest
 
 from src.embeddings.embedding import BatchEmbeddingResult
 from src.models.job import Job
-from src.personalization.storage import PersonalizationStorage
 from src.storage.sqlite import Storage
 
 # ---------------------------------------------------------------------------
@@ -120,13 +118,6 @@ def storage(temp_db: str) -> Storage:
     s = Storage(db_path=temp_db)
     s.init_db()
     return s
-
-
-@pytest.fixture
-def pers_storage(temp_db: str) -> PersonalizationStorage:
-    ps = PersonalizationStorage(db_path=temp_db)
-    ps.init_db()
-    return ps
 
 
 # ---------------------------------------------------------------------------
@@ -388,177 +379,12 @@ class TestEmbeddingCache:
 
 
 # ---------------------------------------------------------------------------
-# Step 3 — Personalization cache
-# ---------------------------------------------------------------------------
-
-
-class TestPersonalizationCache:
-    """Verify that apply_personalization uses bulk cache reads/writes correctly."""
-
-    @pytest.fixture
-    def jobs(self) -> list[Job]:
-        return _make_passing_jobs()
-
-    def _run_personalization(
-        self,
-        jobs: list[Job],
-        pers_storage: PersonalizationStorage,
-        base_score: float = 0.5,
-    ):
-        """Run apply_personalization and return (ranked_jobs, explanations)."""
-        from src.personalization.engine import apply_personalization
-
-        ranked = [(job, base_score) for job in jobs]
-        return apply_personalization(ranked, pers_storage)
-
-    def test_run1_all_misses_are_stored(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """Run 1: personalization_score_cache is empty → all scores are computed and stored."""
-        conn = sqlite3.connect(pers_storage._db_path)
-        count_before = conn.execute(
-            "SELECT COUNT(*) FROM personalization_score_cache"
-        ).fetchone()[0]
-        conn.close()
-        assert count_before == 0
-
-        self._run_personalization(jobs, pers_storage)
-
-        conn = sqlite3.connect(pers_storage._db_path)
-        count_after = conn.execute(
-            "SELECT COUNT(*) FROM personalization_score_cache"
-        ).fetchone()[0]
-        conn.close()
-        assert count_after == len(jobs), (
-            f"Expected {len(jobs)} cache rows, got {count_after}"
-        )
-
-    def test_run2_all_hits_no_new_writes(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """Run 2: same profile + content → all hits, no new rows written."""
-        self._run_personalization(jobs, pers_storage)
-
-        conn = sqlite3.connect(pers_storage._db_path)
-        count_after_run1 = conn.execute(
-            "SELECT COUNT(*) FROM personalization_score_cache"
-        ).fetchone()[0]
-        # Also capture the computed_at timestamps to verify no overwrites
-        rows_run1 = {
-            row[0]: row[1]
-            for row in conn.execute(
-                "SELECT job_id, computed_at FROM personalization_score_cache"
-            ).fetchall()
-        }
-        conn.close()
-
-        # Run 2 — same profile version, same content_hash
-        self._run_personalization(jobs, pers_storage)
-
-        conn = sqlite3.connect(pers_storage._db_path)
-        count_after_run2 = conn.execute(
-            "SELECT COUNT(*) FROM personalization_score_cache"
-        ).fetchone()[0]
-        rows_run2 = {
-            row[0]: row[1]
-            for row in conn.execute(
-                "SELECT job_id, computed_at FROM personalization_score_cache"
-            ).fetchall()
-        }
-        conn.close()
-
-        assert count_after_run2 == count_after_run1, "No new rows should be written on a full hit"
-        # Timestamps must not have changed (rows not overwritten)
-        for job_id in rows_run1:
-            assert rows_run1[job_id] == rows_run2[job_id], (
-                f"computed_at changed for {job_id} on run 2 — indicates unnecessary re-write"
-            )
-
-    def test_run2_scores_identical(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """Scores from Run 2 (cache hit) are numerically identical to Run 1."""
-        ranked1, _ = self._run_personalization(jobs, pers_storage)
-        ranked2, _ = self._run_personalization(jobs, pers_storage)
-
-        map1 = {j.id: s for j, s in ranked1}
-        map2 = {j.id: s for j, s in ranked2}
-        for jid in map1:
-            assert abs(map1[jid] - map2[jid]) < 1e-9, (
-                f"Score mismatch for {jid}: {map1[jid]} vs {map2[jid]}"
-            )
-
-    def test_profile_version_change_invalidates_cache(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """When feedback changes (profile_version changes), the cache misses."""
-
-        # Run 1 — populate cache
-        self._run_personalization(jobs, pers_storage)
-
-        # Simulate a new feedback record to change the profile version
-        from src.personalization.models import FeedbackType
-        dummy_job = jobs[0]
-        pers_storage.add_feedback(dummy_job, FeedbackType.INTERESTED)
-
-        # New version should not match old cached entries
-        new_version = pers_storage.get_feedback_version()
-        content_hashes = {j.id: j.content_hash for j in jobs}
-        cached = pers_storage.get_cached_scores_bulk(
-            [j.id for j in jobs], new_version, content_hashes
-        )
-        assert len(cached) == 0, (
-            f"Cache should miss after profile version changes, but got {len(cached)} hits"
-        )
-
-    def test_bulk_read_returns_all_hits(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """get_cached_scores_bulk returns every valid cached entry in one call."""
-        # Manually insert cache entries
-        version = pers_storage.get_feedback_version()
-        now = datetime.now(UTC).isoformat()
-        records = [
-            (j.id, j.content_hash, now, 0.1, {"job_id": j.id})
-            for j in jobs
-        ]
-        pers_storage.cache_scores_bulk(records, version)
-
-        content_hashes = {j.id: j.content_hash for j in jobs}
-        result = pers_storage.get_cached_scores_bulk(
-            [j.id for j in jobs], version, content_hashes
-        )
-        assert set(result.keys()) == {j.id for j in jobs}
-        for jid, (adj, _expl) in result.items():
-            assert abs(adj - 0.1) < 1e-9
-
-    def test_content_hash_change_invalidates_per_job(
-        self, jobs: list[Job], pers_storage: PersonalizationStorage
-    ) -> None:
-        """A single job's cache entry is invalid when its content_hash changes."""
-        version = pers_storage.get_feedback_version()
-        now = datetime.now(UTC).isoformat()
-        records = [(j.id, j.content_hash, now, 0.05, {"job_id": j.id}) for j in jobs]
-        pers_storage.cache_scores_bulk(records, version)
-
-        # Change the content_hash of job[0] only
-        changed_hashes = {j.id: j.content_hash for j in jobs}
-        changed_hashes[jobs[0].id] = "completely_different_hash"
-
-        result = pers_storage.get_cached_scores_bulk(
-            [j.id for j in jobs], version, changed_hashes
-        )
-        assert jobs[0].id not in result, "Changed job must be a cache miss"
-        assert jobs[1].id in result, "Unchanged job must still be a cache hit"
-
-
-# ---------------------------------------------------------------------------
 # Step 4 — Two-run pipeline simulation with controlled jobs
 # ---------------------------------------------------------------------------
 
 
 class TestTwoRunPipelineSimulation:
-    """Feed controlled jobs through score → semantic → personalize twice.
+    """Feed controlled jobs through score → semantic twice.
 
     No live collectors.  Uses a temporary isolated SQLite database.
     Verifies:
@@ -595,12 +421,9 @@ class TestTwoRunPipelineSimulation:
     ) -> None:
         """Two sequential runs. Report the cache metrics table."""
         from src.pipeline.semantic_matching import apply_semantic_matching
-        from src.personalization.engine import apply_personalization
 
         storage = Storage(db_path=temp_db)
         storage.init_db()
-        pers_storage = PersonalizationStorage(db_path=temp_db)
-        pers_storage.init_db()
 
         service = _CountingEmbeddingService()
 
@@ -614,10 +437,6 @@ class TestTwoRunPipelineSimulation:
         )
         embed_calls_r1 = service.embed_batch_call_count
 
-        pers1, _ = apply_personalization(scored, pers_storage)
-
-        content_hashes = {j.id: j.content_hash for j in jobs}
-        version = pers_storage.get_feedback_version()
 
         # ── RUN 2 ─────────────────────────────────────────────────────────
         service.embed_batch_call_count = 0
@@ -628,11 +447,6 @@ class TestTwoRunPipelineSimulation:
         )
         embed_calls_r2 = service.embed_batch_call_count
 
-        pers2, _ = apply_personalization(scored, pers_storage)
-
-        pers_hits_r2 = len(pers_storage.get_cached_scores_bulk(
-            [j.id for j in jobs], version, content_hashes
-        ))
 
         # ── Report ────────────────────────────────────────────────────────
         print(f"\n{'─'*55}")
@@ -643,8 +457,6 @@ class TestTwoRunPipelineSimulation:
         print(f"{'Embedded (new computations)':<38} {len(jobs):>6} {0:>6}")
         print(f"{'Embedding cache hits':<38} {0:>6} {len(jobs):>6}")
         print(f"{'Embedding cache misses':<38} {len(jobs):>6} {0:>6}")
-        print(f"{'Personalization cache hits':<38} {0:>6} {pers_hits_r2:>6}")
-        print(f"{'Personalization cache misses':<38} {len(jobs):>6} {0:>6}")
         print(f"{'─'*55}")
 
         # ── Assertions ────────────────────────────────────────────────────
@@ -653,22 +465,10 @@ class TestTwoRunPipelineSimulation:
         # embed_batch must NOT be called in run 2 (all cache hits)
         assert embed_calls_r2 == 0, f"Expected 0 embed_batch calls in run 2, got {embed_calls_r2}"
 
-        # Personalization cache: run 1 writes, run 2 all hits
-        assert pers_hits_r2 == len(jobs), (
-            f"Expected {len(jobs)} personalization cache hits in run 2, got {pers_hits_r2}"
-        )
-
         # Scores must be identical between runs
         sem_map1 = {j.id: s for j, s in sem1}
         sem_map2 = {j.id: s for j, s in sem2}
         for jid in sem_map1:
             assert abs(sem_map1[jid] - sem_map2[jid]) < 1e-9, (
                 f"Semantic score changed between runs for {jid}"
-            )
-
-        pers_map1 = {j.id: s for j, s in pers1}
-        pers_map2 = {j.id: s for j, s in pers2}
-        for jid in pers_map1:
-            assert abs(pers_map1[jid] - pers_map2[jid]) < 1e-9, (
-                f"Personalization score changed between runs for {jid}"
             )

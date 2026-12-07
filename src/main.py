@@ -22,7 +22,7 @@ from src.pipeline.orchestrator import run_pipeline
 def main(argv: list[str] | None = None) -> None:
     """Run a single collection cycle via the CLI.
 
-    Phase 1 → Phase 3 → Phase 4 (collection, semantic matching, personalization).
+    Phase 1 → Phase 3 (collection, semantic matching).
 
     The ``argv`` parameter is exposed for testing. Pass ``None`` (default)
     to read from ``sys.argv`` as normal.
@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"After filtering:       {s.filtered}")
     print(f"After scoring:         {s.scored}")
     print(f"Semantically matched:  {s.semantically_matched}")
-    print(f"After personalization: {s.personalized}")
+    print(f"Ranked:                {s.personalized}")
     print(f"Duration:              {s.duration_seconds:.1f}s")
 
     if result.status == "failed":

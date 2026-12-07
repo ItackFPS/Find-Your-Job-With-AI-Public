@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from pydantic import BaseModel, StrictBool
 
-from src.api.schemas import ExplanationReason, ExplanationSignal, JobDetailOut, JobExplanationOut, ProvenanceOut
+from src.api.schemas import ExplanationReason, JobDetailOut, JobExplanationOut, ProvenanceOut
 from src.models.job import Job
 from src.outcomes.models import OutcomeEventType
 from src.outcomes.storage import OutcomeEventStorage
@@ -935,10 +935,6 @@ def get_job_explanation(job_id: str, request: Request) -> JobExplanationOut:
         def _to_schema(r: _ER) -> ExplanationReason:
             return ExplanationReason(emoji=r.emoji, text=r.text, kind=r.kind)
 
-        personalization_signals, personalization_adjustment = _load_personalization_explanation_safe(
-            job, request, config_dir
-        )
-
         return JobExplanationOut(
             job_id=job_id,
             overall_score=overall_score,
@@ -948,8 +944,6 @@ def get_job_explanation(job_id: str, request: Request) -> JobExplanationOut:
             positive_reasons=[_to_schema(r) for r in expl.positive_reasons],
             concerns=[_to_schema(r) for r in expl.concerns],
             rejection_reasons=[_to_schema(r) for r in expl.rejection_reasons],
-            personalization_signals=personalization_signals,
-            personalization_adjustment=personalization_adjustment,
             explanation_source="decision" if decision is not None else "heuristic",
             decision_id=decision.decision_id if decision is not None else None,
         )
@@ -1117,47 +1111,6 @@ def _load_domain_keywords_safe(config_dir: Path, run: dict | None = None) -> dic
         return domain_keywords
     except Exception:
         return {}
-
-
-def _load_personalization_explanation_safe(
-    job: "Job", request: Request, config_dir: Path
-) -> tuple[list["ExplanationSignal"], float]:
-    """Compute this job's real personalization adjustment/signals, if any.
-
-    Reuses the same deterministic scoring function the pipeline itself uses
-    (``score_job_personalization``) so the explanation can never diverge
-    from — or fabricate — what personalization actually did. Returns
-    ``([], 0.0)`` on any error (e.g. no feedback recorded yet, DB not
-    initialized), matching the "never invent a signal" rule.
-    """
-    try:
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import build_preference_profile, score_job_personalization
-        from src.personalization.storage import PersonalizationStorage
-
-        pers_storage = PersonalizationStorage(db_path=request.app.state.db_path)
-        try:
-            pers_storage.init_db()
-            pers_cfg = load_personalization_config(str(config_dir / "personalization.yaml"))
-            feedback_records = pers_storage.get_all_feedback()
-            version = pers_storage.get_feedback_version()
-            profile = build_preference_profile(feedback_records, pers_cfg, version)
-            _, pers_explanation = score_job_personalization(job, profile, pers_cfg)
-        finally:
-            pers_storage.close()
-    except Exception:
-        return [], 0.0
-
-    signals = [
-        ExplanationSignal(
-            signal_type=m.signal_type,
-            value=m.value,
-            contribution=m.contribution,
-            feedback_count=m.feedback_count,
-        )
-        for m in pers_explanation.matches
-    ]
-    return signals, pers_explanation.clamped_adjustment
 
 
 # ---------------------------------------------------------------------------

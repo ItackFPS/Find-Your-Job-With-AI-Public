@@ -50,7 +50,7 @@ def _config_dir(tmp: Path, decisions_yaml: str | None, extra: dict[str, str] | N
     cfg = tmp / "config"
     cfg.mkdir()
     shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml", "personalization.yaml"):
+    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
         shutil.copy(ROOT / "config" / name, cfg / name)
     if decisions_yaml is not None:
         (cfg / "decisions.yaml").write_text(decisions_yaml, encoding="utf-8")
@@ -86,8 +86,7 @@ def _normalised(result) -> dict:
     """Everything a consumer can observe, minus volatile/timing fields and the journal summary."""
     stats = result.stats.to_dict()
     for k in ("stage_times", "duration_seconds", "decisions", "stage_progress", "preflight",
-              "embedding_cache_hits", "embedding_cache_misses",
-              "personalization_cache_hits", "personalization_cache_misses", "post_seconds"):
+              "embedding_cache_hits", "embedding_cache_misses", "post_seconds"):
         stats.pop(k, None)
     for row in stats.get("by_source", {}).values():   # per-source collection time (B7-B)
         row.pop("seconds", None)

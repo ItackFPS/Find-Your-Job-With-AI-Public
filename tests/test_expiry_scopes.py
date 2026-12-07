@@ -305,7 +305,7 @@ def _pipeline_config(tmp: Path, boards: list[str]) -> Path:
     cfg = tmp / "config"
     cfg.mkdir(exist_ok=True)
     shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml", "personalization.yaml"):
+    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
         shutil.copy(root / "config" / name, cfg / name)
     (cfg / "sources.yaml").write_text(
         "sources:\n  - name: greenhouse\n    type: greenhouse\n    domain: greenhouse.io\n"

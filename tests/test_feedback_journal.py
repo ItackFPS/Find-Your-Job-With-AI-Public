@@ -1,4 +1,4 @@
-"""Append-only feedback journal: storage, service, legacy-status mapping, bridge, CLI."""
+"""Append-only feedback journal: storage, service, legacy-status mapping, CLI."""
 
 from __future__ import annotations
 
@@ -152,17 +152,14 @@ def _job_feedback_rows(db: str) -> int:
         return 0
 
 
-def test_personalization_bridge_is_off_by_default_and_opt_in(db, tmp_path):
-    FeedbackService(db).record_explicit("j1", "interested")
-    assert _job_feedback_rows(db) == 0                              # rankings are NOT affected by default
+def test_the_deprecated_personalization_bridge_key_writes_nothing(db, tmp_path):
     cfg = tmp_path / "cfg"
     cfg.mkdir()
     (cfg / "feedback.yaml").write_text("personalization_bridge: true\n")
     svc = FeedbackService(db, str(cfg))
+    svc.record_explicit("j1", "interested")
     svc.record_explicit("j1", "not_interested", ["off_domain"], source="api")
-    svc.record_explicit("j1", "ranking_feedback", ["mis_ranked"])
-    svc.record_behavior("j1", "viewed")
-    assert _job_feedback_rows(db) == 1                              # only interested / not_interested bridge
+    assert _job_feedback_rows(db) == 0                              # the personalization stage was removed
 
 
 def test_backfill_from_outcome_events_is_idempotent_and_links_the_decision_at_the_time(db):

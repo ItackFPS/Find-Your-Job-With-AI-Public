@@ -72,7 +72,6 @@ def build_strategy_manifest(
         "filters": active.path("filters.yaml") if active is not None and use_bundle else cdir / "filters.yaml",
         "scoring": active.path("scoring.yaml") if active is not None and use_bundle else cdir / "scoring.yaml",
         "semantic": cdir / "semantic_config.yaml",
-        "personalization": cdir / "personalization.yaml",
     }
     extra: dict[str, Any] = {"rule_versions": rule_versions()}
     if active is not None and use_bundle:

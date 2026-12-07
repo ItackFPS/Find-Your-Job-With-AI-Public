@@ -409,13 +409,6 @@ class JobDetailOut(JobOut):
     source_off: bool = False
 
 
-class ExplanationSignal(BaseModel):
-    signal_type: str
-    value: str
-    contribution: float
-    feedback_count: int
-
-
 class ExplanationReason(BaseModel):
     """A single human-readable reason shown in the job explanation UI."""
     emoji: str
@@ -432,8 +425,6 @@ class JobExplanationOut(BaseModel):
     positive_reasons: list[ExplanationReason] = []
     concerns: list[ExplanationReason] = []
     rejection_reasons: list[ExplanationReason] = []
-    personalization_signals: list[ExplanationSignal] = []
-    personalization_adjustment: float = 0.0
     # 'decision' = rendered from the decision journal (single canonical decision);
     # 'heuristic' = legacy explain.py analysis (job predates the journal / journal off).
     explanation_source: str = "heuristic"

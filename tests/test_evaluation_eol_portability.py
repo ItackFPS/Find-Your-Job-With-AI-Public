@@ -23,7 +23,6 @@ FINGERPRINT_INPUTS = [
     "config/filters.yaml",
     "config/scoring.yaml",
     "config/semantic_config.yaml",
-    "config/personalization.yaml",
     "tests/fixtures/ai_filter_benchmark/profile.yaml",
 ]
 

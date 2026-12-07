@@ -24,10 +24,6 @@ from src.feedback.storage import FeedbackStorage
 
 logger = logging.getLogger(__name__)
 MAX_NOTE = 500
-# Rows the bridge writes into the legacy ``job_feedback`` table: ``bridge:<feedback event id>``.
-BRIDGE_PREFIX = "bridge:"
-# Explicit answers that set (or, for ``unsure``, clear) the mirrored preference of a job.
-_BRIDGED_TYPES = ("interested", "not_interested", "unsure")
 
 
 # Client time is the effective time only inside [occurred_at - MAX_CLIENT_LAG, occurred_at + MAX_CLIENT_SKEW]
@@ -71,16 +67,6 @@ NO_DELIVERY = Delivery()
 def _parse(ts: str) -> datetime:
     dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
-
-
-def _after_reset(occurred_at: str, reset_at: str | None) -> bool:
-    """True when a signal recorded at ``occurred_at`` counts for learning (no marker, or after it)."""
-    if not reset_at:
-        return True
-    try:
-        return _parse(occurred_at) >= _parse(reset_at)
-    except ValueError:
-        return occurred_at >= reset_at
 
 
 def client_time_trusted(client_created_at: str, occurred_at: str) -> bool:
@@ -193,7 +179,6 @@ class FeedbackService:
             delivery, job_id=job_id, decision_id=decision_id, strategy_version=strategy,
             signal_class="explicit", type=type_, reasons=reasons, note=note, source=source,
             occurred_at=_now(), metadata=meta)
-        self._bridge(event)
         return event
 
     def record_list(
@@ -242,75 +227,6 @@ class FeedbackService:
             metadata={**meta, "legacy_from": from_status, "legacy_to": to_status,
                       "canonical_from": canon_from, "canonical_to": canon_to,
                       "mapping_hash": mapping_hash(self.config), **canon_extra, **ref, **(extra or {})})
-
-    # -- optional bridge to the legacy personalization table -----------------------------------------
-    #
-    # The mirrored rows are a derived view of the journal, never a second source of truth: per job, at
-    # most one row (``bridge:<event id>``) carrying the LATEST explicit interested / not_interested
-    # answer with its original timestamp. Repeated clicks therefore count once, a changed mind replaces
-    # the earlier answer instead of cancelling it, and the whole effect can be removed
-    # (``clear_bridge``) or rebuilt from the journal (``sync_bridge``) at any time.
-
-    def _bridge(self, event: FeedbackEvent) -> None:
-        if not self.config.personalization_bridge or event.type not in _BRIDGED_TYPES:
-            return
-        try:
-            self.sync_bridge([event.job_id])
-        except Exception as exc:  # noqa: BLE001 — the bridge never blocks recording feedback
-            logger.warning("Personalization bridge failed (non-fatal): %s", exc)
-
-    def sync_bridge(self, job_ids: list[str] | None = None) -> tuple[int, int]:
-        """Rebuild the mirrored rows of ``job_ids`` (all journaled jobs when ``None``) from the
-        journal → ``(written, removed)``. Rows written by the personalization CLI are never touched;
-        a job no longer in ``jobs`` keeps no mirrored row (its attributes cannot be snapshotted)."""
-        from src.personalization.models import FeedbackType
-        from src.personalization.storage import PersonalizationStorage
-        from src.storage.sqlite import Storage
-
-        from src.storage import app_state
-
-        fs = FeedbackStorage(self._db_path)
-        fs.init_db()
-        try:
-            latest = fs.latest_explicit(_BRIDGED_TYPES, job_ids)
-        finally:
-            fs.close()
-        # A reset marker an older version stored (issue #344, owner F2 "Keep honouring it"): signals
-        # recorded before it never reach learning. Nothing can set a new one.
-        reset_at = app_state.current(self._db_path).learning_reset_at
-        st = Storage(db_path=self._db_path)
-        ps = PersonalizationStorage(db_path=self._db_path)
-        st.init_db()
-        ps.init_db()
-        written = removed = 0
-        try:
-            for job_id in (job_ids if job_ids is not None else sorted(latest)):
-                removed += ps.delete_feedback_with_id_prefix(BRIDGE_PREFIX, job_id)
-                event = latest.get(job_id)
-                if event is None or event.type == "unsure" or not _after_reset(event.occurred_at, reset_at):
-                    continue
-                job = st.get_job_by_id(job_id)
-                if job is None:
-                    continue
-                ps.add_feedback(job, FeedbackType(event.type), note=event.note,
-                                feedback_id=f"{BRIDGE_PREFIX}{event.event_id}",
-                                created_at=datetime.fromisoformat(event.occurred_at))
-                written += 1
-        finally:
-            st.close()
-            ps.close()
-        return written, removed
-
-    def clear_bridge(self) -> int:
-        """Remove every mirrored row (the journal keeps every event): undoes the bridge's effect."""
-        from src.personalization.storage import PersonalizationStorage
-
-        ps = PersonalizationStorage(db_path=self._db_path)
-        ps.init_db()
-        try:
-            return ps.delete_feedback_with_id_prefix(BRIDGE_PREFIX)
-        finally:
-            ps.close()
 
     # -- one-time import of historical status transitions ----------------------------------------------
 

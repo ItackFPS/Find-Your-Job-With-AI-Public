@@ -360,62 +360,6 @@ class TestSemanticMatching:
             assert sim_score >= 0.0
 
 
-class TestPersonalizationWithNoFeedback:
-    """Personalization must not crash when the feedback table is empty."""
-
-    def test_no_crash_with_zero_feedback(self, synthetic_jobs, temp_db):
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import apply_personalization
-        from src.personalization.storage import PersonalizationStorage
-        from src.pipeline.filter import filter_jobs, load_filter_config
-        from src.pipeline.scoring import load_scoring_config, score_jobs
-
-        flt_cfg = load_filter_config(TEST_PROFILE_PATH)
-        filtered, _ = filter_jobs(synthetic_jobs, flt_cfg)
-
-        sc_cfg = load_scoring_config("config/scoring.yaml")
-        scored = score_jobs(filtered, sc_cfg)
-
-        p_storage = PersonalizationStorage(db_path=temp_db)
-        p_storage.init_db()
-
-        assert p_storage.count_feedback() == 0
-
-        p_cfg = load_personalization_config("config/personalization.yaml")
-        personalized, explanations = apply_personalization(scored, p_storage, p_cfg)
-
-        # Must not raise; output length must match input
-        assert len(personalized) == len(scored)
-        p_storage.close()
-
-    def test_scores_unchanged_with_no_feedback(self, synthetic_jobs, temp_db):
-        """With zero feedback, personalization should not change base scores."""
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import apply_personalization
-        from src.personalization.storage import PersonalizationStorage
-        from src.pipeline.filter import filter_jobs, load_filter_config
-        from src.pipeline.scoring import load_scoring_config, score_jobs
-
-        flt_cfg = load_filter_config(TEST_PROFILE_PATH)
-        filtered, _ = filter_jobs(synthetic_jobs, flt_cfg)
-        sc_cfg = load_scoring_config("config/scoring.yaml")
-        scored = score_jobs(filtered, sc_cfg)
-
-        p_storage = PersonalizationStorage(db_path=temp_db)
-        p_storage.init_db()
-        p_cfg = load_personalization_config("config/personalization.yaml")
-
-        personalized, _ = apply_personalization(scored, p_storage, p_cfg)
-        p_storage.close()
-
-        base_scores = {job.id: s for job, s in scored}
-        for job, final_score in personalized:
-            # min_feedback_count=1 → no adjustment applied with 0 feedback
-            assert final_score == pytest.approx(base_scores[job.id], abs=1e-6), (
-                f"Score for {job.id} changed unexpectedly: {base_scores[job.id]} → {final_score}"
-            )
-
-
 class TestSQLiteStorage:
     """Final results must be correctly persisted in the isolated test database."""
 
@@ -495,9 +439,6 @@ class TestFullE2EPipeline:
 
     def test_full_pipeline_e2e(self, synthetic_jobs, temp_db, capsys):  # noqa: PLR0914
         from src.embeddings.embedding import EmbeddingService
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import apply_personalization
-        from src.personalization.storage import PersonalizationStorage
         from src.pipeline.deduplicate import deduplicate_jobs
         from src.pipeline.filter import filter_jobs, load_filter_config
         from src.pipeline.normalize import normalize_jobs
@@ -585,21 +526,10 @@ class TestFullE2EPipeline:
 
         assert len(final_ranked) == len(scored)
 
-        # ── PERSONALIZATION ──────────────────────────────────────────────────
-        p_storage = PersonalizationStorage(db_path=temp_db)
-        p_storage.init_db()
-        p_cfg = load_personalization_config("config/personalization.yaml")
-
-        personalized, explanations = apply_personalization(final_ranked, p_storage, p_cfg)
-        print(f"Personalized: {len(personalized)}  (feedback events: {p_storage.count_feedback()})")
-        p_storage.close()
-
-        assert len(personalized) == len(final_ranked)
-
         # ── STORE ────────────────────────────────────────────────────────────
         storage = Storage(db_path=temp_db)
         storage.init_db()
-        for job, _ in personalized:
+        for job, _ in final_ranked:
             storage.upsert_job(job)
         stored = storage.count_jobs()
         print(f"Stored     : {stored}")

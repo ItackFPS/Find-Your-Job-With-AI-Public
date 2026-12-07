@@ -134,7 +134,7 @@ class TestOutcomeEventModel:
 
 class TestNoProductionCoupling:
     """Structural proof: outcome tracking cannot influence scoring, ranking,
-    eligibility, or personalization — none of those modules import it."""
+    or eligibility — none of those modules import it."""
 
     @pytest.mark.parametrize(
         "production_file",
@@ -142,7 +142,6 @@ class TestNoProductionCoupling:
             "src/pipeline/scoring.py",
             "src/pipeline/orchestrator.py",
             "src/requirements/gate.py",
-            "src/personalization/engine.py",
         ],
     )
     def test_module_never_imported_by_production_ranking_code(self, production_file: str) -> None:

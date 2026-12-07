@@ -16,9 +16,8 @@ logger = logging.getLogger(__name__)
 class FeedbackConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    # Mirror explicit interested/not_interested events into the legacy ``job_feedback`` table, which
-    # the personalization stage reads. OFF by default: turning it on lets the user's first explicit
-    # feedback start changing rankings, which is a product decision.
+    # Deprecated and ignored: the personalization stage this fed was removed. Still accepted so an
+    # existing feedback.yaml keeps loading.
     personalization_bridge: bool = False
     # Owner-stated resolution of ambiguous legacy statuses (accepted / rejected / denied), e.g.
     # ``{"rejected": "withdrawn", "denied": "employer_rejected"}``. Unmapped values keep

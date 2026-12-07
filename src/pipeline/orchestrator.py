@@ -6,7 +6,7 @@ duplicates the pipeline stages.
 
 Pipeline stages (in order):
   collect → normalize → validate → deduplicate → filter →
-  score → semantic → personalization → store
+  score → semantic → store
 """
 
 from __future__ import annotations
@@ -107,8 +107,6 @@ class PipelineStats:
     stored_id_alignment: dict[str, int] = field(default_factory=dict)
     embedding_cache_hits: int = 0
     embedding_cache_misses: int = 0
-    personalization_cache_hits: int = 0
-    personalization_cache_misses: int = 0
     # Live item-level progress for whichever stage is currently running —
     # {"stage": str, "processed": int, "total": int}. Purely observational:
     # populated by _stage_reporter() from the same in-flight counts each
@@ -196,8 +194,6 @@ class PipelineStats:
             "stored_id_alignment": self.stored_id_alignment,
             "embedding_cache_hits": self.embedding_cache_hits,
             "embedding_cache_misses": self.embedding_cache_misses,
-            "personalization_cache_hits": self.personalization_cache_hits,
-            "personalization_cache_misses": self.personalization_cache_misses,
             "stage_progress": self.stage_progress,
             "decisions": self.decisions,
             # Which filters.yaml / scoring.yaml this run used (persisted so the run history can say so).
@@ -261,9 +257,6 @@ def run_pipeline(
     from src.decisions.recorder import DecisionRecorder
     from src.discovery.registry import SourceRegistry
     from src.embeddings.embedding import EmbeddingService
-    from src.personalization.config import load_personalization_config
-    from src.personalization.engine import apply_personalization
-    from src.personalization.storage import PersonalizationStorage
     from src.pipeline.deduplicate import deduplicate_jobs
     from src.pipeline.filter import (
         build_filter_config,
@@ -275,7 +268,6 @@ def run_pipeline(
     from src.pipeline.preflight import run_preflight
     from src.pipeline.scoring import (
         build_scoring_config,
-        cap_personalization_at_gates,
         load_scoring_config,
         score_jobs_with_breakdown,
         weak_evidence_penalty,
@@ -950,10 +942,7 @@ def run_pipeline(
         scoring_path = active_strategy.path("scoring.yaml")
         stats.scoring_config_hash = _hash_file(str(scoring_path))
 
-        # Always defined (even when scoring.yaml is missing, see the else
-        # branch below) so the PERSONALIZATION stage further down can safely
-        # read scoring.domain_relevance.confirmed_wrong_score from it via
-        # cap_personalization_at_gates.
+        # Always defined, even when scoring.yaml is missing (see the else branch below).
         scoring_config: dict[str, Any] = {}
         if scoring_path.exists():
             scoring_config = load_scoring_config(str(scoring_path))
@@ -1112,49 +1101,9 @@ def run_pipeline(
         stats.stage_times["semantic"] = time.perf_counter() - _t_semantic
         _notify(progress_callback, "semantic", stats)
 
-        # =================================================================
-        # PERSONALIZATION (Phase 4)
-        # =================================================================
-        _t_pers = time.perf_counter()
-        pers_storage = PersonalizationStorage(db_path=db_path)
-        pers_storage.init_db()
-        pers_config = load_personalization_config(str(Path(config_dir) / "personalization.yaml"))
-
-        _pers_timing: dict = {}
-        _pers_reporter = _stage_reporter(progress_callback, stats, "personalize", len(final_ranked))
-        # Personalization always runs: the learning pause was removed (issue #344, owner Q4), and a
-        # stored ``learning_paused`` is ignored.
-        personalized_ranked, pers_explanations = apply_personalization(
-            final_ranked, pers_storage, pers_config, timing=_pers_timing,
-            progress_callback=lambda p, _t: _pers_reporter(p),
-        )
-
-        # Personalization has no visibility into the domain/seniority
-        # dealbreaker gates applied upstream in scoring.py's _apply_weights
-        # (it only sees the post-gate composite score) — without this,
-        # positive feedback-based personalization can lift a confirmed
-        # off-domain or wrong-seniority job back above its gated ceiling,
-        # defeating the gate entirely (Pass 5 audit finding). This re-applies
-        # the same gate condition post-hoc, from the SAME factors already
-        # computed in the SCORE stage above — no duplicated constants, and
-        # apply_personalization's own module/contract is untouched.
-        factors_by_job_id = {job.id: factors for job, _, factors in scored_with_breakdown}
-        personalized_ranked = cap_personalization_at_gates(
-            final_ranked, personalized_ranked, factors_by_job_id, scoring_config,
-        )
-
-        stats.personalized = len(personalized_ranked)
-        stats.personalization_cache_hits = int(_pers_timing.get("pers_cache_hits", 0))
-        stats.personalization_cache_misses = int(_pers_timing.get("pers_cache_misses", 0))
-        for k, v in _pers_timing.items():
-            if isinstance(v, float):
-                stats.stage_times[f"pers.{k}"] = v
-        stats.stage_times["personalization"] = time.perf_counter() - _t_pers
-        logger.info(
-            "Phase 4: %d jobs after personalization",
-            len(personalized_ranked),
-        )
-        _notify(progress_callback, "personalize", stats)
+        # The run's ranking is the semantic blend; `personalized` keeps counting the ranked jobs
+        # (the personalization stage was removed) so stored and older runs read the same way.
+        stats.personalized = len(final_ranked)
 
         # =================================================================
         # AGGREGATE STATS
@@ -1164,7 +1113,7 @@ def run_pipeline(
 
         from src.pipeline.counts import is_useful
 
-        for job, final_score in personalized_ranked:
+        for job, final_score in final_ranked:
             all_countries.extend(job.countries or [])
             if job.remote:
                 remote_count += 1
@@ -1182,7 +1131,7 @@ def run_pipeline(
         stats.by_country = dict(Counter(all_countries))
         stats.by_work_mode = {
             "remote": remote_count,
-            "on_site": len(personalized_ranked) - remote_count,
+            "on_site": len(final_ranked) - remote_count,
         }
         stats.duration_seconds = (datetime.now(UTC) - started_at).total_seconds()
 
@@ -1193,8 +1142,7 @@ def run_pipeline(
         det_score_by_job = {job.id: s for job, s, _ in scored_with_breakdown}
 
         scored_job_records: list[ScoredJobRecord] = []
-        for job, final_score in personalized_ranked:
-            exp = pers_explanations.get(job.id)
+        for job, final_score in final_ranked:
             scored_job_records.append(ScoredJobRecord(
                 job_id=job.id,
                 job_title=job.title,
@@ -1204,7 +1152,7 @@ def run_pipeline(
                 deterministic_score=det_score_by_job.get(job.id, 0.0),
                 semantic_score=sem_scores_by_job.get(job.id, 0.0),
                 factors=breakdown_by_job.get(job.id, {}),
-                personalization_adjustment=exp.clamped_adjustment if exp else 0.0,
+                personalization_adjustment=0.0,
                 weak_flags=[f.as_dict() for f in weak_flags_by_job.get(job.id, [])],
                 weak_penalty=weak_penalties.get(job.id, 0.0),
             ))
@@ -1245,7 +1193,6 @@ def run_pipeline(
         stats.stage_times["expiry"] = time.perf_counter() - _t_expiry
         stats.post_seconds = round(time.perf_counter() - _t_post, 3)
 
-        pers_storage.close()
         storage.close()
 
         # What the run achieved (Phase B B7-A): decides whether it replaces the visible list.

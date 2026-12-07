@@ -34,7 +34,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "job_feedback": "personal",             # legacy personalization feedback (and its bridge rows)
     "exposure_log": "personal",             # visible exposures (ADR 0016)
     # -- derived from personal data
-    "personalization_score_cache": "derived",
+    "personalization_score_cache": "derived",  # left by the removed personalization; no longer written
     # Tables of the removed personal learning module (#250). No longer created or written; an older
     # database may still hold them, so erasure keeps clearing them.
     "personal_model_state": "derived",      # personal model summary (ADR 0018)

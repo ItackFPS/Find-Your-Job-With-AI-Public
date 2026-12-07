@@ -9,12 +9,11 @@ comparison table of:
   - Total wall-clock time
   - Job counts at each stage
   - Embedding cache hits/misses (from log output)
-  - Personalization cache hits/misses (from log output)
 
 Expected outcome:
-  - Run 1: populates embedding/personalization caches, may encode all jobs
-  - Run 2: hits both caches for unchanged jobs; semantic and personalization
-            stages should be substantially faster
+  - Run 1: populates the embedding cache, may encode all jobs
+  - Run 2: hits the cache for unchanged jobs; the semantic stage should be
+            substantially faster
 """
 from __future__ import annotations
 
@@ -35,9 +34,8 @@ logging.basicConfig(
     level=logging.WARNING,  # Suppress stage-level noise during benchmark
     format="%(levelname)s %(name)s %(message)s",
 )
-# Only show embedding/personalization cache hit lines
-for name in ("src.pipeline.semantic_matching", "src.personalization.engine"):
-    logging.getLogger(name).setLevel(logging.INFO)
+# Only show embedding cache hit lines
+logging.getLogger("src.pipeline.semantic_matching").setLevel(logging.INFO)
 
 
 def _run(db_path: str, config_dir: str, label: str) -> PipelineStats:
@@ -69,7 +67,6 @@ STAGES = [
     ("filter",          "Filter"),
     ("score+storage",   "Score + Storage"),
     ("semantic",        "Semantic Matching"),
-    ("personalization", "Personalization"),
 ]
 
 
@@ -96,9 +93,9 @@ def print_report(s1: PipelineStats, s2: PipelineStats) -> None:
     print(f"    Filtered:     {s1.filtered:>5} / {s2.filtered:>5}")
     print(f"    Scored:       {s1.scored:>5} / {s2.scored:>5}")
     print(f"    Semantic:     {s1.semantically_matched:>5} / {s2.semantically_matched:>5}")
-    print(f"    Personalized: {s1.personalized:>5} / {s2.personalized:>5}")
+    print(f"    Ranked:       {s1.personalized:>5} / {s2.personalized:>5}")
 
-    print(f"\n  (See logs above for embedding/personalization cache hit counts)")
+    print(f"\n  (See logs above for embedding cache hit counts)")
     print()
 
 

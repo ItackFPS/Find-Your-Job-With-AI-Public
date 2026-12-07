@@ -259,7 +259,7 @@ def _pipeline_config(tmp: Path) -> Path:
     cfg = tmp / "config"
     cfg.mkdir()
     shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml", "personalization.yaml"):
+    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
         shutil.copy(root / "config" / name, cfg / name)
     (cfg / "sources.yaml").write_text(
         "sources:\n  - name: board\n    type: fake_board\n    domain: board.example\n"

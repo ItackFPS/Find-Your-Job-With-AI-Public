@@ -2,7 +2,7 @@
 
 Covers the optional ``progress_callback`` parameter added to every stage
 function (validate_jobs, deduplicate_jobs, filter_jobs, gate_jobs,
-score_jobs_with_breakdown, apply_semantic_matching, apply_personalization)
+score_jobs_with_breakdown, apply_semantic_matching)
 and the orchestrator's ``_stage_reporter``/``stage_progress`` plumbing.
 
 The central guarantee under test throughout this file: passing a
@@ -238,36 +238,6 @@ class TestScoreJobsWithBreakdownProgress:
         assert events[-1] == (6, 6)
 
 
-class TestPersonalizationProgress:
-    def test_callback_reaches_total_and_output_unchanged(self, tmp_path):
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import apply_personalization
-        from src.personalization.storage import PersonalizationStorage
-
-        jobs = _make_jobs(5)
-        ranked = [(job, 0.5) for job in jobs]
-        cfg = load_personalization_config("config/personalization.yaml")
-
-        db1 = str(tmp_path / "p1.db")
-        s1 = PersonalizationStorage(db_path=db1)
-        s1.init_db()
-        without_cb = apply_personalization(ranked, s1, cfg)
-        s1.close()
-
-        db2 = str(tmp_path / "p2.db")
-        s2 = PersonalizationStorage(db_path=db2)
-        s2.init_db()
-        events: list[tuple[int, int]] = []
-        with_cb = apply_personalization(
-            ranked, s2, cfg, progress_callback=lambda p, t: events.append((p, t))
-        )
-        s2.close()
-
-        assert [j.id for j, _ in with_cb[0]] == [j.id for j, _ in without_cb[0]]
-        assert [round(s, 6) for _, s in with_cb[0]] == [round(s, 6) for _, s in without_cb[0]]
-        assert events[-1] == (5, 5)
-
-
 class TestSemanticMatchingProgress:
     """Uses the real local embedding model (no network) — same setup already
     used by tests/test_e2e_controlled_pipeline.py's semantic matching tests."""
@@ -318,9 +288,6 @@ class TestSemanticMatchingProgress:
 class TestFullPipelineProgressE2E:
     def test_progress_emitted_for_every_stage(self, tmp_path):
         from src.embeddings.embedding import EmbeddingService
-        from src.personalization.config import load_personalization_config
-        from src.personalization.engine import apply_personalization
-        from src.personalization.storage import PersonalizationStorage
         from src.pipeline.deduplicate import deduplicate_jobs
         from src.pipeline.filter import filter_jobs, load_filter_config
         from src.pipeline.scoring import load_scoring_config, score_jobs_with_breakdown
@@ -377,22 +344,14 @@ class TestFullPipelineProgressE2E:
             jobs_only, profile_emb, sem_cfg, svc, progress_callback=track("semantic")
         )
         final_ranked = integrate_semantic_into_ranking(scored_pairs, semantic_results, sem_cfg)
-
-        p_storage = PersonalizationStorage(db_path=str(tmp_path / "e2e.db"))
-        p_storage.init_db()
-        p_cfg = load_personalization_config("config/personalization.yaml")
-        personalized, _ = apply_personalization(
-            final_ranked, p_storage, p_cfg, progress_callback=track("personalize")
-        )
-        p_storage.close()
-        assert len(personalized) == len(final_ranked)
+        assert len(final_ranked) == len(scored_pairs)
 
         # Every stage must have reported progress, and each must finish at
         # its own total (processed == total on the last event for that stage).
         seen_stages = {s for s, _, _ in events}
         expected_stages = {
             "validate", "deduplicate", "filter", "requirements_gate", "score",
-            "semantic", "personalize",
+            "semantic",
         }
         assert expected_stages <= seen_stages, f"Missing stage progress: {expected_stages - seen_stages}"
 

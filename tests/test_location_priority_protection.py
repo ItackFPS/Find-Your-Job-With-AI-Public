@@ -20,7 +20,7 @@ output value and never hardcoded to any department/remote value.
 
 Explicitly NOT changed: the 0.30/0.25/0.20/0.15/0.10 weights,
 _score_location_fit's calculation/tiers, _score_skills_match's ranges,
-semantic_matching.py, personalization/*, filters.yaml vocabulary.
+semantic_matching.py, filters.yaml vocabulary.
 
 No live network, no DB mutation outside an isolated tempfile sqlite DB,
 no real job data.
@@ -28,18 +28,12 @@ no real job data.
 
 from __future__ import annotations
 
-import tempfile
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from src.models.job import Job
-from src.personalization.config import load_personalization_config
-from src.personalization.engine import apply_personalization
-from src.personalization.models import FeedbackType
-from src.personalization.storage import PersonalizationStorage
 from src.pipeline.filter import load_filters, load_profile
 from src.pipeline.scoring import (
     SENIORITY_FR_SYNONYMS,
@@ -48,13 +42,11 @@ from src.pipeline.scoring import (
     _score_location_fit,
     _score_skills_match,
     _top_preferred_location_priority,
-    cap_personalization_at_gates,
     load_scoring_config,
     score_jobs_with_breakdown,
 )
 from src.pipeline.semantic_matching import integrate_semantic_into_ranking
 from tests.fixtures.profiles import TEST_PROFILE_PATH
-
 
 # ---------------------------------------------------------------------------
 # Real-profile config builder, mirroring orchestrator.py's SCORE-stage
@@ -343,78 +335,6 @@ class TestSemanticBlendUnaffected:
             "Semantic blend formula must be applied to the bonus-inclusive "
             "deterministic score exactly like any other job -- no separate "
             "code path for top-preferred-location jobs"
-        )
-
-
-# ---------------------------------------------------------------------------
-# 10. Personalization does not double-count or re-apply the bonus.
-# ---------------------------------------------------------------------------
-
-@pytest.fixture
-def temp_pers_storage():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = Path(f.name)
-    storage = PersonalizationStorage(db_path=str(db_path))
-    storage.init_db()
-    yield storage
-    storage.close()
-    try:
-        db_path.unlink(missing_ok=True)
-    except PermissionError:
-        pass
-
-
-class TestPersonalizationNotDoubleCounted:
-    def test_personalization_operates_once_on_the_final_score_only(self, temp_pers_storage: PersonalizationStorage):
-        """Personalization must add its own adjustment to the (bonus-
-        inclusive) final score exactly once -- it has no knowledge of the
-        location bonus and must not re-derive or re-apply it."""
-        var_job = _job("pers1", description=ZERO_SKILL_DESC, company="Acme")
-        _, det_score, factors = score_jobs_with_breakdown([var_job], SCORING_CFG)[0]
-        semantic_config = {"similarity": {"weight": 0.06, "min_threshold": 0.0}}
-        final_pre_pers = integrate_semantic_into_ranking(
-            [(var_job, det_score)], [(var_job, 0.39)], semantic_config
-        )
-
-        temp_pers_storage.add_feedback(
-            _job("liked", title="Administrateur Systemes Junior", company="Acme"),
-            FeedbackType.APPLIED,
-        )
-        pers_config = load_personalization_config("config/does-not-exist.yaml")
-        personalized, explanations = apply_personalization(final_pre_pers, temp_pers_storage, pers_config)
-
-        pre_score = final_pre_pers[0][1]
-        post_score = dict((j.id, s) for j, s in personalized)[var_job.id]
-        adjustment = explanations[var_job.id].clamped_adjustment
-
-        assert post_score == pytest.approx(min(max(pre_score + adjustment, 0.0), 1.0), abs=1e-9), (
-            "Personalization must add exactly its own computed adjustment "
-            "to the bonus-inclusive pre-personalization score once -- no "
-            "double application of the location bonus"
-        )
-
-    def test_cap_personalization_at_gates_still_functions_for_top_preferred_location(self):
-        """The location bonus must not interfere with the existing
-        gate-capping mechanism for a job that ALSO happens to be gated."""
-        off_domain_var_job = _job(
-            "pers2", title="Commercial Junior",
-            description="Vente de solutions aux entreprises.",
-        )
-        scored = score_jobs_with_breakdown([off_domain_var_job], SCORING_CFG)
-        _, det_score, factors = scored[0]
-        semantic_config = {"similarity": {"weight": 0.06, "min_threshold": 0.0}}
-        final_pre_pers = integrate_semantic_into_ranking(
-            [(off_domain_var_job, det_score)], [(off_domain_var_job, 0.39)], semantic_config
-        )
-        pre_score = final_pre_pers[0][1]
-        # Simulate a +0.30 personalization boost (as demonstrated in Pass 5).
-        boosted = [(off_domain_var_job, min(pre_score + 0.30, 1.0))]
-        capped = cap_personalization_at_gates(
-            final_pre_pers, boosted, {off_domain_var_job.id: factors}, SCORING_CFG
-        )
-        assert capped[0][1] == pytest.approx(pre_score, abs=1e-9), (
-            "A domain-gated job at the top preferred location must still be "
-            "capped back to its pre-personalization value"
         )
 
 
