@@ -51,17 +51,9 @@
       "label": "Contrôle des exigences",
       "activity": "Vérification des exigences"
     },
-    "llm_eligibility": {
-      "label": "Contrôle d’éligibilité (IA)",
-      "activity": "Vérification de l’éligibilité (IA)"
-    },
     "score": {
       "label": "Notation",
       "activity": "Notation des offres"
-    },
-    "phase2": {
-      "label": "Compréhension IA",
-      "activity": "Compréhension des offres (IA)"
     },
     "semantic": {
       "label": "Pré-classement sémantique",
@@ -520,9 +512,7 @@
       "hardFilterGroup": "FILTRE STRICT (mots-clés, lieu, séniorité, mode de travail…)",
       "hardFilterDrop": "filtre strict",
       "requirementsGroup": "CONTRÔLE DES EXIGENCES (diplôme, compétences)",
-      "requirementsDrop": "contrôle diplôme et compétences",
-      "eligibilityGroup": "CONTRÔLE D’ÉLIGIBILITÉ IA (diplôme/séniorité implicites — facultatif)",
-      "eligibilityDrop": "contrôle d’éligibilité IA"
+      "requirementsDrop": "contrôle diplôme et compétences"
     },
     "sources": "SOURCES",
     "sourceTable": {
@@ -537,7 +527,6 @@
     "durationDetail": "(recherche {pipeline}, puis journal des décisions et nettoyage {post})",
     "started": "Début : {date}",
     "ended": "Fin : {date}",
-    "aiBadge": "✓ IA (phase 2)",
     "browseResults": "Parcourir les résultats →",
     "collectorErrors": "Erreurs de collecte ({count, number})",
     "ranked": "{count, plural, one {# classée} other {# classées}}",

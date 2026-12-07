@@ -24,12 +24,11 @@ function dropNote(from: number | undefined, to: number | undefined, label: strin
 
 // Sourced from the same canonical stage definitions Dashboard.tsx uses
 // (src/config/pipelineStages.ts) rather than reading s.hard_filter_input /
-// s.requirements_gate_input / s.llm_eligibility_input directly here — this
+// s.requirements_gate_input directly here — this
 // funnel and Dashboard's live funnel must never disagree about which
 // RunStats field belongs to which stage.
 const HARD_FILTER_STAGE = findPipelineStage('filter')!
 const REQUIREMENTS_GATE_STAGE = findPipelineStage('requirements_gate')!
-const LLM_ELIGIBILITY_STAGE = findPipelineStage('llm_eligibility')!
 
 // A run left "running" by a process that died is closed as failed by the backend on the next start
 // (src/storage/runs.py, recover_stale_runs) with this fixed English reason (issue #345 F4).
@@ -55,16 +54,13 @@ function pipelineFunnelRows(s: RunStats, t: TFunction): FunnelRow[] {
   // What entered validation: the collected offers plus the carried ones (issue #345 F1a).
   const base = s.collected + (s.carried ?? 0) || 1
   // The hard filter (keyword/location/seniority/work-mode/etc., src/pipeline/filter.py),
-  // the requirements gate (education/skills, src/requirements/gate.py), and the
-  // optional AI eligibility check (implicit education/seniority, src/ai/eligibility.py)
-  // are three separate, sequential gates — none re-filters another's output. All are
+  // and the requirements gate (education/skills, src/requirements/gate.py) are two
+  // separate, sequential gates — neither re-filters the other's output. Both are
   // shown explicitly so a run never looks like the same number is "filtered twice".
   const hfInput = HARD_FILTER_STAGE.input(s)
   const hfPassed = HARD_FILTER_STAGE.done(s)
   const rgInput = REQUIREMENTS_GATE_STAGE.input(s)
   const rgPassed = REQUIREMENTS_GATE_STAGE.done(s)
-  const elInput = LLM_ELIGIBILITY_STAGE.input(s)
-  const elPassed = LLM_ELIGIBILITY_STAGE.done(s)
   return [
     { key: 'collected', label: t('pipeline.funnel.collected'), value: s.collected, max: base },
     { key: 'validated', label: t('pipeline.funnel.validated'), value: s.validated, max: base },
@@ -78,11 +74,6 @@ function pipelineFunnelRows(s: RunStats, t: TFunction): FunnelRow[] {
     {
       key: 'rg-passed', label: t('pipeline.funnel.passed'), value: rgPassed, max: base,
       note: dropNote(rgInput, rgPassed, t('pipeline.funnel.requirementsDrop')),
-    },
-    { key: 'el-input', label: t('pipeline.funnel.input'), value: elInput, max: base, groupLabel: t('pipeline.funnel.eligibilityGroup') },
-    {
-      key: 'el-passed', label: t('pipeline.funnel.passed'), value: elPassed, max: base,
-      note: dropNote(elInput, elPassed, t('pipeline.funnel.eligibilityDrop')),
     },
     { key: 'scored', label: t('pipeline.funnel.scored'), value: s.scored, max: base },
     { key: 'semantic', label: t('pipeline.funnel.semantic'), value: s.semantically_matched, max: base },
@@ -150,7 +141,6 @@ function RunDetailPanel({ run }: { run: PipelineRun }) {
           <span data-testid="duration-detail">{t('pipeline.durationDetail', {
             pipeline: formatDuration(s.duration_seconds), post: formatDuration(s.post_seconds) })}</span>
         )}
-        {s.use_ai && <span style={{ color: 'var(--color-accent)' }}>{t('pipeline.aiBadge')}</span>}
       </div>
 
       {/* Funnel */}

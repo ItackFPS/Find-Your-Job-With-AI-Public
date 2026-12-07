@@ -117,7 +117,6 @@ export interface Matching {
   education_preferred_penalty: number
   principal_skill_gate: boolean
   mandatory_central_skill_gate: boolean
-  llm_extraction_enabled: boolean
 }
 
 export interface Profile {
@@ -174,28 +173,6 @@ export interface RunStats {
   hard_filter_passed?: number
   requirements_gate_input?: number
   requirements_gate_passed?: number
-  // Optional LLM semantic eligibility gate (src/ai/eligibility.py) — runs
-  // after the requirements gate, before scoring, only when --ai is passed
-  // and matching.llm_eligibility_enabled is set. Absent on runs recorded
-  // before this stage existed; llm_eligibility_input/_passed are otherwise
-  // always present (defaulted to a pass-through count when the stage is
-  // skipped), mirroring hard_filter_*/requirements_gate_* above.
-  llm_eligibility_input?: number
-  llm_eligibility_passed?: number
-  llm_eligibility_rejected?: number
-  llm_eligibility?: {
-    successful?: number
-    failed?: number
-    uncertain?: number
-    passed?: number
-    rejected?: number
-    unsupported_reject?: number
-    cached?: number
-    time_seconds?: number
-    error?: string
-    // false when the stage was skipped (AI off); absent on runs recorded before Phase B B7-C
-    ran?: boolean
-  }
   scored: number
   semantically_matched: number
   personalized: number
@@ -208,22 +185,6 @@ export interface RunStats {
   model_name: string
   scoring_config_hash: string
   current_stage: string
-  // Whether this run was started with Phase 2 (local AI) enabled.
-  use_ai?: boolean
-  // Live Phase 2 progress/result summary — see PipelineStats.phase2.
-  // Absent/empty when AI is disabled or Phase 2 hasn't started yet.
-  phase2?: {
-    total?: number
-    completed?: number
-    failed?: number
-    percent?: number
-    elapsed_seconds?: number
-    successful?: number
-    skipped?: number
-    cached?: number
-    retried?: number
-    error?: string
-  }
   // Live item-level progress for whichever stage is currently running —
   // see PipelineStats.stage_progress. Empty between updates/when idle.
   stage_progress?: {

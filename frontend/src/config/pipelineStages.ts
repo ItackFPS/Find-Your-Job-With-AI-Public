@@ -17,23 +17,6 @@ import i18n from '../i18n'
 // silently returning undefined at every call site.
 // ---------------------------------------------------------------------------
 
-/** Whether the optional AI eligibility stage ran in this run (P-016). */
-export function eligibilityRan(s: RunStats): boolean {
-  return s.llm_eligibility?.ran ?? Boolean(s.use_ai)
-}
-
-/** Whether the optional AI enrichment stage (phase 2) ran or runs in this run. */
-export function phase2Ran(s: RunStats): boolean {
-  return Boolean(s.use_ai) || (s.phase2?.total ?? 0) > 0
-}
-
-/** Whether a stage row is shown: the optional AI stages only when they ran or run (issue #345). */
-export function stageShown(key: string, s: RunStats): boolean {
-  if (key === 'llm_eligibility') return eligibilityRan(s)
-  if (key === 'phase2') return phase2Ran(s)
-  return true
-}
-
 export interface PipelineStageDef {
   key: string
   /** Noun-phrase title for a funnel row (e.g. "Requirements Gate"). */
@@ -71,28 +54,10 @@ const STAGE_SPECS: StageSpec[] = [
     key: 'requirements_gate', unit: 'jobs',
     input: s => s.requirements_gate_input, done: s => s.requirements_gate_passed,
   },
-  // Optional, AI-enabled-only gate (src/ai/eligibility.py) that runs after
-  // the deterministic requirements gate and before scoring — see
-  // EligibilityGate.run_stage. Always carries real (non-undefined) counts
-  // on a completed run: the backend defaults llm_eligibility_input/passed to
-  // the requirements-gate survivor count even when the stage is skipped
-  // (disabled in config, or --ai not passed), the same "always populated"
-  // convention hard_filter_*/requirements_gate_* already follow.
-  // A stage that did not run shows "–", not "N / N" (P-016, Phase B B7-C): the run records
-  // llm_eligibility.ran; a run recorded before that ran it only when AI was on.
-  {
-    key: 'llm_eligibility', unit: 'jobs',
-    input: s => (eligibilityRan(s) ? s.llm_eligibility_input : undefined),
-    done: s => (eligibilityRan(s) ? s.llm_eligibility_passed : undefined),
-  },
   {
     key: 'score', unit: 'jobs',
-    // what scoring receives: the jobs both eligibility gates passed on
-    input: s => s.llm_eligibility_passed ?? s.requirements_gate_passed, done: s => s.scored,
-  },
-  {
-    key: 'phase2', unit: 'jobs',
-    input: s => s.phase2?.total, done: s => s.phase2?.completed,
+    // what scoring receives: the jobs the requirements gate passed on
+    input: s => s.requirements_gate_passed, done: s => s.scored,
   },
   {
     key: 'semantic', unit: 'jobs',

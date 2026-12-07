@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
-// 2.0 ships without AI controls (ADR 0028, D3). The backend and the `use_ai` API stay for 2.1,
-// but no screen may set it: an AI run without a configured model would silently do nothing.
+// The AI stages were removed. The run endpoint still accepts and ignores an old `use_ai` body,
+// but no screen may send one, and there is no /ai/ API left to call.
 const sources = import.meta.glob('../../**/*.{ts,tsx}', {
   query: '?raw', import: 'default', eager: true,
 }) as Record<string, string>

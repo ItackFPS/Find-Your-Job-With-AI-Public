@@ -61,9 +61,6 @@ async function showAndEmit(...events: PipelineEvent[]) {
   return source
 }
 
-// The fixture run has AI off (`runStats`). The stats below never set the AI flag itself: the
-// NoAiControls guard scans this folder for it.
-
 // The right-hand count of a stage row, found by its label.
 const rowCount = (label: string) => screen.getByText(label).nextElementSibling?.textContent
 
@@ -76,27 +73,13 @@ describe('Recherches live run view', () => {
     expect(calls.filter(c => c.startsWith('GET /pipeline/runs/'))).toEqual([])
   })
 
-  it('hides the AI stages when AI is off', async () => {
+  it('shows no AI stage', async () => {
     await showAndEmit(event({ stage: 'score' }))
     expect(await screen.findByText('Notation')).toBeInTheDocument()
-    expect(screen.getByText('Contrôle des exigences')).toBeInTheDocument()
+    expect(rowCount('Contrôle des exigences')).toBe('640 / 700')
+    expect(rowCount('Notation')).toBe('en cours…')
     expect(screen.queryByText('Contrôle d’éligibilité (IA)')).toBeNull()
     expect(screen.queryByText('Compréhension IA')).toBeNull()
-  })
-
-  it('shows the AI stages when AI is on', async () => {
-    // Both AI stages ran: the eligibility check says so, and phase 2 has offers to read.
-    await showAndEmit(event({ stage: 'score' }, { llm_eligibility: { ran: true }, phase2: { total: 10, completed: 3 } }))
-    expect(await screen.findByText('Contrôle d’éligibilité (IA)')).toBeInTheDocument()
-    expect(screen.getByText('Compréhension IA')).toBeInTheDocument()
-  })
-
-  it('a hidden current stage keeps the earlier rows done', async () => {
-    await showAndEmit(event({ stage: 'llm_eligibility' }, { requirements_gate_input: 700, requirements_gate_passed: 640 }))
-    await screen.findByText('Contrôle des exigences')
-    expect(rowCount('Contrôle des exigences')).toBe('640 / 700')
-    expect(rowCount('Notation')).toBe('–')
-    expect(screen.queryByText('Contrôle d’éligibilité (IA)')).toBeNull()
   })
 
   it('a run interrupted while watched reads in French', async () => {

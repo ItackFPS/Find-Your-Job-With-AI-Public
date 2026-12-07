@@ -12,7 +12,6 @@ const EARLIER = '2026-10-20T09:12:00+00:00'
 export const runStats: RunStats = {
   collected: 1240, validated: 1198, deduplicated: 1010, filtered: 640,
   hard_filter_input: 1010, hard_filter_passed: 700, requirements_gate_input: 700, requirements_gate_passed: 640,
-  llm_eligibility_input: 640, llm_eligibility_passed: 640, llm_eligibility_rejected: 0,
   scored: 640, semantically_matched: 640, personalized: 640, duration_seconds: 312,
   by_source: {
     bundesagentur: { collected: 300, accepted: 120, errors: 0, status: 'completed', reason: null },
@@ -24,7 +23,7 @@ export const runStats: RunStats = {
   by_work_mode: { remote: 300, hybrid: 200, onsite: 510 },
   errors: [],
   profile_hash: 'p1', model_name: 'paraphrase-multilingual-MiniLM-L12-v2', scoring_config_hash: 's1',
-  current_stage: 'completed', use_ai: false,
+  current_stage: 'completed',
 }
 
 export const pipelineRun: PipelineRun = {
@@ -103,7 +102,7 @@ export const profile: Profile = {
   experience: { preferred_levels: ['junior'], max_years: 3, excluded_seniority: ['senior'] },
   languages: ['French', 'English'], freshness_days: 30, max_education: 'bac+5',
   matching: { education_hard_constraint: false, education_preferred_penalty: 0.1, principal_skill_gate: true,
-    mandatory_central_skill_gate: true, llm_extraction_enabled: false },
+    mandatory_central_skill_gate: true },
   looking_for: 'Un poste de développeur backend.',
 }
 

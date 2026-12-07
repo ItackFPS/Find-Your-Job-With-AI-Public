@@ -25,14 +25,10 @@ function baseStats(overrides: Partial<RunStats> = {}): RunStats {
 }
 
 describe('PIPELINE_STAGES', () => {
-  it('includes llm_eligibility between requirements_gate and score', () => {
+  it('has no AI stages', () => {
     const keys = PIPELINE_STAGES.map(s => s.key)
-    const rgIndex = keys.indexOf('requirements_gate')
-    const eligIndex = keys.indexOf('llm_eligibility')
-    const scoreIndex = keys.indexOf('score')
-    expect(eligIndex).toBeGreaterThan(-1)
-    expect(eligIndex).toBeGreaterThan(rgIndex)
-    expect(eligIndex).toBeLessThan(scoreIndex)
+    expect(keys).not.toContain('llm_eligibility')
+    expect(keys).not.toContain('phase2')
   })
 
   it('has no duplicate stage keys', () => {
@@ -45,26 +41,8 @@ describe('PIPELINE_STAGES', () => {
     // module's docstring. Update both places together if the order changes.
     expect(PIPELINE_STAGES.map(s => s.key)).toEqual([
       'collect', 'validate', 'deduplicate', 'filter', 'requirements_gate',
-      'llm_eligibility', 'score', 'phase2', 'semantic', 'personalize',
+      'score', 'semantic', 'personalize',
     ])
-  })
-
-  it("llm_eligibility's input/done accessors read the matching RunStats fields when the stage ran", () => {
-    const stage = findPipelineStage('llm_eligibility')!
-    const stats = baseStats({ llm_eligibility_input: 120, llm_eligibility_passed: 97, llm_eligibility: { ran: true } })
-    expect(stage.input(stats)).toBe(120)
-    expect(stage.done(stats)).toBe(97)
-  })
-
-  it('a skipped eligibility stage shows nothing, not "N / N" (P-016, Phase B B7-C)', () => {
-    const stage = findPipelineStage('llm_eligibility')!
-    const skipped = baseStats({ llm_eligibility_input: 206, llm_eligibility_passed: 206, llm_eligibility: { ran: false } })
-    expect(stage.input(skipped)).toBeUndefined()
-    expect(stage.done(skipped)).toBeUndefined()
-    // a run recorded before "ran" existed: it ran only with AI on
-    const old = baseStats({ llm_eligibility_input: 206, llm_eligibility_passed: 206, use_ai: false })
-    expect(stage.input(old)).toBeUndefined()
-    expect(stage.input({ ...old, use_ai: true })).toBe(206)
   })
 
   it('validation receives the collected offers plus the carried ones (issue #345 F1a)', () => {
@@ -78,13 +56,11 @@ describe('PIPELINE_STAGES', () => {
     expect(stage.input(baseStats({ collected: 1240, validated: 1198 }))).toBe(1240)
   })
 
-  it('scoring counts what the eligibility gates passed on, not the hard filter output', () => {
+  it('scoring counts what the requirements gate passed on, not the hard filter output', () => {
     const stage = findPipelineStage('score')!
-    const run = baseStats({ hard_filter_passed: 259, requirements_gate_passed: 174, llm_eligibility_passed: 174, scored: 174 })
+    const run = baseStats({ hard_filter_passed: 259, requirements_gate_passed: 174, scored: 174 })
     expect(stage.input(run)).toBe(174)
     expect(stage.done(run)).toBe(174)
-    // before the eligibility stage has reported, the requirements gate's survivors
-    expect(stage.input(baseStats({ hard_filter_passed: 259, requirements_gate_passed: 170 }))).toBe(170)
   })
 
   it('every stage input/done accessor runs without throwing on minimal stats', () => {
@@ -108,7 +84,7 @@ describe('findPipelineStage', () => {
 
 describe('stageLabel', () => {
   it('returns the activity-phrase label for a known stage', () => {
-    expect(stageLabel('llm_eligibility')).toBe('Vérification de l’éligibilité (IA)')
+    expect(stageLabel('score')).toBe('Notation des offres')
     expect(stageLabel('requirements_gate')).toBe('Vérification des exigences')
   })
 

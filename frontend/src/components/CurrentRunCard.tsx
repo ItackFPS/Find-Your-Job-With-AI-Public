@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { RunStats, SourceStats } from '../api/client'
-import { PIPELINE_STAGES, stageShown, type PipelineStageDef } from '../config/pipelineStages'
+import { PIPELINE_STAGES, type PipelineStageDef } from '../config/pipelineStages'
 import { stageLabel, type ConnectionState, type ActivityEntry } from '../hooks/usePipelineEvents'
 import { formatDuration, formatDateTime, runWallSeconds } from '../utils'
 import { Card } from './Card'
@@ -180,17 +180,8 @@ export function ConnectionBadge({ connection }: { connection: ConnectionState })
   return <span style={{ fontSize: 'var(--font-size-xs)', fontWeight: 'var(--font-weight-semibold)', color: m.color }}>{m.label}</span>
 }
 
-// Phase 2 keeps its own richer bar (percent + elapsed_seconds already
-// computed server-side in stats.phase2) — this is the "currently running"
-// header bar shown above the funnel; the funnel below additionally shows
-// Phase 2 as one row among all stages via the generic stage_progress path.
+// The "currently running" header bar shown above the funnel.
 function StageProgress({ stage, stats }: { stage: string; stats: RunStats }) {
-  const p2 = stats.phase2
-  if (stage === 'phase2' && p2 && typeof p2.total === 'number' && p2.total > 0) {
-    const completed = p2.completed ?? 0
-    const pct = Math.min(100, Math.round((completed / p2.total) * 100))
-    return <ProgressBar value={pct} label={`${completed.toLocaleString()} / ${p2.total.toLocaleString()}`} rightLabel={`${pct}%`} />
-  }
   const live = stats.stage_progress
   if (live && live.stage === stage && typeof live.total === 'number' && live.total > 0) {
     const processed = live.processed ?? 0
@@ -255,12 +246,9 @@ function StageFunnelLive({ stats, currentStage, runStatus }: { stats: RunStats; 
   const effectiveStage = currentStage || stats.stage_progress?.stage || ''
   const currentIndex = PIPELINE_STAGES.findIndex(d => d.key === effectiveStage)
   const allDone = runStatus === 'completed'
-  // The index is taken on the full list and rows are hidden only here: a hidden current stage
-  // (the AI eligibility check is always reported, even with AI off) keeps the rows before it done.
   return (
     <div>
       {PIPELINE_STAGES.map((def, i) => {
-        if (!stageShown(def.key, stats)) return null
         const status: 'done' | 'running' | 'pending' = allDone
           ? 'done'
           : currentIndex < 0 ? 'pending' : i < currentIndex ? 'done' : i === currentIndex ? 'running' : 'pending'

@@ -79,13 +79,4 @@ describe('Dashboard — one screen (#345 F1b)', () => {
     const line = await screen.findByRole('link', { name: '⟳ Recherche en cours…' })
     expect(line).toHaveAttribute('href', '/pipeline')
   })
-
-  it('a hidden AI stage is not named on the Dashboard', async () => {
-    routes['/dashboard'] = { latest_run: latest, total_jobs_in_db: 5321, is_running: true, current_run_id: 'run-2' }
-    // The fixture run has AI off.
-    liveEvent = event({ stage: 'llm_eligibility' })
-    show()
-    expect(await screen.findByRole('link', { name: '⟳ Recherche en cours…' })).toHaveAttribute('href', '/pipeline')
-    expect(document.body.textContent).not.toContain('Vérification de l’éligibilité (IA)')
-  })
 })

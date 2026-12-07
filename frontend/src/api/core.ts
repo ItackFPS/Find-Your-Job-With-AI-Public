@@ -174,8 +174,8 @@ export const getHealth = (): Promise<Health> =>
 
 export const getDashboard = () => api.get<Dashboard>('/dashboard').then(r => r.data)
 
-export const startRun = (useAi = false) =>
-  api.post<{ run_id: string; status: string }>('/pipeline/run', { use_ai: useAi }).then(r => r.data)
+export const startRun = () =>
+  api.post<{ run_id: string; status: string }>('/pipeline/run').then(r => r.data)
 
 export const getRun = (id: string) => api.get<PipelineRun>(`/pipeline/runs/${id}`).then(r => r.data)
 export const listRuns = (limit = 20) =>

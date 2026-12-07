@@ -4,7 +4,6 @@ import { countJobs, getDashboard, startRun } from '../api/client'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import { LoadingState, GettingStarted, TodayCard } from '../components'
-import { stageShown } from '../config/pipelineStages'
 import { usePipelineEvents, stageLabel } from '../hooks/usePipelineEvents'
 
 export default function Dashboard() {
@@ -58,9 +57,7 @@ export default function Dashboard() {
   // The latest run in the payload is always a completed one, so only the live event or the server's
   // run slot says a search is running.
   const isAlreadyRunning = liveRunning || d.is_running
-  // The stage is named only when the run's detailed view would show it (a hidden AI stage is not).
-  const runningStage = liveRunning && liveEvent.stage && stageShown(liveEvent.stage, liveEvent.stats)
-    ? stageLabel(liveEvent.stage) : null
+  const runningStage = liveRunning && liveEvent.stage ? stageLabel(liveEvent.stage) : null
   // The backend refuses a run while another run holds the slot (issue #279).
   const runBlocked = runPending || isAlreadyRunning
 
