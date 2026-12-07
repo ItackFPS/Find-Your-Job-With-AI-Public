@@ -31,7 +31,7 @@ export default function App() {
     <div style={{ minHeight: '100vh', display: 'flex' }}>
       {!inSetup && <Sidebar />}
 
-      <main style={{ flex: 1, padding: '1.5rem 2.5rem', width: '100%', boxSizing: 'border-box' }}>
+      <main style={{ flex: 1, minWidth: 0, padding: '1.5rem 2.5rem', width: '100%', boxSizing: 'border-box' }}>
         <Routes>
           <Route path="/welcome" element={<Onboarding />} />
           <Route path="/" element={<Dashboard />} />
