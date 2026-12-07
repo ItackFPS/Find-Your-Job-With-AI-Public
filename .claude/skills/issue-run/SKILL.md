@@ -15,7 +15,7 @@ Design and the owner's conditions C1–C5: `docs/automation/DESIGN.md`. Project 
 `CLAUDE.md` (wins on conflict). Always **all questions first, then the plan**.
 
 **Review scales with size** (owner, 2026-12-03 and 2026-12-04; design
-`docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`):
+`docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`, in git history):
 
 | Size | Definition | Plan + Red Team plan review | Red Team implementation review |
 |---|---|---|---|

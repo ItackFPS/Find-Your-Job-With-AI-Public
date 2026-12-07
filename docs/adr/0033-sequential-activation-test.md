@@ -8,7 +8,7 @@ parameters.
 ADR 0019 requires, before activation can be enabled, false activation ≤ 5 % of 180-day histories at a
 true win rate of 0.5. Its G3 was a fixed posterior, P(challenger win rate > ½) ≥ 0.95. The rule is
 evaluated after every session, so that threshold is tested again and again: the L3 simulator
-(`docs/reports/2026-11-05-l3-simulator.md`) measured up to 21.6 % false activation, and noted that only
+(`docs/reports/2026-11-05-l3-simulator.md`, in git history) measured up to 21.6 % false activation, and noted that only
 "a sequential test (an error budget spent across looks), or keeping activation off" remained.
 
 Owner decision D2 (2026-11-14): personalised ranking activates automatically, without user approval,
@@ -50,4 +50,4 @@ strategy, not invented.
   these synthetic volumes it will rarely trigger; production ranking is unchanged until it does. The
   parameters are re-derived once real AD-6 volumes exist; a guard that compares LB with a fixed bar
   rather than with PF's posterior is the first candidate to recover power.
-- Simulator results: `docs/reports/2026-11-15-sequential-activation.md`.
+- Simulator results: `docs/reports/2026-11-15-sequential-activation.md`, in git history.

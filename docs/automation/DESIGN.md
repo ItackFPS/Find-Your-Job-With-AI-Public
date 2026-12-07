@@ -120,7 +120,7 @@ Ready to push, Done, Blocked, Rejected / Won't fix.
    brief's ordering: security > critical bug > high-impact bug > regression > bug > perf >
    feature > docs).
 2. **Small issues batched, Medium/Big one at a time**, review scaled by size (owner, 2026-12-04;
-   `docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`).
+   `docs/superpowers/specs/2026-12-04-issue-run-faster-design.md`, in git history).
    **Investigate** it (implementer, in a detached `fyj-<n>`
    worktree from `origin/main`): reproduce, root cause, owner questions. No plan yet.
 3. **Ask everything once** (amended 2026-12-02 at the owner's request): all owner questions of

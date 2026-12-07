@@ -9,7 +9,7 @@ The personal learning module (`src/learning`) fitted a personal preference model
 monitor (ADR 0019), and from 2026-11-15 used an anytime-valid sequential test (ADR 0033). It also drew
 the Découverte (S4) slots. The rule was safe: worst false activation 4.9 %. It was also ineffective: on
 synthetic volumes, a 0.70 challenger activated in at most 1.8 % of histories within 90 days
-(`docs/reports/2026-11-15-sequential-activation.md`). Earlier work found no design that was both valid
+(`docs/reports/2026-11-15-sequential-activation.md`, in git history). Earlier work found no design that was both valid
 and powerful with the evidence one user produces (activation reports of 2026-11-06 and 2026-11-07).
 
 ## Decision
