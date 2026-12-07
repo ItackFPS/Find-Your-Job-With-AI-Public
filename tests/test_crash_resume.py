@@ -1,10 +1,10 @@
 """Crash restart and checkpoint resume (update plan F2.5, §C7 "Recovery").
 
 The agent's backend is killed (TerminateProcess / SIGKILL: no cleanup, no cooperative stop) in the
-middle of a scheduled HelloWork scan driven by a fake collector. A new "backend" on the same
-database then runs the startup recovery the real one runs (src/api/app.py ``_lifespan``) and its
-scheduler: the scan must resume from its checkpoint as the same logical scan, without duplicate
-jobs, and the scheduler must catch up at most one missed run however long the app was down.
+middle of a HelloWork scan driven by a fake collector. A new "backend" on the same database then
+runs the startup recovery the real one runs (src/api/app.py ``_lifespan``), and resuming the source
+(issue #344: nothing starts on its own) must continue the scan from its checkpoint as the same
+logical scan, once, without duplicate jobs.
 """
 
 from __future__ import annotations
@@ -74,7 +74,9 @@ staging = HelloWorkStagingStorage(db_path=db)
 staging.init_db()
 staging.recover_stale_scans()
 scanner = HelloWorkScanner(config={"metier_slugs": SLUGS}, staging=staging)
-SchedulerService(db_path=db, config_dir=config_dir, handlers={"hellowork": HelloWorkHandler(scanner)}).start()
+scheduler = SchedulerService(db_path=db, config_dir=config_dir, handlers={"hellowork": HelloWorkHandler(scanner)})
+scheduler.start()
+scheduler.trigger_manual("hellowork_daily")
 time.sleep(600)
 """
 
@@ -103,7 +105,8 @@ def test_a_scan_killed_mid_run_resumes_from_its_checkpoint_without_duplicates(tm
     (config_dir / "schedules.yaml").write_text(SCHEDULES, encoding="utf-8")
     _kill_mid_scan(tmp_path, db, config_dir)
 
-    # The machine was off for three days (a reboot after the crash, then a long weekend).
+    # The machine was off for three days: nothing catches up on its own; resuming continues the
+    # killed scan once.
     later = datetime.now(UTC) + timedelta(days=3)
     seen_skips: list[set[str]] = []
 
@@ -138,13 +141,11 @@ def test_a_scan_killed_mid_run_resumes_from_its_checkpoint_without_duplicates(tm
                                  handlers={"hellowork": HelloWorkHandler(scanner)}, clock=lambda: later)
     scheduler.start()
     try:
+        assert scheduler.resume_source("hellowork") is not None
         deadline = time.monotonic() + 60
         while not seen_skips or scanner.is_scanning():
             assert time.monotonic() < deadline, "the scheduler never resumed the scan"
             time.sleep(0.05)
-        scheduler.join_dispatches(30)
-        for _ in range(5):                       # later ticks of the same (catch-up) day
-            scheduler._tick()
         scheduler.join_dispatches(30)
     finally:
         scheduler.stop()
@@ -158,6 +159,6 @@ def test_a_scan_killed_mid_run_resumes_from_its_checkpoint_without_duplicates(tm
     assert staging.get_scan_checkpoint() is None
     executions = conn.execute(
         "SELECT status, trigger FROM schedule_executions ORDER BY started_at").fetchall()
-    # before the crash: the killed run (recovered as interrupted); after: ONE catch-up run, not three
-    assert [tuple(e) for e in executions] == [("interrupted", "startup"), ("completed", "startup")]
+    # before the crash: the killed run (recovered as interrupted); after: the one resumed run
+    assert [tuple(e) for e in executions] == [("interrupted", "manual"), ("completed", "resume")]
     staging.close()

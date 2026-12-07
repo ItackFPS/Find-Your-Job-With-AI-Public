@@ -220,29 +220,25 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         application.state.hellowork_scanner = None
         logger.warning("HelloWork: failed to initialise scanner — disabled: %s", exc)
 
-    # -- Generic scheduler (always starts; dispatches per config/schedules.yaml) --
+    # -- Scheduler: a manual dispatcher (issue #344: nothing runs on its own) --
     handlers: dict[str, SourceHandler] = {}
     if hw_scanner is not None:
         handlers["hellowork"] = HelloWorkHandler(scanner=hw_scanner)
-    # The main pipeline runs daily too (pipeline_daily, issue #76): it collects the
-    # official/public sources in the background.
+    # The main pipeline is a handler too (pipeline_daily, issue #76): the user's searches and the
+    # search that follows a completed scan are recorded on its schedule.
     handlers[PIPELINE_SOURCE_ID] = PipelineHandler(
         runner=application.state.runner, db_path=db_path, shutdown_event=scanner_shutdown_event,
     )
-    from src.app_settings import background_settings
-
     scheduler = SchedulerService(
         db_path=db_path,
         config_dir=config_dir,
         handlers=handlers,
         pipeline_runner=application.state.runner,
-        # Daily runs at the user's local time, switchable (issue #80).
-        background=lambda: background_settings(Path(application.state.settings_path)),
     )
 
     scheduler.start()
     application.state.scheduler = scheduler
-    if erasure.pending(db_path):  # BLOCKED erasure: no scheduled run until it completes
+    if erasure.pending(db_path):  # BLOCKED erasure: no scan starts until it completes
         scheduler.pause_all()
 
     # -- Embedding model: downloaded at start when missing (issue #344, owner Q10) --

@@ -9,9 +9,9 @@ It no longer holds a choice for the *unofficial* sources (Indeed, HelloWork): is
 2026-12-05/06, ADR 0037) made every configured source collected. The ``unofficial_sources*`` keys an
 older install wrote stay in the file, unread.
 
-And the background collection (``background``, issue #80, owner decision R-Q3): ``enabled``
-(default on) stops every automatic scan and search when false; ``daily_time`` ("HH:MM", local
-time, default 08:00) is when each day's automatic runs become due (src/scheduler/service.py).
+It no longer holds the background collection either: issue #344 (owner Q9, "Manual searches only")
+removed every automatic run, so the ``background`` key (``enabled``, ``daily_time``) an older
+install wrote stays in the file, unread.
 
 Categories (default on: the two a user would not want to miss):
 
@@ -96,20 +96,6 @@ def update_notification_settings(path: Path, changes: Mapping[str, Any]) -> dict
     return merged
 
 
-BACKGROUND_DEFAULTS: dict[str, Any] = {"enabled": True, "daily_time": "08:00"}
-
-
-def parse_daily_time(value: Any) -> tuple[int, int] | None:
-    """``(hour, minute)`` for a "HH:MM" string in 00:00..23:59, else None."""
-    if not isinstance(value, str):
-        return None
-    parts = value.strip().split(":")
-    if len(parts) != 2 or not all(p.isdigit() and 1 <= len(p) <= 2 for p in parts):
-        return None
-    hour, minute = int(parts[0]), int(parts[1])
-    return (hour, minute) if 0 <= hour <= 23 and 0 <= minute <= 59 else None
-
-
 def onboarding_state(path: Path | None, profile_saved: bool) -> dict[str, Any]:
     """The first-run setup: ``{"started", "step", "completed", "profile_saved"}``. Once begun, its
     stored state decides. Before that, an install with a saved profile counts as set up (an
@@ -153,41 +139,3 @@ def update_onboarding(path: Path, changes: Mapping[str, Any], profile_saved: boo
         tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
         os.replace(tmp, path)
     return onboarding_state(path, profile_saved)
-
-
-def background_settings(path: Path | None) -> dict[str, Any]:
-    """``{"enabled": bool, "daily_time": "HH:MM"}``: the stored values, else the defaults (a
-    missing or unreadable file, or an invalid value, reads as the default)."""
-    stored = _read(path).get("background") if path is not None else None
-    stored = stored if isinstance(stored, dict) else {}
-    enabled = stored.get("enabled")
-    parsed = parse_daily_time(stored.get("daily_time"))
-    return {
-        "enabled": enabled if isinstance(enabled, bool) else BACKGROUND_DEFAULTS["enabled"],
-        "daily_time": f"{parsed[0]:02d}:{parsed[1]:02d}" if parsed else BACKGROUND_DEFAULTS["daily_time"],
-    }
-
-
-def update_background_settings(path: Path, changes: Mapping[str, Any]) -> dict[str, Any]:
-    """Apply ``changes`` (``enabled``: bool, ``daily_time``: "HH:MM") and return the settings.
-    Raises ValueError for an unknown key or an invalid value; nothing is written then. Other
-    settings in the file are kept."""
-    unknown = sorted(set(changes) - set(BACKGROUND_DEFAULTS))
-    if unknown:
-        raise ValueError(f"unknown background settings: {', '.join(unknown)}")
-    if "enabled" in changes and not isinstance(changes["enabled"], bool):
-        raise ValueError("enabled takes true or false")
-    if "daily_time" in changes:
-        parsed = parse_daily_time(changes["daily_time"])
-        if parsed is None:
-            raise ValueError("daily_time takes a time of day as HH:MM, from 00:00 to 23:59")
-        changes = {**changes, "daily_time": f"{parsed[0]:02d}:{parsed[1]:02d}"}
-    with _lock:
-        data = _read(path)
-        merged = {**background_settings(path), **changes}
-        data["background"] = merged
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
-        os.replace(tmp, path)
-    return merged

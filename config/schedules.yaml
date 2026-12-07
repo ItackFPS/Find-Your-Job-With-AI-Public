@@ -1,68 +1,45 @@
 # Scheduler configuration for Find Your Job With AI.
 #
-# Each entry defines one scheduled background job.
-# The scheduler reads this file on startup and upserts definitions into SQLite.
+# Each entry defines one schedule the backend can dispatch. The scheduler reads this
+# file on startup and upserts definitions into SQLite.
 #
-# Every configured source is collected (issue #344, ADR 0037): no choice in
-# data/settings.json turns HelloWork off; remove its entry in config/sources.yaml
-# to stop it. "Scan now" on the dashboard always works.
+# Manual searches only (issue #344, owner decision; ADR 0037): nothing runs on its own.
+# A search starts when you click "Lancer la recherche"; the HelloWork scan starts when
+# that search ends, and a completed scan starts one follow-up search that adds its
+# offers. To stop HelloWork entirely, remove its entry in config/sources.yaml.
 #
-# startup_policy options:
-#   run_once_per_day  — trigger a run on backend startup if no successful run
-#                       has occurred today (UTC midnight boundary).
-#                       Also re-triggers automatically when a UTC day rolls over
-#                       while the backend is running.
-#   when_opted_in     — read as run_once_per_day (the user's choice was removed, issue #344).
-#   when_profile_saved — run_once_per_day once the user saved their own profile
-#                       (config/profile.local.yaml); disabled before.
-#   disabled          — never run automatically (manual trigger only).
+# startup_policy is informational: no code reads it any more. Keep it "disabled".
 #
-# Rate limits (F6.4): a scan stopped on the source's first 429 waits out a cooldown
-# (1 h, doubled per consecutive rate-limited attempt, at most 24 h), then resumes from
-# its checkpoint, more slowly at first. It is not a failure and uses no retry.
+# A scan stopped by a backend shutdown/restart, a pause or a source's 429 keeps its
+# checkpoint; the next scan of that source continues it (after the 429's cooldown).
+# A failed run is not retried: start it again.
+# enabled: false stops even manual runs of that entry.
+# retry_max / retry_delay_seconds are kept for compatibility and are not used.
 #
-# Retries (per UTC day, see src/scheduler/service.py):
-#   retry_max            — automatic retries allowed after a FAILED attempt
-#                          (0 = none until the next UTC day).
-#   retry_delay_seconds  — wait before the first retry; doubles for each
-#                          further failure (capped at 6 h).
-#   A scan stopped by a backend shutdown/restart is "interrupted", not failed:
-#   it resumes from its checkpoint on the next start and uses no retry.
-#   A manual "run now" always runs.
-#
-# Timezones: all scheduling uses UTC.  The "day" boundary is UTC midnight.
+# Ids are fixed: pipeline_daily is required by src/upgrade/config_migration.py and by
+# the execution history stored in the database.
 
 schedules:
   - id: pipeline_daily
     source_id: pipeline
-    label: "Daily search"
+    label: "Search"
     enabled: true
-    # The main pipeline: collects the official/public sources (and any unofficial
-    # source the user chose), then filters and scores. Once per UTC day; after days
-    # with the app closed, one run catches up. It waits while a scan runs, and a
-    # completed scan starts it through this schedule (issue #76).
-    startup_policy: when_profile_saved
-    retry_max: 1                       # one automatic retry after a failure
+    # The main pipeline: collects every configured source, then filters and scores.
+    # Your searches and the follow-up search after a completed scan are recorded here
+    # (issue #76).
+    startup_policy: disabled
+    retry_max: 1
     retry_delay_seconds: 1800
 
   - id: hellowork_daily
     source_id: hellowork
-    label: "HelloWork daily scan"
+    label: "HelloWork scan"
     enabled: true
     # Runs decoupled from the main pipeline run --
     # ~30 minutes for the full metier taxonomy (see src/hellowork/scanner.py
-    # and src/collectors/hellowork.py). The scheduler auto-triggers a
-    # pipeline run after this completes, which snapshots the staged jobs
-    # in ~0s (src/api/runner.py) rather than waiting on a live collection.
-    startup_policy: run_once_per_day
+    # and src/collectors/hellowork.py). The scheduler starts a pipeline run
+    # after this completes, which snapshots the staged jobs in ~0s
+    # (src/api/runner.py) rather than waiting on a live collection.
+    startup_policy: disabled
     retry_max: 0
     retry_delay_seconds: 300
-
-  # Future entries (uncomment and implement the corresponding handler):
-  # - id: indeed_daily
-  #   source_id: indeed
-  #   label: "Indeed daily scan"
-  #   enabled: false
-  #   startup_policy: run_once_per_day
-  #   retry_max: 0
-  #   retry_delay_seconds: 300

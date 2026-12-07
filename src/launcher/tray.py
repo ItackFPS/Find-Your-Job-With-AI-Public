@@ -172,8 +172,7 @@ class TrayApp:
         self.launcher.open_window()
 
     def pause_scans(self, *_args: object) -> None:
-        self._scheduler("pause", "Scans paused: running searches stop at their next checkpoint; "
-                                 "none starts until you resume.")
+        self._scheduler("pause", "Scans paused: running scans stop at their next checkpoint.")
 
     def resume_scans(self, *_args: object) -> None:
         self._scheduler("resume", "Scans resumed.")

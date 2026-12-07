@@ -1,4 +1,4 @@
-"""F6.4: a 429 pauses a background scan, it resumes after a cooldown, with no burst after.
+"""F6.4: a 429 pauses a scan; it may resume after a cooldown, with no burst after.
 
 Fake scrapers and HTTP answers only; temporary databases; no real wait (the scanners'
 waits are recorded instead of slept).
@@ -7,7 +7,6 @@ waits are recorded instead of slept).
 from __future__ import annotations
 
 import random
-import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -126,76 +125,7 @@ def test_hellowork_scanner_records_the_cooldown(tmp_path, monkeypatch):
     staging.close()
 
 
-# -- scheduler --------------------------------------------------------------------------------
-
-
-class _Handler:
-    def __init__(self) -> None:
-        self.until: str | None = None
-        self.calls = 0
-
-    def is_running(self) -> bool:
-        return False
-
-    def rate_limited_until(self) -> str | None:
-        return self.until
-
-    def dispatch(self):
-        from src.scheduler.service import DispatchResult
-
-        self.calls += 1
-        return DispatchResult(run_ref=str(uuid.uuid4()), completed=False, rate_limited=True)
-
-
-def test_scheduler_waits_out_the_cooldown_and_counts_no_failure(tmp_path):
-    from src.scheduler.service import SchedulerService
-    from src.scheduler.storage import SchedulerStorage
-
-    db = str(tmp_path / "sched.db")
-    storage = SchedulerStorage(db)
-    storage.init_db()
-    storage.upsert_definition({"id": "hw_daily", "source_id": "hellowork", "label": "HelloWork", "enabled": True,
-                               "startup_policy": "when_opted_in", "retry_max": 0, "retry_delay_seconds": 300})
-    storage.close()
-    handler = _Handler()
-    svc = SchedulerService(db_path=db, config_dir=str(tmp_path), handlers={"hellowork": handler})
-
-    svc._tick()
-    svc.join_dispatches(timeout=5)
-    assert handler.calls == 1
-    storage = SchedulerStorage(db)
-    assert [e["status"] for e in storage.list_executions("hw_daily")] == ["interrupted"]
-    storage.close()
-
-    handler.until = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
-    for _ in range(3):
-        svc._tick()
-    svc.join_dispatches(timeout=5)
-    assert handler.calls == 1                                         # cooling down: nothing sent
-
-    handler.until = None                                               # cooldown over
-    svc._tick()
-    svc.join_dispatches(timeout=5)
-    assert handler.calls == 2
-
-
-def test_a_former_when_opted_in_schedule_runs_without_a_choice(tmp_path):
-    """Issue #344 (owner 2026-12-05: unofficial sources "always on"): a stored ``when_opted_in``
-    definition reads as ``run_once_per_day``; no user choice is asked for."""
-    from src.scheduler.service import SchedulerService
-    from src.scheduler.storage import SchedulerStorage
-
-    db = str(tmp_path / "sched.db")
-    storage = SchedulerStorage(db)
-    storage.init_db()
-    storage.upsert_definition({"id": "hw_daily", "source_id": "hellowork", "label": "HelloWork", "enabled": True,
-                               "startup_policy": "when_opted_in", "retry_max": 0, "retry_delay_seconds": 300})
-    storage.close()
-    handler = _Handler()
-    svc = SchedulerService(db_path=db, config_dir=str(tmp_path), handlers={"hellowork": handler})
-    svc._tick(is_startup=True)
-    svc.join_dispatches(timeout=5)
-    assert handler.calls == 1
+# -- app start --------------------------------------------------------------------------------
 
 
 def test_startup_records_no_observed_choice(isolated_app, tmp_path):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -73,9 +74,10 @@ def test_invalid_values_are_refused(client, body):
 
 
 def test_other_settings_are_kept(client, tmp_path):
-    client.put("/api/settings/background", json={"daily_time": "09:30"})
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"background": {"daily_time": "09:30"}}), encoding="utf-8")
     client.put("/api/settings/onboarding", json={"step": 2})
-    assert client.get("/api/settings/background").json()["daily_time"] == "09:30"
+    assert json.loads(settings.read_text(encoding="utf-8"))["background"]["daily_time"] == "09:30"
 
 
 def test_opening_the_setup_on_an_install_already_set_up_keeps_it_finished(client, tmp_path):

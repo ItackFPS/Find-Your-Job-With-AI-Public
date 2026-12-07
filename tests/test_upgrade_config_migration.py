@@ -103,7 +103,7 @@ def test_an_edited_file_keeps_every_edit_and_gains_the_missing_entry(install: Pa
     text = path.read_text(encoding="utf-8")
     after = _load(path)
     assert after["schedules"][0]["id"] == "pipeline_daily"
-    assert after["schedules"][0]["startup_policy"] == "when_profile_saved"
+    assert after["schedules"][0]["startup_policy"] == "disabled"
     assert after["schedules"][1:] == before["schedules"]
     for line in edited.splitlines():
         assert line in text  # comments and values, line by line

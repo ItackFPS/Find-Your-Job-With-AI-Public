@@ -26,6 +26,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from src.scheduler.service import (
+    PIPELINE_SOURCE_ID,
+    DispatchResult,
+    PipelineHandler,
+    SchedulerService,
+)
+from src.scheduler.storage import SchedulerStorage
+from src.storage.runs import RunStorage
+
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -467,121 +476,6 @@ class TestSchedulerService:
             f"    retry_delay_seconds: 300\n"
         )
 
-    def test_startup_triggers_dispatch_when_no_prior_run(
-        self, tmp_db: str, tmp_path: Path
-    ) -> None:
-        """Backend starts with no previous execution → dispatch fires."""
-        self._write_schedules_yaml(tmp_path)
-        handler = _FakeHandler()
-        svc = self._build_service(tmp_db, str(tmp_path), handler)
-        svc.start()
-        time.sleep(0.5)  # let the first tick and dispatch thread finish
-        svc.stop()
-        assert len(handler.dispatch_calls) == 1
-
-    def test_startup_skips_dispatch_when_completed_today(
-        self, tmp_db: str, tmp_path: Path
-    ) -> None:
-        """Backend starts after a scan already completed today → no duplicate."""
-        self._write_schedules_yaml(tmp_path)
-        from src.scheduler.storage import SchedulerStorage
-        storage = SchedulerStorage(db_path=tmp_db)
-        storage.init_db()
-        storage.seed_from_yaml(tmp_path / "schedules.yaml")
-
-        # Insert a completed execution from earlier today
-        today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
-        exec_id = str(uuid.uuid4())
-        conn = storage._get_conn()
-        conn.execute(
-            """INSERT INTO schedule_executions
-               (id, definition_id, trigger, status, attempt, started_at, finished_at)
-               VALUES (?, 'test_daily', 'startup', 'completed', 1, ?, ?)""",
-            (
-                exec_id,
-                (today_start + timedelta(hours=1)).isoformat(),
-                (today_start + timedelta(hours=1, minutes=5)).isoformat(),
-            ),
-        )
-        storage.close()
-
-        handler = _FakeHandler()
-        svc = self._build_service(tmp_db, str(tmp_path), handler)
-        svc.start()
-        time.sleep(0.5)
-        svc.stop()
-
-        assert len(handler.dispatch_calls) == 0  # already ran today
-
-    def test_startup_triggers_when_last_run_was_yesterday(
-        self, tmp_db: str, tmp_path: Path
-    ) -> None:
-        """Backend starts; last successful run was yesterday → dispatch fires."""
-        self._write_schedules_yaml(tmp_path)
-        from src.scheduler.storage import SchedulerStorage
-        storage = SchedulerStorage(db_path=tmp_db)
-        storage.init_db()
-        storage.seed_from_yaml(tmp_path / "schedules.yaml")
-
-        # Insert completed execution from yesterday
-        yesterday = datetime.now(UTC) - timedelta(days=1)
-        exec_id = str(uuid.uuid4())
-        conn = storage._get_conn()
-        conn.execute(
-            """INSERT INTO schedule_executions
-               (id, definition_id, trigger, status, attempt, started_at, finished_at)
-               VALUES (?, 'test_daily', 'startup', 'completed', 1, ?, ?)""",
-            (
-                exec_id,
-                yesterday.isoformat(),
-                (yesterday + timedelta(minutes=5)).isoformat(),
-            ),
-        )
-        storage.close()
-
-        handler = _FakeHandler()
-        svc = self._build_service(tmp_db, str(tmp_path), handler)
-        svc.start()
-        time.sleep(0.5)
-        svc.stop()
-
-        assert len(handler.dispatch_calls) == 1
-
-    def test_startup_triggers_when_offline_multiple_days(
-        self, tmp_db: str, tmp_path: Path
-    ) -> None:
-        """Backend was off for 5 days → exactly ONE dispatch fires, not 5."""
-        self._write_schedules_yaml(tmp_path)
-        from src.scheduler.storage import SchedulerStorage
-        storage = SchedulerStorage(db_path=tmp_db)
-        storage.init_db()
-        storage.seed_from_yaml(tmp_path / "schedules.yaml")
-
-        # Last completed run was 5 days ago
-        five_days_ago = datetime.now(UTC) - timedelta(days=5)
-        exec_id = str(uuid.uuid4())
-        conn = storage._get_conn()
-        conn.execute(
-            """INSERT INTO schedule_executions
-               (id, definition_id, trigger, status, attempt, started_at, finished_at)
-               VALUES (?, 'test_daily', 'startup', 'completed', 1, ?, ?)""",
-            (
-                exec_id,
-                five_days_ago.isoformat(),
-                (five_days_ago + timedelta(minutes=5)).isoformat(),
-            ),
-        )
-        storage.close()
-
-        handler = _FakeHandler()
-        svc = self._build_service(tmp_db, str(tmp_path), handler)
-        svc.start()
-        time.sleep(0.5)
-        svc.stop()
-
-        # Exactly one catch-up scan, not one per missed day
-        assert len(handler.dispatch_calls) == 1
-
     def test_disabled_schedule_never_dispatches(
         self, tmp_db: str, tmp_path: Path
     ) -> None:
@@ -589,7 +483,8 @@ class TestSchedulerService:
         handler = _FakeHandler()
         svc = self._build_service(tmp_db, str(tmp_path), handler)
         svc.start()
-        time.sleep(0.5)
+        with pytest.raises(ValueError):
+            svc.trigger_manual("test_daily")
         svc.stop()
         assert len(handler.dispatch_calls) == 0
 
@@ -601,7 +496,8 @@ class TestSchedulerService:
         handler._running = True  # simulate already running
         svc = self._build_service(tmp_db, str(tmp_path), handler)
         svc.start()
-        time.sleep(0.5)
+        with pytest.raises(RuntimeError):
+            svc.trigger_manual("test_daily")
         svc.stop()
         assert len(handler.dispatch_calls) == 0
 
@@ -614,9 +510,15 @@ class TestSchedulerService:
         from src.scheduler.service import SchedulerService
         svc = SchedulerService(db_path=tmp_db, config_dir=str(tmp_path), handlers={})
         svc.start()
-        time.sleep(0.5)
+        with pytest.raises(ValueError):
+            svc.trigger_manual("test_daily")
         svc.stop()
-        # No crash, no dispatch
+        # No crash, no execution
+        from src.scheduler.storage import SchedulerStorage
+        storage = SchedulerStorage(db_path=tmp_db)
+        storage.init_db()
+        assert storage.list_executions("test_daily") == []
+        storage.close()
 
     def test_dispatch_records_completion(self, tmp_db: str, tmp_path: Path) -> None:
         """After dispatch, the execution row is marked 'completed'."""
@@ -624,7 +526,8 @@ class TestSchedulerService:
         handler = _FakeHandler()
         svc = self._build_service(tmp_db, str(tmp_path), handler)
         svc.start()
-        time.sleep(0.8)  # give dispatch thread time to finish
+        assert svc.trigger_manual("test_daily") is not None
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         from src.scheduler.storage import SchedulerStorage
@@ -635,7 +538,7 @@ class TestSchedulerService:
 
         assert len(execs) >= 1
         assert execs[0]["status"] == "completed"
-        assert execs[0]["trigger"] in ("startup", "scheduled")
+        assert execs[0]["trigger"] == "manual"
         assert execs[0]["run_ref"] is not None  # handler.dispatch() returned a scan_id
 
     def test_dispatch_records_failure(self, tmp_db: str, tmp_path: Path) -> None:
@@ -653,7 +556,8 @@ class TestSchedulerService:
             db_path=tmp_db, config_dir=str(tmp_path), handlers={"test_source": FailingHandler()}
         )
         svc.start()
-        time.sleep(0.8)
+        assert svc.trigger_manual("test_daily") is not None
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         from src.scheduler.storage import SchedulerStorage
@@ -717,10 +621,10 @@ class TestManualTrigger:
         svc, handler = self._setup(tmp_db, tmp_path)
         svc.start()
         try:
-            time.sleep(0.3)  # startup tick should skip (already ran today)
+            time.sleep(0.3)  # start() dispatches nothing
             assert len(handler.dispatch_calls) == 0
 
-            # Manual trigger bypasses the startup policy
+            # A manual trigger runs even though a run completed today
             exec_id = svc.trigger_manual("hw_daily")
             assert exec_id is not None
             time.sleep(0.5)
@@ -804,7 +708,7 @@ class TestConcurrentReservation:
 # ---------------------------------------------------------------------------
 
 class TestTriggerValues:
-    def test_startup_trigger_stored(self, tmp_db: str, tmp_path: Path) -> None:
+    def test_manual_trigger_stored(self, tmp_db: str, tmp_path: Path) -> None:
         (tmp_path / "schedules.yaml").write_text(
             "schedules:\n"
             "  - id: t_daily\n"
@@ -818,19 +722,24 @@ class TestTriggerValues:
         handler = _FakeHandler()
         from src.scheduler.service import SchedulerService
         svc = SchedulerService(db_path=tmp_db, config_dir=str(tmp_path), handlers={"ts": handler})
+        from src.scheduler.storage import SchedulerStorage
         svc.start()
-        time.sleep(0.8)
+        storage = SchedulerStorage(db_path=tmp_db)
+        storage.init_db()
+        assert storage.list_executions("t_daily") == []   # start() stores no execution
+        storage.close()
+
+        assert svc.trigger_manual("t_daily") is not None
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
-        from src.scheduler.storage import SchedulerStorage
         storage = SchedulerStorage(db_path=tmp_db)
         storage.init_db()
         execs = storage.list_executions("t_daily")
         storage.close()
 
-        assert len(execs) >= 1
-        # First-ever run is a startup trigger
-        assert execs[-1]["trigger"] == "startup"
+        assert len(execs) == 1
+        assert execs[0]["trigger"] == "manual"
 
 
 # ---------------------------------------------------------------------------
@@ -952,7 +861,8 @@ class TestAutoPipelineTrigger:
         pipeline = _FakePipelineRunner()
         svc = self._build_service(tmp_db, tmp_path, handler, pipeline)
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         assert len(handler.dispatch_calls) == 1, "scan should have run once"
@@ -979,7 +889,8 @@ class TestAutoPipelineTrigger:
             pipeline_runner=pipeline,
         )
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         assert len(pipeline.start_calls) == 0, "pipeline must NOT start after a failed scan"
@@ -1006,7 +917,8 @@ class TestAutoPipelineTrigger:
             pipeline_runner=pipeline,
         )
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         assert len(pipeline.start_calls) == 0, "pipeline must NOT start when scan returns None"
@@ -1021,7 +933,8 @@ class TestAutoPipelineTrigger:
         pipeline = _FakePipelineRunner(initially_running=True)
         svc = self._build_service(tmp_db, tmp_path, handler, pipeline)
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         # Scan ran, but pipeline was already busy → no extra pipeline start
@@ -1044,7 +957,8 @@ class TestAutoPipelineTrigger:
             pipeline_runner=None,  # not configured
         )
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
         # No crash, scan completed normally
         assert len(handler.dispatch_calls) == 1
@@ -1058,7 +972,8 @@ class TestAutoPipelineTrigger:
         pipeline = _FakePipelineRunner()
         svc = self._build_service(tmp_db, tmp_path, handler, pipeline)
         svc.start()
-        time.sleep(0.8)
+        svc.trigger_manual("hw_daily")
+        svc.join_dispatches(timeout=5)
         svc.stop()
 
         from src.scheduler.storage import SchedulerStorage
@@ -1093,7 +1008,9 @@ def test_a_stored_linkedin_schedule_is_kept_never_dispatched_and_not_listed(tmp_
     storage.close()
     handler = _FakeHandler()
     svc = SchedulerService(db_path=tmp_db, config_dir=str(tmp_path), handlers={"hellowork": handler})
-    svc._tick(is_startup=True)
+    svc.trigger_manual("hw_daily")
+    with pytest.raises(ValueError):
+        svc.trigger_manual("linkedin_daily")                         # no handler
     svc.join_dispatches(timeout=5)
 
     assert len(handler.dispatch_calls) == 1                          # only HelloWork ran
@@ -1105,3 +1022,263 @@ def test_a_stored_linkedin_schedule_is_kept_never_dispatched_and_not_listed(tmp_
         assert storage.list_executions("linkedin_daily") == []        # never dispatched
     finally:
         storage.close()
+
+
+# ---------------------------------------------------------------------------
+# The pipeline schedule and PipelineHandler (issue #76; moved from
+# test_scheduler_pipeline_daily.py when issue #344 removed the automatic runs)
+# ---------------------------------------------------------------------------
+
+class _Clock:
+    def __init__(self, now: datetime) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class _Handler:
+    """A source handler whose runs complete at once; ``running`` simulates a busy source."""
+
+    def __init__(self) -> None:
+        self.dispatch_calls = 0
+        self.running = False
+
+    def is_running(self) -> bool:
+        return self.running
+
+    def dispatch(self) -> DispatchResult:
+        self.dispatch_calls += 1
+        return DispatchResult(run_ref=str(uuid.uuid4()), completed=True)
+
+
+class _IdleRunner:
+    """The pipeline_runner the service consults after a scan (never itself running here)."""
+
+    def __init__(self) -> None:
+        self.direct_starts = 0
+
+    def is_running(self) -> bool:
+        return False
+
+    def start_run(self) -> str:
+        self.direct_starts += 1
+        return str(uuid.uuid4())
+
+
+def _defs(config_dir: Path) -> None:
+    (config_dir / "schedules.yaml").write_text(
+        """schedules:
+  - id: pipeline_daily
+    source_id: pipeline
+    label: Search
+    enabled: true
+    startup_policy: disabled
+    retry_max: 1
+    retry_delay_seconds: 1800
+  - id: scan_daily
+    source_id: scan
+    label: A scan
+    enabled: true
+    startup_policy: disabled
+    retry_max: 0
+    retry_delay_seconds: 300
+""",
+        encoding="utf-8",
+    )
+
+
+def _service(
+    tmp_path: Path,
+    handlers: dict,
+    *,
+    profile_saved: bool = True,
+    clock: _Clock | None = None,
+    runner: _IdleRunner | None = None,
+) -> SchedulerService:
+    _defs(tmp_path)
+    if profile_saved:
+        (tmp_path / "profile.local.yaml").write_text("target_titles: []\n", encoding="utf-8")
+    svc = SchedulerService(
+        db_path=str(tmp_path / "scheduler.db"), config_dir=str(tmp_path), handlers=handlers,
+        pipeline_runner=runner, clock=clock,
+    )
+    storage = SchedulerStorage(str(tmp_path / "scheduler.db"), clock=clock)
+    storage.init_db()
+    storage.seed_from_yaml(tmp_path / "schedules.yaml")
+    storage.close()
+    return svc
+
+
+def _executions(tmp_path: Path, definition_id: str) -> list[dict]:
+    storage = SchedulerStorage(str(tmp_path / "scheduler.db"))
+    try:
+        return storage.list_executions(definition_id=definition_id, limit=50)
+    finally:
+        storage.close()
+
+
+def test_a_completed_scan_starts_the_pipeline_through_its_schedule(tmp_path: Path) -> None:
+    pipeline, scan, runner = _Handler(), _Handler(), _IdleRunner()
+    svc = _service(tmp_path, {PIPELINE_SOURCE_ID: pipeline, "scan": scan}, runner=runner)
+    assert svc.trigger_manual("scan_daily") is not None
+    svc.join_dispatches(timeout=5)
+    svc.join_dispatches(timeout=5)          # the run the scan's completion started
+
+    assert scan.dispatch_calls == 1
+    assert pipeline.dispatch_calls == 1
+    assert runner.direct_starts == 0
+    runs = _executions(tmp_path, "pipeline_daily")
+    assert [(r["trigger"], r["status"]) for r in runs] == [("after_scan", "completed")]
+
+
+def test_a_failed_pipeline_start_leaves_the_scan_completed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pipeline, scan, runner = _Handler(), _Handler(), _IdleRunner()
+    svc = _service(tmp_path, {PIPELINE_SOURCE_ID: pipeline, "scan": scan}, runner=runner)
+    start = svc.trigger_manual
+
+    def schedule_gone(definition_id: str, trigger: str = "manual") -> str | None:
+        if trigger == "after_scan":
+            raise ValueError(f"Schedule {definition_id!r} is disabled")
+        return start(definition_id, trigger)
+
+    monkeypatch.setattr(svc, "trigger_manual", schedule_gone)
+    assert svc.trigger_manual("scan_daily") is not None
+    svc.join_dispatches(timeout=5)
+    assert [r["status"] for r in _executions(tmp_path, "scan_daily")] == ["completed"]
+    assert pipeline.dispatch_calls == 0
+
+
+def test_without_a_pipeline_schedule_a_scan_still_starts_the_runner(tmp_path: Path) -> None:
+    scan, runner = _Handler(), _IdleRunner()
+    svc = _service(tmp_path, {"scan": scan}, runner=runner)
+    assert svc.trigger_manual("scan_daily") is not None
+    svc.join_dispatches(timeout=5)
+    assert runner.direct_starts == 1
+
+
+def test_a_pipeline_run_does_not_start_another(tmp_path: Path) -> None:
+    pipeline, runner = _Handler(), _IdleRunner()
+    svc = _service(tmp_path, {PIPELINE_SOURCE_ID: pipeline}, runner=runner)
+    assert svc.trigger_manual("pipeline_daily") is not None
+    svc.join_dispatches(timeout=5)
+    svc.join_dispatches(timeout=5)
+    assert pipeline.dispatch_calls == 1
+    assert runner.direct_starts == 0
+    assert len(_executions(tmp_path, "pipeline_daily")) == 1
+
+
+class _WaitingHandler(_Handler):
+    """A pipeline handler whose adopted runs end with ``outcome``."""
+
+    def __init__(self, completed: bool = True) -> None:
+        super().__init__()
+        self.completed = completed
+        self.waited: list[str] = []
+
+    def wait(self, run_id: str) -> DispatchResult:
+        self.waited.append(run_id)
+        return DispatchResult(run_ref=run_id, completed=self.completed)
+
+
+def test_a_completed_manual_run_counts_for_the_day(tmp_path: Path) -> None:
+    pipeline = _WaitingHandler()
+    svc = _service(tmp_path, {PIPELINE_SOURCE_ID: pipeline})
+    assert svc.adopt_pipeline_run("run-1") is not None
+    svc.join_dispatches(timeout=5)
+    assert pipeline.waited == ["run-1"]
+    runs = _executions(tmp_path, "pipeline_daily")
+    assert [(r["trigger"], r["status"], r["run_ref"]) for r in runs] == [("manual", "completed", "run-1")]
+    assert pipeline.dispatch_calls == 0
+
+
+def test_a_manual_run_is_not_recorded_without_a_pipeline_schedule(tmp_path: Path) -> None:
+    svc = _service(tmp_path, {"scan": _Handler()})
+    assert svc.adopt_pipeline_run("run-1") is None
+
+
+class _Runner:
+    """A PipelineRunner stand-in: start_run records a run that finishes with ``outcome``
+    once ``release`` is set."""
+
+    def __init__(self, db_path: str, outcome: str = "completed", busy: bool = False,
+                 stats: dict | None = None) -> None:
+        self._db_path = db_path
+        self._outcome = outcome
+        self._stats = stats or {}
+        self._busy = busy
+        self._current: str | None = None
+        self.release = threading.Event()
+        self.release.set()
+
+    def is_running(self) -> bool:
+        return self._busy or self._current is not None
+
+    def current_run_id(self) -> str | None:
+        return self._current
+
+    def start_run(self) -> str:
+        if self._busy:
+            raise RuntimeError("A pipeline run is already in progress")
+        run_id = str(uuid.uuid4())
+        rs = RunStorage(db_path=self._db_path)
+        rs.init_db()
+        rs.create_run(run_id)
+        rs.close()
+        self._current = run_id
+
+        def finish() -> None:
+            self.release.wait(5)
+            rs2 = RunStorage(db_path=self._db_path)
+            if self._outcome == "completed":
+                rs2.complete_run(run_id, self._stats)
+            else:
+                rs2.fail_run(run_id, "boom")
+            rs2.close()
+            self._current = None
+
+        threading.Thread(target=finish, daemon=True).start()
+        return run_id
+
+
+@pytest.mark.parametrize("outcome,completed", [("completed", True), ("failed", False)])
+def test_handler_reports_the_run_outcome(tmp_path: Path, outcome: str, completed: bool) -> None:
+    db = str(tmp_path / "jobs.db")
+    handler = PipelineHandler(runner=_Runner(db, outcome), db_path=db, poll_seconds=0.01)
+    result = handler.dispatch()
+    assert result.run_ref is not None
+    assert (result.completed, result.interrupted) == (completed, False)
+
+
+def test_a_run_that_reached_no_source_is_not_the_days_run(tmp_path: Path) -> None:
+    """Waking up offline at the daily time: the run completes with every source unreachable
+    (the pipeline marks a network outage). It counts as a failed attempt, retried after its
+    backoff, not as the day's run."""
+    db = str(tmp_path / "jobs.db")
+    offline = {"by_source": {"france-travail-web": {"status": "failed", "network_outage": True},
+                             "eures": {"status": "failed", "network_outage": True}}}
+    result = PipelineHandler(runner=_Runner(db, stats=offline), db_path=db, poll_seconds=0.01).dispatch()
+    assert (result.completed, result.interrupted) == (False, False)
+    one_down = {"by_source": {"france-travail-web": {"status": "completed"}, "eures": {"status": "failed"}}}
+    assert PipelineHandler(runner=_Runner(db, stats=one_down), db_path=db, poll_seconds=0.01).dispatch().completed
+
+
+def test_handler_reports_interrupted_on_shutdown(tmp_path: Path) -> None:
+    db = str(tmp_path / "jobs.db")
+    runner = _Runner(db)
+    runner.release.clear()                  # the run never finishes on its own
+    shutdown = threading.Event()
+    handler = PipelineHandler(runner=runner, db_path=db, shutdown_event=shutdown, poll_seconds=0.01)
+    threading.Timer(0.05, shutdown.set).start()
+    result = handler.dispatch()
+    runner.release.set()
+    assert (result.completed, result.interrupted) == (False, True)
+
+
+def test_handler_skips_when_a_run_is_already_in_progress(tmp_path: Path) -> None:
+    db = str(tmp_path / "jobs.db")
+    handler = PipelineHandler(runner=_Runner(db, busy=True), db_path=db, poll_seconds=0.01)
+    assert handler.is_running() is True
+    assert handler.dispatch() == DispatchResult(run_ref=None, completed=False)

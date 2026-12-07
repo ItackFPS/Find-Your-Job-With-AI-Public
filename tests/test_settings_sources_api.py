@@ -2,8 +2,8 @@
 
 * Settings › Sources is gone (issue #344, ADR 0037): ``GET /api/sources/overview`` and
   ``PUT /api/sources/{name}/choice`` answer 404; the breaker routes stay.
-* ``GET /api/scheduler/status`` says, per schedule, whether it runs daily, whether
-  today's run is still due, and when the next one is.
+* The background settings are gone with every automatic run (issue #344, owner Q9):
+  ``/api/settings/background`` answers 404.
 
 Temporary databases, config directories and settings files only.
 """
@@ -13,7 +13,6 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,67 +84,6 @@ def test_sources_overview_and_choice_routes_are_gone(client: TestClient) -> None
     assert client.post("/api/sources/workingnomads/breaker/reset").json()["paused"] is False
 
 
-# ---------------------------------------------------------------------------
-# Scheduler status: daily, due, next run
-# ---------------------------------------------------------------------------
-
-class _Handler:
-    def is_running(self) -> bool:
-        return False
-
-    def dispatch(self):
-        from src.scheduler.service import DispatchResult
-
-        return DispatchResult(run_ref=str(uuid.uuid4()), completed=True)
-
-
-def test_status_says_when_the_next_run_is(tmp_path: Path) -> None:
-    from src.scheduler.service import SchedulerService
-    from src.scheduler.storage import SchedulerStorage
-
-    (tmp_path / "schedules.yaml").write_text(
-        """schedules:
-  - id: scan_daily
-    source_id: scan
-    label: A scan
-    enabled: true
-    startup_policy: run_once_per_day
-    retry_max: 0
-    retry_delay_seconds: 300
-  - id: manual_only
-    source_id: scan
-    label: Manual
-    enabled: true
-    startup_policy: disabled
-    retry_max: 0
-    retry_delay_seconds: 300
-""",
-        encoding="utf-8",
-    )
-    now = datetime(2026, 10, 30, 9, 0, tzinfo=UTC)                  # 10:00 in Paris
-    clock = lambda: now  # noqa: E731
-    storage = SchedulerStorage(str(tmp_path / "s.db"), clock=clock)
-    storage.init_db()
-    storage.seed_from_yaml(tmp_path / "schedules.yaml")
-    storage.close()
-    settings = {"enabled": True, "daily_time": "08:00"}
-    svc = SchedulerService(
-        db_path=str(tmp_path / "s.db"), config_dir=str(tmp_path), handlers={"scan": _Handler()},
-        clock=clock, background=lambda: settings, tz=ZoneInfo("Europe/Paris"),
-    )
-
-    def by_id() -> dict[str, dict]:
-        return {s["id"]: s for s in svc.get_status()["schedules"]}
-
-    assert (by_id()["scan_daily"]["daily"], by_id()["scan_daily"]["due"]) == (True, True)
-    assert by_id()["manual_only"]["daily"] is False
-
-    svc.trigger_manual("scan_daily")
-    svc.join_dispatches(timeout=5)
-    row = by_id()["scan_daily"]
-    assert row["due"] is False
-    assert row["next_run_at"] == "2026-10-31T07:00:00+00:00"       # 08:00 Paris, winter time
-    assert svc.get_status()["background"] == settings
-
-    settings["enabled"] = False
-    assert by_id()["scan_daily"]["daily"] is False
+def test_settings_background_route_is_gone(client: TestClient) -> None:
+    assert client.get("/api/settings/background").status_code == 404
+    assert client.put("/api/settings/background", json={"enabled": False}).status_code in (404, 405)
