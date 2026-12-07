@@ -1,12 +1,10 @@
-"""Start with Windows: one per-user ``Run`` registry value, nothing else.
+"""Start with Windows: the per-user ``Run`` registry value earlier versions could set.
 
-``HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`` needs no administrator
-rights and is what Windows' own "Startup apps" settings page lists and can turn
-off. The value starts the tray app with no window (``tray --window none``): the
-backend and its scheduled scans run, and the dashboard opens from the tray icon.
-
-Only ever changed when the user asks (tray menu or ``python -m src.launcher
-autostart on|off``); the uninstaller turns it off.
+``HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`` held a value that started
+the tray app with no window (``tray --window none``) at sign-in. The app no longer starts
+with Windows (issue #344, owner Q9): nothing sets the value any more. The tray removes this
+installation's value at launch, and the uninstaller runs ``python -m src.launcher
+autostart off``. Another copy's value is never touched.
 """
 
 from __future__ import annotations
@@ -27,15 +25,13 @@ def command(root: Path) -> str:
 
 
 class Autostart:
-    """Read and change the Run value. The registry functions are injectable for tests."""
+    """Read and remove the Run value. The registry functions are injectable for tests."""
 
     def __init__(self, root: Path,
                  read: Callable[[], str | None] | None = None,
-                 write: Callable[[str], None] | None = None,
                  delete: Callable[[], None] | None = None) -> None:
         self.root = root
         self._read = read or _read_value
-        self._write = write or _write_value
         self._delete = delete or _delete_value
 
     @property
@@ -59,9 +55,6 @@ class Autostart:
         except OSError:
             return False
 
-    def enable(self) -> None:
-        self._write(command(self.root))
-
     def disable(self) -> None:
         """Remove the value if it starts this installation; another copy's is left alone."""
         try:
@@ -81,13 +74,6 @@ def _read_value() -> str | None:
     except FileNotFoundError:
         return None
     return str(value)
-
-
-def _write_value(value: str) -> None:
-    import winreg
-
-    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-        winreg.SetValueEx(key, VALUE_NAME, 0, winreg.REG_SZ, value)
 
 
 def _delete_value() -> None:

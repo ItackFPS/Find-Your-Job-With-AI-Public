@@ -87,3 +87,9 @@ def test_sources_overview_and_choice_routes_are_gone(client: TestClient) -> None
 def test_settings_background_route_is_gone(client: TestClient) -> None:
     assert client.get("/api/settings/background").status_code == 404
     assert client.put("/api/settings/background", json={"enabled": False}).status_code in (404, 405)
+
+
+def test_settings_autostart_route_is_gone(client: TestClient) -> None:
+    """Issue #344 (owner Q9): the app never starts with Windows, so Settings cannot turn it on."""
+    assert client.get("/api/settings/autostart").status_code == 404
+    assert client.put("/api/settings/autostart", json={"enabled": True}).status_code in (404, 405)

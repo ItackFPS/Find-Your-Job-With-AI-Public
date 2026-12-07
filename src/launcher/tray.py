@@ -7,9 +7,10 @@ thread. So:
 
 * closing the dashboard window closes only the window process (src/launcher/window.py):
   the backend, its scheduler and any HelloWork scan keep running;
-* the tray menu opens (or focuses) the window, pauses and resumes the scans, toggles
-  "Start with Windows", opens the logs, and **Quit** stops everything the app started
-  (scans stop at their next checkpoint);
+* the tray menu opens (or focuses) the window, pauses and resumes the scans, opens the
+  logs, and **Quit** stops everything the app started (scans stop at their next checkpoint);
+* the app never starts with Windows (issue #344, owner Q9): at launch the tray removes this
+  installation's "Start with Windows" value and, once, the 1.x Task Scheduler task (Q14);
 * a backend that crashes is restarted once, and the user is told;
 * Windows notifications, for the categories the user opted into (RunWatcher).
 
@@ -31,10 +32,13 @@ from typing import Any
 from src.app_settings import NOTIFICATION_DEFAULTS
 from src.launcher import core
 from src.launcher.autostart import Autostart
+from src.launcher.legacy_task import TASK_NAME, LegacyStartupTask
 from src.launcher.run import Launcher
 
 RUN_POLL_S = 30.0
 HINT_MARKER = ".tray-hint-shown"
+# Written in the launcher's logs folder once the 1.x start-up task was removed or found absent.
+LEGACY_TASK_MARKER = ".legacy-task-checked"
 
 
 # The default categories, used when the backend cannot be asked: one source of truth (src/app_settings.py,
@@ -151,10 +155,14 @@ class TrayApp:
     def __init__(self, launcher: Launcher, autostart: Autostart,
                  pystray: Any = None, image_loader: Callable[[Path], Any] | None = None,
                  watcher: RunWatcher | None = None,
-                 alert: Callable[[str], None] | None = None) -> None:
+                 alert: Callable[[str], None] | None = None,
+                 legacy_task: LegacyStartupTask | None = None) -> None:
         self.launcher = launcher
         self._alert = alert or _message_box
         self.autostart = autostart
+        # None (the default): no task is ever removed. Only ``__main__`` passes one.
+        self.legacy_task = legacy_task
+        self.legacy_thread: threading.Thread | None = None
         self._pystray = pystray
         self._load_image = image_loader
         self.watcher = watcher or RunWatcher(lambda: launcher.backend_url)
@@ -203,12 +211,6 @@ class TrayApp:
             except (ValueError, AttributeError):
                 pass
 
-    def toggle_autostart(self, *_args: object) -> None:
-        if self.autostart.enabled():
-            self.autostart.disable()
-        else:
-            self.autostart.enable()
-
     def open_logs(self, *_args: object) -> None:
         logs = self.launcher.s.root / "logs"
         if hasattr(os, "startfile"):
@@ -235,8 +237,6 @@ class TrayApp:
             item("Pause scans", self.pause_scans, visible=lambda _i: not self.scans_paused),
             item("Resume scans", self.resume_scans, visible=lambda _i: self.scans_paused),
             ps.Menu.SEPARATOR,
-            item("Start with Windows", self.toggle_autostart,
-                 checked=lambda _i: self.autostart.enabled(), visible=self.autostart.supported),
             item("Open logs folder", self.open_logs),
             ps.Menu.SEPARATOR,
             item("Quit", self.quit),
@@ -280,7 +280,47 @@ class TrayApp:
             for message in self.watcher.poll():
                 self.notify(message)
 
+    def _remove_autostart(self) -> None:
+        """The app never starts with Windows (owner Q9): remove this installation's Run value."""
+        if not self.autostart.supported:
+            return
+        try:
+            if self.autostart.enabled():
+                self.autostart.disable()
+                self.launcher.out("Start with Windows removed: the app no longer starts at sign-in.")
+        except Exception as exc:  # noqa: BLE001 - never stops the tray
+            self.launcher.out(f"Could not remove Start with Windows: {exc!r}")
+
+    def _remove_legacy_task(self) -> None:
+        """Remove the 1.x start-up task once (owner Q14); runs on its own thread."""
+        task = self.legacy_task
+        if task is None or not task.supported:
+            return
+        marker = self.launcher.s.logs_dir / LEGACY_TASK_MARKER
+        if marker.exists():
+            return
+        try:
+            removed, output = task.remove()
+        except Exception as exc:  # noqa: BLE001 - never stops the tray; retried next launch
+            self.launcher.out(f"Could not remove the old start-up task {TASK_NAME}: {exc}. "
+                              f"Remove it with schtasks /Delete /TN {TASK_NAME} /F.")
+            return
+        if removed:
+            self.launcher.out(f"Removed the old 1.x start-up task {TASK_NAME}.")
+        else:
+            self.launcher.out(f"Old 1.x start-up task not found (schtasks /Query: {output}).")
+        try:
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.touch()
+        except OSError:
+            pass
+
     def run(self) -> int:
+        self._remove_autostart()
+        if self.legacy_task is not None:
+            self.legacy_thread = threading.Thread(target=self._remove_legacy_task,
+                                                  name="tray-legacy-task", daemon=True)
+            self.legacy_thread.start()
         if self._pystray is None:
             import pystray
 

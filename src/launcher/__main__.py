@@ -9,6 +9,7 @@ import sys
 
 from src.launcher import core
 from src.launcher.autostart import Autostart
+from src.launcher.legacy_task import LegacyStartupTask
 from src.launcher.run import Launcher, Output, cmd_shortcut, cmd_status, cmd_stop
 
 COMMANDS = ("start", "tray", "dev", "status", "stop", "shortcut", "autostart", "window")
@@ -49,8 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--where", choices=("start-menu", "desktop"), default="start-menu")
     sc.add_argument("--remove", action="store_true")
     au = sub.add_parser("autostart", parents=[common],
-                        help="start the app (in the notification area) when you sign in to Windows")
-    au.add_argument("action", choices=("on", "off", "status"))
+                        help="remove the Start with Windows entry an earlier version set "
+                             "(the app no longer starts with Windows; used by the uninstaller)")
+    au.add_argument("action", choices=("off",))
     win = sub.add_parser("window", help="the app window alone (started by the launcher and the tray; "
                                         "it reads the instance token from FYJ_INSTANCE_TOKEN)")
     win.add_argument("--port", type=int, required=True, help="the running instance's backend port")
@@ -85,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
 
             launcher = Launcher(settings, out, mode="start", window=args.window,
                                 handle_signals=False, backend_restarts=1)
-            return TrayApp(launcher, Autostart(root)).run()
+            return TrayApp(launcher, Autostart(root), legacy_task=LegacyStartupTask()).run()
         return Launcher(settings, out, mode=args.command, window=args.window,
                         reload=getattr(args, "reload", False)).run()
     out = Output(None)
@@ -103,9 +105,7 @@ def cmd_autostart(autostart: Autostart, action: str, out: Output) -> int:
         out("Start with Windows is only available in the installed Windows app."
             if sys.platform == "win32" else "Start with Windows is only available on Windows.")
         return 2
-    if action == "on":
-        autostart.enable()
-    elif action == "off":
+    if action == "off":
         autostart.disable()
     out(f"Start with Windows: {'on' if autostart.enabled() else 'off'}")
     return 0

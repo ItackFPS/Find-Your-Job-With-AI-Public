@@ -1,9 +1,11 @@
-"""The notification-area app: autostart value, run notifications, tray actions,
-backend restart (update plan F2). No real tray icon or registry is touched."""
+"""The notification-area app: start-up entries removed at launch (issue #344), run
+notifications, tray actions, backend restart (update plan F2). No real tray icon, registry
+or ``schtasks`` is touched."""
 
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import threading
 import time
@@ -15,7 +17,8 @@ import pytest
 from src.launcher import core, run
 from src.launcher.autostart import Autostart, command
 from src.launcher.core import Backend
-from src.launcher.tray import HINT_MARKER, RunWatcher, TrayApp
+from src.launcher.legacy_task import TASK_NAME, LegacyStartupTask
+from src.launcher.tray import HINT_MARKER, LEGACY_TASK_MARKER, RunWatcher, TrayApp
 from tests.test_launcher import _launcher, free_port, windows_only
 
 # -- autostart ------------------------------------------------------------------------------
@@ -26,29 +29,16 @@ class _Registry:
         self.value = value
 
     def autostart(self, root: Path) -> Autostart:
-        def write(v: str) -> None:
-            self.value = v
-
         def delete() -> None:
             self.value = None
 
-        return Autostart(root, read=lambda: self.value, write=write, delete=delete)
+        return Autostart(root, read=lambda: self.value, delete=delete)
 
 
 def test_autostart_command_starts_the_tray_without_a_window(tmp_path: Path) -> None:
     (tmp_path / "runtime").mkdir()
     (tmp_path / "runtime" / "pythonw.exe").write_bytes(b"")
     assert command(tmp_path) == f'"{tmp_path / "runtime" / "pythonw.exe"}" -m src.launcher tray --window none'
-
-
-def test_autostart_on_off_round_trip(tmp_path: Path) -> None:
-    reg = _Registry()
-    auto = reg.autostart(tmp_path)
-    assert not auto.enabled()
-    auto.enable()
-    assert auto.enabled() and reg.value == command(tmp_path)
-    auto.disable()
-    assert not auto.enabled() and reg.value is None
 
 
 def test_autostart_never_removes_another_installations_value(tmp_path: Path) -> None:
@@ -64,12 +54,11 @@ def test_autostart_cli(tmp_path: Path, monkeypatch, capsys) -> None:
 
     (tmp_path / "runtime").mkdir()
     (tmp_path / "runtime" / "pythonw.exe").write_bytes(b"")
-    reg = _Registry()
+    reg = _Registry(command(tmp_path))
     auto = reg.autostart(tmp_path)
     monkeypatch.setattr(sys, "platform", "win32")
-    assert cmd_autostart(auto, "on", run.Output(None)) == 0
-    assert "Start with Windows: on" in capsys.readouterr().out
     assert cmd_autostart(auto, "off", run.Output(None)) == 0 and reg.value is None
+    assert "Start with Windows: off" in capsys.readouterr().out
 
 
 def test_autostart_refused_outside_the_installed_app(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -81,7 +70,7 @@ def test_autostart_refused_outside_the_installed_app(tmp_path: Path, monkeypatch
     auto = reg.autostart(tmp_path)  # no runtime\pythonw.exe: a source checkout
     monkeypatch.setattr(sys, "platform", "win32")
     assert not auto.supported
-    assert cmd_autostart(auto, "on", run.Output(None)) == 2
+    assert cmd_autostart(auto, "off", run.Output(None)) == 2
     assert "installed Windows app" in capsys.readouterr().out and reg.value is None
 
 
@@ -276,10 +265,7 @@ def test_tray_quit_stops_the_launcher_and_the_icon(tmp_path: Path) -> None:
         time.sleep(0.05)
     assert "keeps running" in app.icon.notes[0] and (launcher.s.logs_dir / HINT_MARKER).exists()
 
-    toggle = _item(app, "Start with Windows")
-    assert toggle.kw["checked"](toggle) is False
-    toggle.action()
-    assert toggle.kw["checked"](toggle) is True and reg.value
+    assert all(i.text != "Start with Windows" for i in app.icon.menu.items)
 
     _item(app, "Quit").action()
     t.join(15)
@@ -472,3 +458,154 @@ def test_a_scan_stopped_on_a_rate_limit_is_announced_once() -> None:
     assert watcher.poll() == []
     assert watcher.poll() == ["HelloWork paused: rate-limited. It continues after a later search, once the wait is over."]
     assert watcher.poll() == []
+
+
+# -- start-up entries removed at launch (issue #344, owner Q9 and Q14) ----------------------------
+
+
+class _Lines(_FakeLauncher):
+    def __init__(self, tmp_path: Path) -> None:
+        super().__init__(tmp_path)
+        self.lines: list[str] = []
+        self.out = self.lines.append  # type: ignore[assignment]
+
+
+def _launch(tmp_path: Path, autostart: Autostart, legacy_task: LegacyStartupTask | None = None,
+            launcher: _FakeLauncher | None = None) -> tuple[TrayApp, _FakeLauncher]:
+    """Run the tray until it is ready, then quit it; returns the app and its launcher."""
+    launcher = launcher or _Lines(tmp_path)
+    app = TrayApp(launcher, autostart, pystray=_fake_pystray(),  # type: ignore[arg-type]
+                  image_loader=lambda _p: object(), watcher=RunWatcher("x", fetch=lambda _u: None),
+                  legacy_task=legacy_task)
+    t = threading.Thread(target=lambda: setattr(app, "code", app.run()))
+    t.start()
+    deadline = time.monotonic() + 10
+    while not app._ready.is_set():
+        assert time.monotonic() < deadline, "the tray never started"
+        time.sleep(0.02)
+    if app.legacy_thread is not None:
+        app.legacy_thread.join(10)
+    launcher.request_stop()
+    t.join(15)
+    assert not t.is_alive() and app.code == 0  # type: ignore[attr-defined]
+    return app, launcher
+
+
+class _Schtasks:
+    """Records schtasks argument lists; answers with the scripted return codes in turn."""
+
+    def __init__(self, *codes: int, error: Exception | None = None, output: str = "") -> None:
+        self.codes, self.error, self.output = list(codes), error, output
+        self.calls: list[list[str]] = []
+
+    def __call__(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        self.calls.append(args)
+        if self.error is not None:
+            raise self.error
+        return subprocess.CompletedProcess(args, self.codes.pop(0), self.output, "")
+
+
+_QUERY = ["schtasks", "/Query", "/TN", "FindYourJobWithAI_Backend"]
+_DELETE = ["schtasks", "/Delete", "/TN", "FindYourJobWithAI_Backend", "/F"]
+
+
+def test_tray_start_removes_this_installations_start_up_entry(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(Autostart, "supported", property(lambda _self: True))
+    reg = _Registry(command(tmp_path))
+    _app, launcher = _launch(tmp_path, reg.autostart(tmp_path))
+    assert reg.value is None
+    assert any("Start with Windows removed" in line for line in launcher.lines)  # type: ignore[attr-defined]
+
+
+def test_tray_start_survives_a_failing_or_unsupported_autostart(tmp_path: Path, monkeypatch) -> None:
+    deletes: list[int] = []
+    unsupported = Autostart(tmp_path, read=lambda: command(tmp_path), delete=lambda: deletes.append(1))
+    _launch(tmp_path, unsupported)                             # Linux / no runtime: supported is False
+    assert deletes == []
+
+    def no_winreg() -> None:
+        raise ModuleNotFoundError("No module named 'winreg'")
+
+    monkeypatch.setattr(Autostart, "supported", property(lambda _self: True))
+    failing = Autostart(tmp_path, read=lambda: command(tmp_path), delete=no_winreg)
+    _app, launcher = _launch(tmp_path, failing)
+    assert any("winreg" in line for line in launcher.lines)  # type: ignore[attr-defined]
+
+
+def test_first_launch_removes_the_1x_startup_task(tmp_path: Path) -> None:
+    assert TASK_NAME == "FindYourJobWithAI_Backend"
+    schtasks = _Schtasks(0, 0)
+    _app, launcher = _launch(tmp_path, _Registry().autostart(tmp_path),
+                             LegacyStartupTask(run=schtasks, platform="win32"))
+    assert schtasks.calls == [_QUERY, _DELETE]
+    assert "Removed the old 1.x start-up task FindYourJobWithAI_Backend." in launcher.lines  # type: ignore[attr-defined]
+    assert (tmp_path / "logs" / LEGACY_TASK_MARKER).exists()
+
+
+def test_an_absent_1x_task_is_not_an_error(tmp_path: Path) -> None:
+    schtasks = _Schtasks(1, output="ERROR: The system cannot find the file specified.")
+    task = LegacyStartupTask(run=schtasks, platform="win32")
+    _app, launcher = _launch(tmp_path, _Registry().autostart(tmp_path), task)
+    assert schtasks.calls == [_QUERY]
+    found = [line for line in launcher.lines if "not found" in line]  # type: ignore[attr-defined]
+    assert found == ["Old 1.x start-up task not found (schtasks /Query: "
+                     "ERROR: The system cannot find the file specified.)."]
+    assert (tmp_path / "logs" / LEGACY_TASK_MARKER).exists()
+
+    _launch(tmp_path, _Registry().autostart(tmp_path), task)   # the next launch: checked once only
+    assert schtasks.calls == [_QUERY]
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _Schtasks(0, 1, output="ERROR: Access is denied."),
+    lambda: _Schtasks(error=FileNotFoundError("schtasks")),
+    lambda: _Schtasks(error=subprocess.TimeoutExpired(["schtasks"], 15)),
+], ids=["delete-fails", "no-schtasks", "timeout"])
+def test_a_failing_schtasks_is_logged_and_the_tray_still_starts(tmp_path: Path, make) -> None:  # noqa: ANN001
+    schtasks = make()
+    _app, launcher = _launch(tmp_path, _Registry().autostart(tmp_path),
+                             LegacyStartupTask(run=schtasks, platform="win32"))
+    failed = [line for line in launcher.lines if line.startswith("Could not remove")]  # type: ignore[attr-defined]
+    assert len(failed) == 1
+    assert failed[0].endswith("Remove it with schtasks /Delete /TN FindYourJobWithAI_Backend /F.")
+    assert not (tmp_path / "logs" / LEGACY_TASK_MARKER).exists()   # the next launch tries again
+
+
+def test_a_slow_schtasks_does_not_delay_the_tray(tmp_path: Path) -> None:
+    release = threading.Event()
+
+    def slow(args: list[str]) -> subprocess.CompletedProcess[str]:
+        release.wait(10)
+        return subprocess.CompletedProcess(args, 1, "", "")
+
+    launcher = _Lines(tmp_path)
+    app = TrayApp(launcher, _Registry().autostart(tmp_path), pystray=_fake_pystray(),  # type: ignore[arg-type]
+                  image_loader=lambda _p: object(), watcher=RunWatcher("x", fetch=lambda _u: None),
+                  legacy_task=LegacyStartupTask(run=slow, platform="win32"))
+    t = threading.Thread(target=app.run)
+    t.start()
+    try:
+        deadline = time.monotonic() + 10
+        while not app._ready.is_set():                         # the launcher's run was called
+            assert time.monotonic() < deadline, "the tray waited for schtasks"
+            time.sleep(0.02)
+        assert app.icon.visible and not release.is_set()
+    finally:
+        release.set()
+        launcher.request_stop()
+        t.join(15)
+    assert not t.is_alive()
+
+
+def test_nothing_is_called_off_windows(tmp_path: Path) -> None:
+    schtasks = _Schtasks()
+    _launch(tmp_path, _Registry().autostart(tmp_path), LegacyStartupTask(run=schtasks, platform="linux"))
+    assert schtasks.calls == []
+
+
+def test_the_tray_removes_no_task_unless_given_one(tmp_path: Path, monkeypatch) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr("src.launcher.legacy_task._run", lambda args: calls.append(args))
+    app, _launcher = _launch(tmp_path, _Registry().autostart(tmp_path))
+    assert app.legacy_task is None and calls == []
+    assert not (tmp_path / "logs" / LEGACY_TASK_MARKER).exists()
