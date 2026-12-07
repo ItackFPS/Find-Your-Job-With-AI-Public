@@ -75,7 +75,8 @@ describe('Recherches history', () => {
     try {
       const { container } = renderPage()
       await screen.findByText('2 h 19 min')
-      await waitFor(() => expect(container.textContent).toContain('En cours…'))
+      // The run in progress is shown by the live run view (#345 F1b).
+      await screen.findByText('Exécution en direct')
       expect(container.textContent).not.toContain(RUNNING_ID)
     } finally {
       live.running = false

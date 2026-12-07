@@ -1,14 +1,13 @@
 // Issue #345 F1a: carried offers (issue #253, reported apart from `collected`) are part of what a
 // run validated and accepted, so per-source and funnel counts include them: no "-810 rejected",
-// no validation bar above 100 %.
-import { beforeAll, describe, it, expect, vi } from 'vitest'
+// no validation bar above 100 %. The live view moved from the Dashboard to Recherches (#345 F1b).
+import { beforeAll, beforeEach, describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import { pipelineRun, runStats } from '../../test/apiFixtures'
-import type { PipelineRun } from '../../api/client'
-import Dashboard from '../Dashboard'
+import type { PipelineEvent, PipelineRun } from '../../api/client'
 import Pipeline from '../Pipeline'
 
 const run: PipelineRun = {
@@ -35,10 +34,17 @@ vi.mock('axios', () => {
   return { default: { create: () => client } }
 })
 
+let liveEvent: PipelineEvent | null = null
 vi.mock('../../hooks/usePipelineEvents', async importOriginal => ({
   ...await importOriginal<typeof import('../../hooks/usePipelineEvents')>(),
-  usePipelineEvents: () => ({ connection: 'live', liveEvent: null, activity: [] }),
+  usePipelineEvents: () => ({ connection: 'live', liveEvent, activity: [] }),
 }))
+
+// The run seen live at its last stage: every earlier stage row is done and shows its counts.
+const watching: PipelineEvent = {
+  type: 'pipeline.progress', run_id: run.id, status: 'running', stage: 'personalize',
+  stats: run.stats, timestamp: '2026-10-20T09:30:00Z', error: null,
+}
 
 beforeAll(() => {
   vi.stubGlobal('EventSource', class { close() {} addEventListener() {} removeEventListener() {} })
@@ -53,8 +59,11 @@ const rowOf = (name: string) => screen.getAllByRole('row').find(r => within(r).q
 const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map(c => c.textContent)
 
 describe('run counts with carried offers', () => {
-  it('Dashboard: a source never shows a negative rejected count', async () => {
-    show(<Dashboard />)
+  beforeEach(() => { liveEvent = null })
+
+  it('Recherches live view: a source never shows a negative rejected count', async () => {
+    liveEvent = watching
+    show(<Pipeline />)
     await screen.findAllByText('france-travail-web')
     // Source, Collectées, Acceptées, Rejetées, Erreurs, ...
     expect(cells(rowOf('france-travail-web')).slice(1, 4)).toEqual(['0', '810', '0'])
@@ -63,8 +72,9 @@ describe('run counts with carried offers', () => {
     expect(document.body.textContent).not.toContain('-810')
   })
 
-  it('Dashboard: validation reads 15,931 / 15,931, not 15,931 / 11,561', async () => {
-    show(<Dashboard />)
+  it('Recherches live view: validation reads 15,931 / 15,931, not 15,931 / 11,561', async () => {
+    liveEvent = watching
+    show(<Pipeline />)
     await screen.findAllByText('france-travail-web')
     expect(document.body.textContent).toContain(`${(15931).toLocaleString()} / ${(15931).toLocaleString()}`)
     expect(document.body.textContent).not.toContain(`${(15931).toLocaleString()} / ${(11561).toLocaleString()}`)

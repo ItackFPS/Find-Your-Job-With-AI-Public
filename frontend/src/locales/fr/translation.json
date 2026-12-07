@@ -122,6 +122,7 @@
     "jobsInDb": "{count, number} offres en base",
     "listedTotal": "{count, plural, one {# offre listée} other {# offres listées}}",
     "pipelineRunning": "⟳ Recherche en cours…",
+    "runningStage": "⟳ Recherche en cours — {stage}",
     "today": {
       "title": "Aujourd’hui",
       "lastRun": "Dernière recherche : {date}. {count, number} offres sont pertinentes ou mieux pour votre profil.",
@@ -146,7 +147,6 @@
       "starting": "Démarrage…",
       "running": "En cours…"
     },
-    "noRuns": "Aucune recherche pour l’instant. <run>Lancez la recherche</run> pour voir les résultats ici.",
     "browseMatched": "Parcourir les {count, number} offres pertinentes →",
     "backendError": "Impossible de joindre le serveur local. Relancez l’application avec son raccourci <app>Find Your Job With AI</app> (ou <cmd/>) ; si elle ne démarre pas, sa fenêtre en indique la raison, et le détail se trouve dans <log/> dans le dossier de l’application.",
     "liveRun": "Exécution en direct",
@@ -534,19 +534,6 @@
       "accepted": "Acceptées",
       "errors": "Erreurs",
       "status": "Statut"
-    },
-    "live": {
-      "connecting": "Connexion…",
-      "running": "⟳ En cours…",
-      "complete": "Exécution terminée",
-      "failed": "Échec de l’exécution",
-      "stage": "Étape : {stage}",
-      "phase2Stage": "phase2 (enrichissement IA)",
-      "aiProgress": "Enrichissement IA : {done, number}/{total, number} analysées",
-      "aiFailed": " ({count, plural, one {# échec} other {# échecs}})",
-      "aiPercent": " — {percent} %",
-      "aiElapsed": " — {seconds} s écoulées",
-      "aiEnabled": "✓ IA (phase 2) activée"
     },
     "duration": "Durée : {duration}",
     "durationDetail": "(recherche {pipeline}, puis journal des décisions et nettoyage {post})",

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { RunStats, SourceStats } from '../api/client'
-import { PIPELINE_STAGES, type PipelineStageDef } from '../config/pipelineStages'
+import { PIPELINE_STAGES, stageShown, type PipelineStageDef } from '../config/pipelineStages'
 import { stageLabel, type ConnectionState, type ActivityEntry } from '../hooks/usePipelineEvents'
 import { formatDuration, formatDateTime, runWallSeconds } from '../utils'
 import { Card } from './Card'
@@ -255,9 +255,12 @@ function StageFunnelLive({ stats, currentStage, runStatus }: { stats: RunStats; 
   const effectiveStage = currentStage || stats.stage_progress?.stage || ''
   const currentIndex = PIPELINE_STAGES.findIndex(d => d.key === effectiveStage)
   const allDone = runStatus === 'completed'
+  // The index is taken on the full list and rows are hidden only here: a hidden current stage
+  // (the AI eligibility check is always reported, even with AI off) keeps the rows before it done.
   return (
     <div>
       {PIPELINE_STAGES.map((def, i) => {
+        if (!stageShown(def.key, stats)) return null
         const status: 'done' | 'running' | 'pending' = allDone
           ? 'done'
           : currentIndex < 0 ? 'pending' : i < currentIndex ? 'done' : i === currentIndex ? 'running' : 'pending'

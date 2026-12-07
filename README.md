@@ -172,7 +172,7 @@ FindYourJob.cmd shortcut      :: add a Start menu shortcut
 FindYourJob.cmd --help
 ```
 
-Trigger a pipeline run from the dashboard and watch its progress live. The first run
+Start a search from the dashboard; watch it live on **Avancé › Recherches**. The first run
 downloads the embedding model once. See [docs/windows-app.md](docs/windows-app.md) for
 every option, logs, the logon tasks, updating and uninstalling, and troubleshooting.
 

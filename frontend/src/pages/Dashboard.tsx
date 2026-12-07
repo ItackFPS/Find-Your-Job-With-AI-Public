@@ -3,16 +3,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { countJobs, getDashboard, startRun } from '../api/client'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
-import {
-  Card, EmptyState, LoadingState, GettingStarted, TodayCard,
-  CurrentRunCard, ConnectionBadge, type CurrentRun,
-} from '../components'
-import { usePipelineEvents } from '../hooks/usePipelineEvents'
+import { LoadingState, GettingStarted, TodayCard } from '../components'
+import { stageShown } from '../config/pipelineStages'
+import { usePipelineEvents, stageLabel } from '../hooks/usePipelineEvents'
 
 export default function Dashboard() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { connection, liveEvent, activity } = usePipelineEvents()
+  // Live events: the stage of a running search, and the end of a run (#283).
+  const { liveEvent } = usePipelineEvents()
   // Issue #283: the end event arrives before the runner frees its slot, so the server may still
   // report this run as running for a moment. Check every 0.5 s in that window only, else every 5 s.
   const { data, isLoading, error } = useQuery({
@@ -31,9 +30,8 @@ export default function Dashboard() {
     }
   }, [liveRunId, liveStatus, queryClient])
 
-  // Runs the pipeline directly from the Dashboard — the SSE connection above
-  // (usePipelineEvents) picks up its progress automatically, so there's no
-  // need to navigate to the Pipeline page to watch it run.
+  // Starts a search from the Dashboard; the live view is on Recherches (/pipeline), linked from the
+  // running line (issue #345 F1b).
   const { mutate: triggerRun, isPending: runPending, error: runError } = useMutation({
     mutationFn: () => startRun(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -55,16 +53,14 @@ export default function Dashboard() {
 
   const d = data!
 
-  // Prefer the live SSE event when one is being tracked; otherwise fall back
-  // to the last completed run from the polled dashboard payload, so the same
-  // rich "current run" view stays on screen at all times (see CurrentRunCard).
-  const currentRun: CurrentRun | null = liveEvent
-    ? { status: liveEvent.status, stage: liveEvent.stage, stats: liveEvent.stats, error: liveEvent.error, startedAt: null }
-    : d.latest_run
-      ? { status: d.latest_run.status, stage: d.latest_run.stats.current_stage || '', stats: d.latest_run.stats, error: d.latest_run.error, startedAt: d.latest_run.started_at, completedAt: d.latest_run.completed_at }
-      : null
   const matchedCount = listed.data ?? 0
-  const isAlreadyRunning = currentRun?.status === 'running' || d.is_running
+  const liveRunning = liveEvent?.status === 'running'
+  // The latest run in the payload is always a completed one, so only the live event or the server's
+  // run slot says a search is running.
+  const isAlreadyRunning = liveRunning || d.is_running
+  // The stage is named only when the run's detailed view would show it (a hidden AI stage is not).
+  const runningStage = liveRunning && liveEvent.stage && stageShown(liveEvent.stage, liveEvent.stats)
+    ? stageLabel(liveEvent.stage) : null
   // The backend refuses a run while another run holds the slot (issue #279).
   const runBlocked = runPending || isAlreadyRunning
 
@@ -73,16 +69,10 @@ export default function Dashboard() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
         <h1 style={{ margin: 0, fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('dashboard.title')}</h1>
         <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-          <ConnectionBadge connection={connection} />
           <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-size-sm)' }}>
             {typeof d.listed_total === 'number' && `${t('dashboard.listedTotal', { count: d.listed_total })} · `}
             {t('dashboard.jobsInDb', { count: d.total_jobs_in_db })}
           </span>
-          {!liveEvent && d.is_running && (
-            <span style={{ color: 'var(--color-warning)', fontSize: 'var(--font-size-sm)', fontWeight: 'var(--font-weight-semibold)' }}>
-              {t('dashboard.pipelineRunning')}
-            </span>
-          )}
           {runError && (
             <span style={{ color: 'var(--color-error)', fontSize: 'var(--font-size-sm)' }}>
               {t((runError as { response?: { status?: number } }).response?.status === 409
@@ -108,17 +98,15 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {!currentRun && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TodayCard dashboard={d} />}
-
-      {currentRun ? (
-        <CurrentRunCard run={currentRun} activity={activity} isLive={liveEvent !== null} />
-      ) : (
-        <Card>
-          <EmptyState
-            message={<Trans i18nKey="dashboard.noRuns" components={{ run: runBlocked ? <span /> : <button onClick={() => triggerRun()} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--color-accent)', cursor: 'pointer', font: 'inherit', textDecoration: 'underline' }} /> }} />}
-          />
-        </Card>
+      {isAlreadyRunning && (
+        <p role="status" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)', fontWeight: 'var(--font-weight-semibold)' }}>
+          <Link to="/pipeline" style={{ color: 'var(--color-warning)' }}>
+            {runningStage ? t('dashboard.runningStage', { stage: runningStage }) : t('dashboard.pipelineRunning')}
+          </Link>
+        </p>
       )}
+
+      {!liveEvent && !d.latest_run && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TodayCard dashboard={d} />}
 
       {matchedCount > 0 && (
         <div style={{ marginTop: 'var(--space-4)', textAlign: 'center' }}>

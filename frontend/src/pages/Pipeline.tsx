@@ -1,11 +1,15 @@
 import { useState, useEffect } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { getRun, listRuns, getHelloWorkStatus, listHelloWorkScans, type PipelineRun, type RunStats, type HelloWorkScanRun, type HelloWorkScanStats } from '../api/client'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { listRuns, getHelloWorkStatus, listHelloWorkScans, type PipelineRun, type RunStats, type HelloWorkScanRun, type HelloWorkScanStats } from '../api/client'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import i18n from '../i18n'
-import { Card, StatusBadge, SourceStatus, FunnelChart, DataTable, EmptyState, LoadingState, type DataTableColumn, type FunnelRow } from '../components'
+import {
+  Card, StatusBadge, SourceStatus, FunnelChart, DataTable, EmptyState, LoadingState, CurrentRunCard, ConnectionBadge,
+  type CurrentRun, type DataTableColumn, type FunnelRow,
+} from '../components'
+import { usePipelineEvents } from '../hooks/usePipelineEvents'
 import { findPipelineStage } from '../config/pipelineStages'
 import { formatDuration, formatElapsedBetween, formatDateTime, runWallSeconds } from '../utils'
 
@@ -31,7 +35,7 @@ const LLM_ELIGIBILITY_STAGE = findPipelineStage('llm_eligibility')!
 // (src/storage/runs.py, recover_stale_runs) with this fixed English reason (issue #345 F4).
 const INTERRUPTED_RUN_ERROR = 'Run interrupted:'
 
-function isInterruptedRun(run: PipelineRun): boolean {
+function isInterruptedRun(run: Pick<PipelineRun, 'status' | 'error'>): boolean {
   return run.status === 'failed' && (run.error ?? '').startsWith(INTERRUPTED_RUN_ERROR)
 }
 
@@ -43,7 +47,7 @@ function runDurationSeconds(run: PipelineRun): number | null {
   return runWallSeconds(run)
 }
 
-function runErrorText(run: PipelineRun, t: TFunction): string | null {
+function runErrorText(run: Pick<PipelineRun, 'status' | 'error'>, t: TFunction): string | null {
   return isInterruptedRun(run) ? t('pipeline.interruptedError') : run.error
 }
 
@@ -126,88 +130,6 @@ function SourcesTable({ bySource, carriedBySource }: { bySource: RunStats['by_so
       </div>
       <DataTable columns={sourceColumns(t)} rows={rows} rowKey={r => r.name} />
     </div>
-  )
-}
-
-function LiveRun({ runId }: { runId: string }) {
-  const { t } = useTranslation()
-  const { data: run } = useQuery({
-    queryKey: ['run', runId],
-    queryFn: () => getRun(runId),
-    refetchInterval: (q) => {
-      const d = q.state.data
-      if (!d || d.status === 'running') return 2000
-      return false
-    },
-  })
-
-  if (!run) return <LoadingState message={t('pipeline.live.connecting')} />
-
-  const s = run.stats
-
-  return (
-    <Card
-      style={{ marginBottom: 'var(--space-4)' }}
-      title={run.status === 'running' ? t('pipeline.live.running') : run.status === 'completed' ? t('pipeline.live.complete') : t('pipeline.live.failed')}
-      subtitle={t('pipeline.started', { date: formatDateTime(run.started_at) })}
-      actions={<StatusBadge status={run.status} />}
-    >
-      {run.status === 'running' && s.current_stage && (
-        <div style={{ marginBottom: '0.4rem', fontSize: 'var(--font-size-sm)', color: 'var(--color-warning)' }}>
-          {t('pipeline.live.stage', { stage: s.current_stage === 'phase2' ? t('pipeline.live.phase2Stage') : s.current_stage })}
-        </div>
-      )}
-
-      {run.status === 'running' && s.current_stage === 'phase2' && s.phase2 && (
-        <div style={{ marginBottom: 'var(--space-4)', fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
-          {t('pipeline.live.aiProgress', { done: s.phase2.completed ?? 0, total: s.phase2.total ?? 0 })}
-          {typeof s.phase2.failed === 'number' && s.phase2.failed > 0 && (
-            <span style={{ color: 'var(--color-error)' }}>{t('pipeline.live.aiFailed', { count: s.phase2.failed })}</span>
-          )}
-          {typeof s.phase2.percent === 'number' && t('pipeline.live.aiPercent', { percent: s.phase2.percent.toFixed(0) })}
-          {typeof s.phase2.elapsed_seconds === 'number' && t('pipeline.live.aiElapsed', { seconds: s.phase2.elapsed_seconds.toFixed(0) })}
-        </div>
-      )}
-
-      {s.use_ai && (
-        <div style={{ marginBottom: 'var(--space-4)', fontSize: 'var(--font-size-xs)', color: 'var(--color-accent)' }}>
-          {t('pipeline.live.aiEnabled')}
-        </div>
-      )}
-
-      <div style={{ marginBottom: 'var(--space-2)' }}>
-        <FunnelRows s={s} />
-      </div>
-
-      {s.duration_seconds > 0 && (
-        <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)', marginTop: 'var(--space-3)' }}>
-          {t('pipeline.duration', { duration: formatDuration(s.duration_seconds) })}
-        </div>
-      )}
-
-      {run.status === 'failed' && run.error && (
-        <div style={{ marginTop: 'var(--space-4)', padding: '0.75rem', background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', border: '1px solid color-mix(in srgb, var(--color-error) 27%, transparent)', color: 'var(--color-error)', fontSize: '0.83rem', fontFamily: 'monospace' }}>
-          {runErrorText(run, t)}
-        </div>
-      )}
-
-      {run.status === 'completed' && (
-        <div style={{ marginTop: 'var(--space-4)', textAlign: 'right' }}>
-          <Link to="/jobs" style={{ color: 'var(--color-accent)', fontSize: '0.88rem' }}>
-            {t('pipeline.browseResults')}
-          </Link>
-        </div>
-      )}
-
-      {s.errors.length > 0 && (
-        <div style={{ marginTop: 'var(--space-3)' }}>
-          <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-error)', marginBottom: '0.25rem', fontWeight: 'var(--font-weight-semibold)' }}>{t('pipeline.collectorErrors', { count: s.errors.length })}</div>
-          {s.errors.slice(0, 5).map((e, i) => (
-            <div key={i} style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-muted)', marginBottom: '0.2rem' }}>• {e}</div>
-          ))}
-        </div>
-      )}
-    </Card>
   )
 }
 
@@ -458,34 +380,57 @@ function HelloWorkScanHistory() {
 
 export default function Pipeline() {
   const { t } = useTranslation()
-  const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const queryClient = useQueryClient()
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
+  // Runs are started from the Dashboard; this page watches them live (issue #345 F1b).
+  const { connection, liveEvent, activity } = usePipelineEvents()
 
   const { data: runs, isLoading: runsLoading } = useQuery({
     queryKey: ['runs'],
     queryFn: () => listRuns(20),
     refetchInterval: (q) => {
       const d = q.state.data
-      // Poll while a run is active (either one we started or one already running)
-      if (activeRunId || d?.some(r => r.status === 'running')) return 2000
+      if (d?.some(r => r.status === 'running') || liveEvent?.status === 'running') return 2000
       return false
     },
   })
 
-  // Auto-attach to any already-running run on page load / navigation — runs
-  // are now started from the Dashboard, so this page just watches/reports.
+  // A run that ends while watched joins the history.
+  const liveStatus = liveEvent?.status
+  const liveRunId = liveEvent?.run_id
   useEffect(() => {
-    if (!activeRunId && runs) {
-      const running = runs.find(r => r.status === 'running')
-      if (running) setActiveRunId(running.id)
+    if (liveStatus === 'completed' || liveStatus === 'failed') {
+      void queryClient.invalidateQueries({ queryKey: ['runs'] })
     }
-  }, [runs, activeRunId])
+  }, [liveRunId, liveStatus, queryClient])
+
+  // The live event when a run is running or ended while watched; the snapshot of the latest
+  // completed run sent on connect is history, not a live run. Without live events (offline),
+  // the polled running row still feeds the card.
+  const runningRow = runs?.find(r => r.status === 'running')
+  const watched = liveEvent && (liveEvent.status === 'running' || liveEvent.type !== 'pipeline.snapshot') ? liveEvent : null
+  const row = runs?.find(r => r.id === (watched?.run_id ?? runningRow?.id))
+  const currentRun: CurrentRun | null = watched
+    ? {
+        status: watched.status, stage: watched.stage, stats: watched.stats,
+        error: runErrorText({ status: watched.status, error: watched.error }, t),
+        startedAt: row?.started_at ?? null, completedAt: row?.completed_at,
+      }
+    : runningRow
+      ? {
+          status: 'running', stage: runningRow.stats.current_stage || '', stats: runningRow.stats,
+          error: null, startedAt: runningRow.started_at, completedAt: null,
+        }
+      : null
 
   return (
     <div>
-      <h1 style={{ margin: '0 0 var(--space-6)', fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('pipeline.title')}</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
+        <h1 style={{ margin: 0, fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('pipeline.title')}</h1>
+        <ConnectionBadge connection={connection} />
+      </div>
 
-      {activeRunId && <LiveRun key={activeRunId} runId={activeRunId} />}
+      {currentRun && <CurrentRunCard run={currentRun} activity={activity} isLive={currentRun.status === 'running'} />}
 
       <h2 style={{ fontSize: '1rem', fontWeight: 'var(--font-weight-semibold)', margin: '1.5rem 0 0.5rem', color: 'var(--color-muted)' }}>
         {t('pipeline.history')}

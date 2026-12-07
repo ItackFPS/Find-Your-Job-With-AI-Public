@@ -22,6 +22,18 @@ export function eligibilityRan(s: RunStats): boolean {
   return s.llm_eligibility?.ran ?? Boolean(s.use_ai)
 }
 
+/** Whether the optional AI enrichment stage (phase 2) ran or runs in this run. */
+export function phase2Ran(s: RunStats): boolean {
+  return Boolean(s.use_ai) || (s.phase2?.total ?? 0) > 0
+}
+
+/** Whether a stage row is shown: the optional AI stages only when they ran or run (issue #345). */
+export function stageShown(key: string, s: RunStats): boolean {
+  if (key === 'llm_eligibility') return eligibilityRan(s)
+  if (key === 'phase2') return phase2Ran(s)
+  return true
+}
+
 export interface PipelineStageDef {
   key: string
   /** Noun-phrase title for a funnel row (e.g. "Requirements Gate"). */
