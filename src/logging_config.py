@@ -2,8 +2,8 @@
 
 Configured at import time from ``src/api/app.py`` — before uvicorn does its
 own ``logging.config.dictConfig`` — so it works no matter how the process is
-launched (production ``uvicorn src.api.app:app --port 8000`` via
-scripts/Start_backend.bat, or a manual ``--reload`` dev run). Attaches to the
+launched (production ``uvicorn src.api.app:app --port 8000`` from the
+launcher, or a manual ``--reload`` dev run). Attaches to the
 ROOT logger; uvicorn's default logging config uses
 ``disable_existing_loggers: False`` and only touches its own named loggers,
 so this handler survives uvicorn's setup and every ``src.*`` module logger

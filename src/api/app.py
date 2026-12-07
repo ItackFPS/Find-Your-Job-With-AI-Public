@@ -41,7 +41,7 @@ load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 # Configured before any other src.* import so every module logger (all of
 # which propagate to root) is captured from the very first line, regardless
-# of whether this process was launched via scripts/Start_backend.bat or a
+# of whether this process was launched by the launcher or a
 # manual `uvicorn --reload` dev run — see src/logging_config.py docstring.
 from src.logging_config import configure_logging
 

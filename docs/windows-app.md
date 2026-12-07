@@ -94,8 +94,9 @@ the Hugging Face Hub).
 per-user Task Scheduler task of 1.x (`FindYourJobWithAI_Backend`, which started the backend
 alone, from `scripts\install_startup.py`) is no longer created: the script was removed in
 2.0. If you once registered it, the launcher still detects and reuses that backend; remove the
-task with `scripts\uninstall_startup.py`. n8n support was removed in 2.0 too: remove its logon
-task, if you registered one, with `scripts\uninstall_n8n_startup.py`.
+task with `schtasks /Delete /TN FindYourJobWithAI_Backend /F`. n8n support was removed in 2.0
+too: remove its logon task, if you registered one, with
+`schtasks /Delete /TN FindYourJobWithAI_N8n /F`.
 
 ## Installing, updating, uninstalling
 

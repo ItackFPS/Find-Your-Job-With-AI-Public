@@ -249,7 +249,7 @@ def test_end_to_end_the_server_tells_its_own_account_from_another(serve):
 
 
 def test_a_forged_forwarded_for_cannot_borrow_an_open_connection(serve):
-    """uvicorn (default settings, as scripts/Start_backend.bat runs it) trusts X-Forwarded-For from loopback
+    """uvicorn (default settings) trusts X-Forwarded-For from loopback
     and rewrites the client address, port included. Any account can list the TCP table, so a foreign
     process could name the client port of the human's open (keep-alive) connection and be looked up as it."""
     import http.client

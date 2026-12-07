@@ -491,7 +491,7 @@ and that check probes all four from the agent's account:
 4. **No relays**: a service of *your* account that forwards requests to the API is served as you. That
    includes the Vite dev proxy on 5173 (often on `::1` only), an n8n left on 5678 by an older version
    (its webhooks and API, via Docker's proxy; remove its logon task with
-   `scripts\uninstall_n8n_startup.py`), or anything else. Stop them while the agent runs. The check fails if anything answers on those
+   `schtasks /Delete /TN FindYourJobWithAI_N8n /F`), or anything else. Stop them while the agent runs. The check fails if anything answers on those
    ports, on 127.0.0.1 or ::1.
 
 Setup, as yourself. Every step marked *elevated* changes machine security settings and is yours to

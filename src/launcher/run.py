@@ -141,7 +141,7 @@ def cmd_stop(settings: Settings, out: Output, timeout_s: float = 60.0) -> int:
         if settings.fixed_port and core.probe_backend(settings.backend_port) is Backend.OURS:
             out("The backend is running, but it was not started by the launcher (for example the")
             out("FindYourJobWithAI_Backend startup task). The launcher never stops processes it")
-            out("did not start: use Task Scheduler, or scripts\\uninstall_startup.py to remove the task.")
+            out("did not start: use Task Scheduler, or schtasks /Delete /TN FindYourJobWithAI_Backend /F.")
         return 0
     out("Stop requested; waiting for the launcher to shut its services down ...")
     deadline = time.monotonic() + timeout_s
