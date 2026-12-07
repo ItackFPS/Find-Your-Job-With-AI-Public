@@ -1,29 +1,12 @@
-// Phase NEXT / I8 regression tests for the personalization/match-factors UI
+// Phase NEXT / I8 regression tests for the match-factors UI
 // added to the job detail page. These render the pure presentational
 // sections directly (no router/query-client needed) since they only ever
 // receive already-fetched data as props — matching this repo's existing
 // pattern of testing small presentational components in isolation.
 
 import { describe, it, expect } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { MatchFactorsSection, PersonalizationSection } from '../JobDetail'
-import type { JobExplanation } from '../../api/client'
-
-function makeExplanation(overrides: Partial<JobExplanation> = {}): JobExplanation {
-  return {
-    job_id: 'job-1',
-    overall_score: 80,
-    score: null,
-    filter_result: 'passed',
-    rejection_reason: null,
-    positive_reasons: [],
-    concerns: [],
-    rejection_reasons: [],
-    personalization_signals: [],
-    personalization_adjustment: 0,
-    ...overrides,
-  }
-}
+import { render, screen } from '@testing-library/react'
+import { MatchFactorsSection } from '../JobDetail'
 
 describe('MatchFactorsSection', () => {
   it('renders nothing when there are no factors (legacy job with no score)', () => {
@@ -63,153 +46,6 @@ describe('MatchFactorsSection', () => {
     render(<MatchFactorsSection factors={{ location_fit: 0.7, note: 'n/a' as unknown as number }} />)
     expect(screen.getByText('Lieu')).toBeInTheDocument()
     expect(screen.queryByText('note')).not.toBeInTheDocument()
-  })
-})
-
-describe('PersonalizationSection', () => {
-  it('shows the empty state when no signals are present (cold start / no feedback yet)', () => {
-    render(<PersonalizationSection expl={makeExplanation()} />)
-    expect(screen.getByText(/Aucune personnalisation appliquée pour l’instant\. Vos retours sur une offre sont enregistrés pour évaluer et améliorer le rapprochement\./)).toBeInTheDocument()
-  })
-
-  it('renders each real signal with its contribution, never fabricating extra ones', () => {
-    render(
-      <PersonalizationSection
-        expl={makeExplanation({
-          personalization_adjustment: 0.083,
-          personalization_signals: [
-            { signal_type: 'company', value: 'Acme Corp', contribution: 0.1, feedback_count: 2 },
-            { signal_type: 'skill', value: 'python', contribution: 0.05, feedback_count: 1 },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText(/Entreprise : Acme Corp/)).toBeInTheDocument()
-    expect(screen.getByText(/Compétence : python/)).toBeInTheDocument()
-    expect(screen.getByText('+8.3 pts')).toBeInTheDocument()
-  })
-
-  it('renders a negative adjustment without the leading plus sign', () => {
-    render(
-      <PersonalizationSection
-        expl={makeExplanation({
-          personalization_adjustment: -0.05,
-          personalization_signals: [
-            { signal_type: 'company', value: 'Bad Fit Inc', contribution: -0.05, feedback_count: 3 },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText('-5.0 pts')).toBeInTheDocument()
-  })
-
-  it('falls back to the raw signal_type for an unrecognized signal (future backend addition)', () => {
-    render(
-      <PersonalizationSection
-        expl={makeExplanation({
-          personalization_adjustment: 0.02,
-          personalization_signals: [
-            { signal_type: 'future_signal', value: 'x', contribution: 0.02, feedback_count: 1 },
-          ],
-        })}
-      />
-    )
-    expect(screen.getByText(/future_signal : x/)).toBeInTheDocument()
-  })
-})
-
-// ---- Feedback panel (P3) ---------------------------------------------------
-import { vi } from 'vitest'
-import userEvent from '@testing-library/user-event'
-import { FeedbackPanel } from '../JobDetail'
-import type { FeedbackEvent, FeedbackVocabulary } from '../../api/client'
-
-const VOCAB: FeedbackVocabulary = {
-  explicit_types: ['interested', 'not_interested', 'ranking_feedback'],
-  reasons: ['too_far', 'too_senior', 'interesting_despite_low_score', 'mis_ranked', 'other'],
-  allowed_reasons: {
-    interested: ['interesting_despite_low_score', 'other'],
-    not_interested: ['too_far', 'too_senior', 'mis_ranked', 'other'],
-    ranking_feedback: ['mis_ranked', 'interesting_despite_low_score', 'other'],
-  },
-  canonical_statuses: ['applied'],
-}
-
-function evt(overrides: Partial<FeedbackEvent> = {}): FeedbackEvent {
-  return {
-    event_id: 'e1', job_id: 'job-1', decision_id: null, strategy_version: null, signal_class: 'explicit',
-    type: 'not_interested', reasons: ['too_far'], note: null, source: 'ui',
-    occurred_at: '2026-10-01T00:00:00+00:00', metadata: {}, ...overrides,
-  }
-}
-
-describe('FeedbackPanel', () => {
-  it('offers the server-provided feedback types and only the reasons allowed for the chosen type', async () => {
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Intéressé' })).toBeInTheDocument()
-    expect(screen.queryByText('Trop loin')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
-    expect(screen.getByRole('button', { name: 'Trop loin' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
-    expect(screen.queryByRole('button', { name: 'Trop loin' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Intéressante malgré un score faible' })).toBeInTheDocument()
-  })
-
-  it('submits the type, the selected reasons and the note, then resets', async () => {
-    const onSubmit = vi.fn().mockResolvedValue(undefined)
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Trop loin' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Trop senior' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Trop senior' })) // toggled off
-    await userEvent.type(screen.getByLabelText('Note sur votre avis'), ' long commute ')
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
-    expect(onSubmit).toHaveBeenCalledWith({ type: 'not_interested', reasons: ['too_far'], note: 'long commute' })
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Enregistrer mon avis' })).not.toBeInTheDocument())
-  })
-
-  it('omits the note when empty', async () => {
-    const onSubmit = vi.fn().mockResolvedValue(undefined)
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
-    await userEvent.type(screen.getByLabelText('Note sur votre avis'), '   ')
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
-    expect(onSubmit).toHaveBeenCalledWith({ type: 'interested', reasons: [], note: undefined })
-  })
-
-  it('keeps the selection and the note and shows an error when saving fails', async () => {
-    const onSubmit = vi.fn().mockRejectedValue(new Error('boom'))
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={onSubmit} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Pas intéressé' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Trop loin' }))
-    await userEvent.type(screen.getByLabelText('Note sur votre avis'), 'keep me')
-    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer mon avis' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible d’enregistrer votre avis')
-    expect(screen.getByLabelText('Note sur votre avis')).toHaveValue('keep me')
-    expect(screen.getByRole('button', { name: 'Trop loin' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('says plainly that feedback does not change the ranking yet', () => {
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={false} onSubmit={vi.fn()} />)
-    expect(screen.getByText(/Enregistré localement pour évaluer et améliorer le rapprochement — cela ne modifie pas encore votre classement\./)).toBeInTheDocument()
-  })
-
-  it('shows the last explicit feedback only', () => {
-    render(
-      <FeedbackPanel
-        vocabulary={VOCAB}
-        events={[evt({ signal_class: 'behavior', type: 'viewed', reasons: [] }), evt()]}
-        pending={false}
-        onSubmit={vi.fn()}
-      />
-    )
-    expect(screen.getByText(/Dernier avis : Pas intéressé/)).toHaveTextContent('Trop loin')
-  })
-
-  it('disables saving while a submission is pending', async () => {
-    render(<FeedbackPanel vocabulary={VOCAB} events={[]} pending={true} onSubmit={vi.fn()} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Intéressé' }))
-    expect(screen.getByRole('button', { name: 'Enregistrer mon avis' })).toBeDisabled()
   })
 })
 

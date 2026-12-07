@@ -41,7 +41,7 @@ describe('PIPELINE_STAGES', () => {
     // module's docstring. Update both places together if the order changes.
     expect(PIPELINE_STAGES.map(s => s.key)).toEqual([
       'collect', 'validate', 'deduplicate', 'filter', 'requirements_gate',
-      'score', 'semantic', 'personalize',
+      'score', 'semantic',
     ])
   })
 

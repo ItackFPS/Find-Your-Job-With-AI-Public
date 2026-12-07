@@ -59,10 +59,6 @@
       "label": "Pré-classement sémantique",
       "activity": "Rapprochement sémantique"
     },
-    "personalize": {
-      "label": "Classement personnalisé",
-      "activity": "Personnalisation du classement"
-    },
     "preflight": {
       "activity": "Préparation de l’exécution"
     },
@@ -272,7 +268,6 @@
     "includeExpired": "Inclure les offres expirées",
     "trackedOnly": "Candidatures suivies uniquement",
     "emptyTracked": "Aucune offre dans le suivi des candidatures.",
-    "emptySaved": "Aucune offre enregistrée.",
     "emptyFiltered": "Aucune offre ne correspond à ces filtres. Effacez-les pour tout voir.",
     "emptyNoRun": "Aucune recherche n’a encore abouti : lancez la recherche depuis le tableau de bord.",
     "emptySourcesOff": "Aucune offre à afficher : {count, plural, one {# offre est masquée} other {# offres sont masquées}} parce que leur source est désactivée (Paramètres).",
@@ -288,18 +283,6 @@
       "skills_match": "Compétences",
       "seniority_match": "Séniorité",
       "experience_fit": "Expérience"
-    },
-    "personalization": {
-      "title": "Personnalisation",
-      "none": "Aucune personnalisation appliquée pour l’instant. Vos retours sur une offre sont enregistrés pour évaluer et améliorer le rapprochement.",
-      "points": "{value} pts",
-      "feedbackCount": " ({count, plural, one {# retour} other {# retours}})",
-      "signals": {
-        "company": "Entreprise",
-        "skill": "Compétence",
-        "title_keyword": "Mot-clé du titre",
-        "remote": "Télétravail"
-      }
     },
     "explanation": {
       "whyRejected": "Pourquoi cette offre a-t-elle été écartée ?",
@@ -323,35 +306,6 @@
       "rejected": "Refusée",
       "denied": "Déclinée",
       "withdrawn": "Retirée"
-    },
-    "feedback": {
-      "title": "Votre avis",
-      "types": {
-        "interested": "Intéressé",
-        "not_interested": "Pas intéressé",
-        "ranking_feedback": "Mal classée",
-        "unsure": "Je ne sais pas"
-      },
-      "reasons": {
-        "too_far": "Trop loin",
-        "too_senior": "Trop senior",
-        "insufficient_skills": "Compétences insuffisantes",
-        "off_domain": "Hors domaine",
-        "salary": "Salaire",
-        "contract_type": "Type de contrat",
-        "interesting_despite_low_score": "Intéressante malgré un score faible",
-        "mis_ranked": "Mal classée",
-        "other": "Autre"
-      },
-      "why": "Pourquoi ? (facultatif)",
-      "noteLabel": "Note sur votre avis",
-      "notePlaceholder": "Ajouter une note (facultatif)",
-      "save": "Enregistrer mon avis",
-      "saveError": "Impossible d’enregistrer votre avis. Veuillez réessayer.",
-      "localOnly": "Enregistré localement pour évaluer et améliorer le rapprochement — cela ne modifie pas encore votre classement.",
-      "last": "Dernier avis : {type}",
-      "lastReasons": " — {reasons}",
-      "unavailable": "Les avis sont indisponibles pour le moment."
     },
     "decision": {
       "dimensions": {
@@ -440,14 +394,13 @@
   },
   "review": {
     "title": "À vérifier",
-    "intro": "Les décisions dont le système n’était pas sûr — signaux contradictoires, éléments manquants ou vos propres retours qui les contredisent — ainsi que quelques exclusions par règle tirées au sort pour audit, afin qu’une règle erronée ne puisse pas cacher de bonnes offres sans bruit. Votre réponse est enregistrée comme retour ; elle ne modifie à elle seule ni le classement ni les exclusions.",
+    "intro": "Les décisions dont le système n’était pas sûr — signaux contradictoires ou éléments manquants — ainsi que quelques exclusions par règle tirées au sort pour audit, afin qu’une règle erronée ne puisse pas cacher de bonnes offres sans bruit.",
     "filters": {
       "all": "Toutes",
       "rejected": "Écartées",
       "accepted": "Retenues"
     },
     "toReview": "{count, plural, one {# à vérifier} other {# à vérifier}}",
-    "saveError": "Impossible d’enregistrer votre réponse. Veuillez réessayer.",
     "unavailable": "La file de vérification est indisponible.",
     "empty": "Rien à vérifier.",
     "postingUnavailable": "Le texte de l’annonce n’est plus disponible.",
@@ -457,12 +410,7 @@
     "auditSampleTitle": "Tirée parmi les exclusions par règle, pour qu’une règle erronée ne puisse pas cacher de bonnes offres sans bruit",
     "confidence": "confiance {value}",
     "confidenceTitle": "Accord entre les signaux — non calibré",
-    "auditExplanation": "Écartée par la règle <b>{rule}</b> ({count, plural, one {# offre écartée} other {# offres écartées}} par cette règle lors de cette exécution). Cette offre vous semble-t-elle convenir malgré tout ? Votre réponse est enregistrée comme élément de preuve ; elle ne change rien à elle seule.",
-    "answers": {
-      "interested": "Cette offre m’intéresse",
-      "not_interested": "Pas pour moi",
-      "unsure": "Je ne sais pas"
-    },
+    "auditExplanation": "Écartée par la règle <b>{rule}</b> ({count, plural, one {# offre écartée} other {# offres écartées}} par cette règle lors de cette exécution).",
     "why": "Pourquoi ?",
     "posting": "Annonce"
   },
@@ -508,7 +456,7 @@
       "passed": "Retenues",
       "scored": "Notées",
       "semantic": "Rapprochées (sémantique)",
-      "personalized": "Personnalisées",
+      "personalized": "Classées",
       "hardFilterGroup": "FILTRE STRICT (mots-clés, lieu, séniorité, mode de travail…)",
       "hardFilterDrop": "filtre strict",
       "requirementsGroup": "CONTRÔLE DES EXIGENCES (diplôme, compétences)",
@@ -768,18 +716,5 @@
     "restored": "{count, plural, one {# offre réaffichée} other {# offres réaffichées}} : leur source vient d’être réactivée ({sources}). Elles gardent leur dernier score jusqu’à la prochaine recherche.",
     "settings": "Paramètres",
     "expired": "{count, plural, one {# offre expirée n’est plus affichée} other {# offres expirées ne sont plus affichées}}{stale, plural, =0 {} one {, dont # non vue depuis 30 jours} other {, dont # non vues depuis 30 jours}}. Cochez « Inclure les offres expirées » pour les voir."
-  },
-  "saveHide": {
-    "save": "Enregistrer",
-    "saved": "Enregistrée",
-    "hide": "Masquer",
-    "unhide": "Réafficher",
-    "sending": "Envoi…",
-    "savedOnly": "Offres enregistrées uniquement",
-    "hiddenCard": "Masquée : {title}",
-    "notDurable": "Ce navigateur ne peut pas conserver les actions en attente ; gardez cet onglet ouvert jusqu’à leur envoi.",
-    "erased": "Non enregistré : votre activité a été effacée depuis le chargement de la page. Rechargez la page.",
-    "rejected": "Non enregistré : le serveur a refusé cette action.",
-    "failed": "Non enregistré : une erreur est survenue."
   }
 }

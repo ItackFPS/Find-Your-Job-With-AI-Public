@@ -276,10 +276,7 @@ export interface Job {
   description?: string | null
   // Every source the offer was seen on, its own source first (issue #86; detail only).
   provenance?: Provenance[]
-  // List management (ADR 0016, ADR 0017): the user saved / hides this offer.
-  saved?: boolean
-  hidden?: boolean
-  // Issue #253: its source is off now (the saved and tracked views still list it).
+  // Issue #253: its source is off now (the tracked view still lists it).
   source_off?: boolean
 }
 

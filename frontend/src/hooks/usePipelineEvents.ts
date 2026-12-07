@@ -37,7 +37,6 @@ const STAGE_COUNT_FIELD: Partial<Record<string, keyof RunStats>> = {
   requirements_gate: 'filtered',
   score: 'scored',
   semantic: 'semantically_matched',
-  personalize: 'personalized',
 }
 
 const LIVE_EVENT_TYPES: PipelineEvent['type'][] = [

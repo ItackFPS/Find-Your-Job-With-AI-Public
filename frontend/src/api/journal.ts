@@ -1,5 +1,4 @@
 import { setGenerationToken } from './generation'
-import type { OutboxEntry, SendResult } from './outbox'
 import { api } from './http'
 
 // ---- Decision journal (read-only; see docs/adr/0008-decision-journal.md) ----
@@ -75,42 +74,7 @@ export const getReviewQueue = (outcome?: 'accepted' | 'rejected') =>
 export interface DecisionSnapshot { title?: string | null; company?: string | null; location?: string | null; description?: string | null }
 export const getDecisionSnapshot = (decisionId: string) =>
   api.get<DecisionSnapshot>(`/decisions/${decisionId}/snapshot`).then(r => r.data)
-// ---- Feedback journal (append-only; see docs/adr/0009-feedback-journal.md) ----
-export interface FeedbackEvent {
-  event_id: string
-  job_id: string
-  decision_id: string | null
-  strategy_version: string | null
-  signal_class: 'explicit' | 'behavior' | 'outcome'
-  type: string
-  reasons: string[]
-  note: string | null
-  source: string
-  occurred_at: string
-  metadata: Record<string, unknown>
-}
-
-export interface FeedbackVocabulary {
-  explicit_types: string[]
-  reasons: string[]
-  allowed_reasons: Record<string, string[]>
-  canonical_statuses: string[]
-}
-
-export const getFeedbackVocabulary = () =>
-  api.get<FeedbackVocabulary>('/jobs/feedback/vocabulary').then(r => r.data)
-export const getJobFeedback = (id: string) =>
-  api.get<FeedbackEvent[]>(`/jobs/${id}/feedback`).then(r => r.data)
-export const postJobFeedback = (
-  id: string,
-  body: {
-    type: string; reasons: string[]; note?: string; decision_id?: string
-    /** Where the answer was given (ADR 0016 event context): surface, position. */
-    context?: Record<string, string | number | boolean>
-  },
-) => api.post<FeedbackEvent>(`/jobs/${id}/feedback`, { ...body, source: 'ui' }).then(r => r.data)
-
-// ---- Ordered delivery and visible exposure (ADR 0015, ADR 0016) ----
+// ---- Session and erasure (ADR 0015) ----
 export interface SessionState {
   data_epoch: string
   erasure_generation: number
@@ -142,37 +106,3 @@ export const getSession = () => api.get<SessionState>('/session').then(r => {
   setGenerationToken(r.data.token)
   return r.data
 })
-
-/** Outbox transport: one durable action, its HTTP status returned rather than thrown. */
-export const sendOutboxEntry = (e: OutboxEntry): Promise<SendResult> =>
-  api.post(`/jobs/${encodeURIComponent(e.job_id)}/feedback`, {
-    ...e.body,
-    reasons: e.body.reasons ?? [],
-    source: 'ui',
-    client_event_id: e.client_event_id,
-    generation: e.generation,
-    client_instance_id: e.client_instance_id,
-    client_seq: e.client_seq,
-    client_created_at: e.client_created_at,
-  }, { validateStatus: () => true }).then(r => ({ status: r.status, data: r.data }))
-
-export interface ExposureItem {
-  job_id: string
-  surface: string
-  position?: number | null
-  visible_ms?: number | null
-  sort_key?: string | null
-  randomized?: boolean
-  client_created_at?: string | null
-}
-
-/** Best-effort: a failure or a stale generation simply loses the batch. */
-export const postExposureBatch = (generation: string | null, session_id: string, items: ExposureItem[]) =>
-  api.post<{ stored: number }>('/jobs/feedback/exposure', { generation, session_id, items })
-    .then(r => r.data.stored).catch(() => 0)
-
-// I18 outcome tracking: fire-and-forget, best-effort. Only "viewed" and
-// "apply_link_opened" may be reported this way — never let a failure here
-// affect navigation or the surrounding UI.
-export const recordJobEvent = (id: string, eventType: 'viewed' | 'apply_link_opened') =>
-  api.post(`/jobs/${id}/events`, { event_type: eventType }).catch(() => undefined)

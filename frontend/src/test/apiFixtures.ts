@@ -1,7 +1,7 @@
 // Deterministic API payloads for page-level tests (and for a local mock API when checking
 // pages by eye). Shapes follow src/api/client.ts; every value is made up.
 import type {
-  Dashboard, DecisionRecord, FeedbackEvent, FeedbackVocabulary, FrenchDepartment,
+  Dashboard, DecisionRecord, FrenchDepartment,
   HelloWorkScanRun, HelloWorkStatus, Job, JobExplanation, JobStats,
   PipelineRun, Profile, ReviewQueuePage, RunStats, SkillGraph, CountriesResponse,
 } from '../api/client'
@@ -60,7 +60,6 @@ export const explanation: JobExplanation = {
   positive_reasons: [{ emoji: '✅', text: 'Python matches your skills', kind: 'positive' }],
   concerns: [{ emoji: '⚠️', text: 'Salary not stated', kind: 'concern' }],
   rejection_reasons: [], explanation_source: 'decision', decision_id: 'dec-1',
-  personalization_signals: [], personalization_adjustment: 0,
 }
 
 export const decision: DecisionRecord = {
@@ -79,14 +78,6 @@ export const decision: DecisionRecord = {
   job: { title: 'Développeur Python', company: 'Acme', source: 'indeed', location: 'Toulon' },
 }
 
-export const feedbackVocabulary: FeedbackVocabulary = {
-  explicit_types: ['interested', 'not_interested', 'applied'],
-  reasons: ['wrong_location', 'salary_too_low'],
-  allowed_reasons: { not_interested: ['wrong_location', 'salary_too_low'] },
-  canonical_statuses: ['saved', 'applied', 'interview', 'offer', 'rejected'],
-}
-
-export const feedbackEvents: FeedbackEvent[] = []
 
 export const profile: Profile = {
   target_domains: ['software_development'], focus_domain: false, target_skills: ['Python'],
@@ -155,10 +146,8 @@ export function resolveFixture(path: string): unknown {
     [/^\/jobs$/, jobs],
     [/^\/jobs\/countries$/, countries],
     [/^\/jobs\/stats$/, jobStats],
-    [/^\/jobs\/feedback\/vocabulary$/, feedbackVocabulary],
     [/^\/jobs\/[^/]+\/explanation$/, explanation],
     [/^\/jobs\/[^/]+\/decision$/, decision],
-    [/^\/jobs\/[^/]+\/feedback$/, feedbackEvents],
     [/^\/jobs\/[^/]+$/, job],
     [/^\/profile$/, profile],
     [/^\/departments(\/all)?$/, departments],

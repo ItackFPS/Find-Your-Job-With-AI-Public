@@ -42,7 +42,7 @@ vi.mock('../../hooks/usePipelineEvents', async importOriginal => ({
 
 // The run seen live at its last stage: every earlier stage row is done and shows its counts.
 const watching: PipelineEvent = {
-  type: 'pipeline.progress', run_id: run.id, status: 'running', stage: 'personalize',
+  type: 'pipeline.progress', run_id: run.id, status: 'running', stage: 'semantic',
   stats: run.stats, timestamp: '2026-10-20T09:30:00Z', error: null,
 }
 

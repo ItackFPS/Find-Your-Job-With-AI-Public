@@ -4,8 +4,6 @@ import { listJobs, listOutsideCriteria, getAllDepartments, getJobCountries, getP
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Chip, EmptyState, ListStatusNotice, LoadingState, Ring } from '../components'
-import { SaveHideButtons } from '../components/SaveHideButtons'
-import { useVisibleExposure } from '../hooks/useVisibleExposure'
 import { daysAgo, getSourceBadge, locationBadge } from '../utils'
 
 // ---------------------------------------------------------------------------
@@ -164,38 +162,18 @@ const cardLinkStyle: React.CSSProperties = {
   transition: 'border-color 0.15s',
 }
 
-function JobCard({ job, targetSkills, locationPreferences, departmentNames, position, trackRef, surface }: {
+function JobCard({ job, targetSkills, locationPreferences, departmentNames }: {
   job: Job
   targetSkills: string[]
   locationPreferences: LocationPreference[]
   departmentNames: Record<string, string>
-  position: number
-  trackRef: (el: Element | null) => void
-  /** The list the card is shown in (ADR 0016 event context), also given to Save / Hide. */
-  surface: string
 }) {
   const finalScore = job.score?.final_score ?? null
   const tier = job.score?.tier ?? null
   const { t } = useTranslation()
   const age = daysAgo(job.published_at)
-  // Hidden from this card (ADR 0017): it collapses until the next list load leaves it out.
-  const [hiddenNow, setHiddenNow] = useState(!!job.hidden)
-
-  if (hiddenNow) {
-    return (
-      <div style={{ ...cardLinkStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <span style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>
-          {t('saveHide.hiddenCard', { title: job.title || t('jobs.noTitle') })}
-        </span>
-        <SaveHideButtons jobId={job.id} saved={job.saved} hidden surface={surface} position={position}
-          onHiddenChange={h => setHiddenNow(h)} />
-      </div>
-    )
-  }
-
   return (
     <Link
-      ref={trackRef}
       to={`/jobs/${job.id}`}
       style={cardLinkStyle}
       onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
@@ -219,11 +197,9 @@ function JobCard({ job, targetSkills, locationPreferences, departmentNames, posi
 
       <RelevantSkills job={job} targetSkills={targetSkills} />
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.85rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <SaveHideButtons jobId={job.id} saved={job.saved} hidden={false} surface={surface} position={position}
-          onHiddenChange={h => setHiddenNow(h)} />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: '0.85rem', gap: '0.5rem', flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* Issue #253: the saved and tracked views list offers that left the main list, and say why. */}
+          {/* Issue #253: the tracked view lists offers that left the main list, and say why. */}
           {job.status === 'expired' && (
             <span data-testid="badge-expired" style={{ fontSize: '0.75rem', color: 'var(--color-warning)' }}>
               {job.expiry_reason === 'stale' ? t('jobs.badge.stale') : t('jobs.badge.expired')}
@@ -278,17 +254,10 @@ export default function Jobs() {
   const [remote, setRemote] = useState<boolean | undefined>(undefined)
   // Expired offers (issue #86) are hidden unless asked for.
   const [includeExpired, setIncludeExpired] = useState(false)
-  // Saved offers (ADR 0016), whatever the run.
-  const [savedOnly, setSavedOnly] = useState(false)
   // Offers in the application tracker, whatever the run (issue #253).
   const [trackedOnly, setTrackedOnly] = useState(false)
   const [minTier, setMinTier] = useState(DEFAULT_MIN_TIER)
   const [q, setQ] = useState('')         // debounced value sent to API
-  // Each list records its own surface (Phase B B9-A): the saved list and a search are not the
-  // ranked main list, so their exposures and actions must not be read as if they were.
-  const listSurface = trackedOnly ? 'tracked' : savedOnly ? 'saved' : q ? 'search' : 'jobs'
-  const track = useVisibleExposure(listSurface)
-  const trackOutside = useVisibleExposure('outside_criteria')
   const [inputQ, setInputQ] = useState('') // immediate input value
   const [offset, setOffset] = useState(0)
 
@@ -320,7 +289,6 @@ export default function Jobs() {
     min_tier: minTier !== 'low_priority' ? minTier : undefined,
     q: q || undefined,
     include_expired: includeExpired || undefined,
-    saved_only: savedOnly || undefined,
     tracked_only: trackedOnly || undefined,
   }
   const { data: countriesData } = useQuery({
@@ -358,7 +326,7 @@ export default function Jobs() {
   const { data: listStatus } = useQuery({ queryKey: ['jobs-list-status'], queryFn: getListStatus })
 
   // The outside-criteria lane shows only on the plain first page.
-  const plainFirstPage = !q && !savedOnly && !trackedOnly && offset === 0
+  const plainFirstPage = !q && !trackedOnly && offset === 0
   // Weak-evidence lane (ADR 0019 v5 AD-2b): collapsed, never notifies; empty while every check rejects.
   const { data: outside } = useQuery({
     queryKey: ['jobs-outside-criteria'],
@@ -377,14 +345,13 @@ export default function Jobs() {
   }
 
   const hasActiveFilter = !!(
-    country || remote !== undefined || q || (isFrance && department) || minTier !== DEFAULT_MIN_TIER || includeExpired || savedOnly
+    country || remote !== undefined || q || (isFrance && department) || minTier !== DEFAULT_MIN_TIER || includeExpired
     || trackedOnly
   )
   const switchedOff = Object.values(listStatus?.source_off ?? {}).reduce((a, b) => a + b, 0)
   // An empty list says why (issue #253).
   const emptyMessage = trackedOnly ? t('jobs.emptyTracked')
-    : savedOnly ? t('jobs.emptySaved')
-      : hasActiveFilter ? t('jobs.emptyFiltered')
+    : hasActiveFilter ? t('jobs.emptyFiltered')
         : listStatus && !listStatus.visible_run_id ? t('jobs.emptyNoRun')
           : switchedOff > 0 ? t('jobs.emptySourcesOff', { count: switchedOff })
             : t('jobs.empty')
@@ -486,15 +453,6 @@ export default function Jobs() {
         <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
           <input
             type="checkbox"
-            checked={savedOnly}
-            onChange={e => { setSavedOnly(e.target.checked); setOffset(0) }}
-          />
-          {t('saveHide.savedOnly')}
-        </label>
-
-        <label style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
-          <input
-            type="checkbox"
             checked={trackedOnly}
             onChange={e => { setTrackedOnly(e.target.checked); setOffset(0) }}
           />
@@ -511,7 +469,6 @@ export default function Jobs() {
               setRemote(undefined)
               setMinTier(DEFAULT_MIN_TIER)
               setIncludeExpired(false)
-              setSavedOnly(false)
               setTrackedOnly(false)
               setOffset(0)
             }}
@@ -522,7 +479,7 @@ export default function Jobs() {
         )}
       </div>
 
-      {!savedOnly && !trackedOnly && <ListStatusNotice status={listStatus} />}
+      {!trackedOnly && <ListStatusNotice status={listStatus} />}
 
       {isLoading && <LoadingState compact />}
       {error && <div style={{ color: 'var(--color-error)' }}>{t('jobs.loadError')}</div>}
@@ -531,7 +488,7 @@ export default function Jobs() {
         <details data-testid="outside-criteria" style={{ marginBottom: '1.25rem' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('outsideCriteria.title', { count: outside.length })}</summary>
           <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', margin: '0.4rem 0 0.6rem' }}>{t('outsideCriteria.hint')}</p>
-          {outside.map((job, i) => (
+          {outside.map(job => (
             <div key={job.id}>
               <p style={{ fontSize: '0.82rem', margin: '0 0 0.25rem' }} data-testid="outside-criteria-misses">
                 {t('outsideCriteria.misses', {
@@ -540,9 +497,6 @@ export default function Jobs() {
               </p>
               <JobCard
                 job={job}
-                position={i}
-                trackRef={trackOutside(job.id, i)}
-                surface="outside_criteria"
                 targetSkills={targetSkills}
                 locationPreferences={locationPreferences}
                 departmentNames={departmentNames}
@@ -556,13 +510,10 @@ export default function Jobs() {
         <EmptyState message={emptyMessage} />
       )}
 
-      {jobs && jobs.map((job, i) => (
+      {jobs && jobs.map(job => (
         <JobCard
           key={job.id}
           job={job}
-          position={offset + i}
-          trackRef={track(job.id, offset + i)}
-          surface={listSurface}
           targetSkills={targetSkills}
           locationPreferences={locationPreferences}
           departmentNames={departmentNames}

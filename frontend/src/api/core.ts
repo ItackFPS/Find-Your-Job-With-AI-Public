@@ -37,13 +37,6 @@ export interface JobExplanation {
   // 'decision' = rendered from the decision journal; 'heuristic' = legacy analysis (job predates the journal)
   explanation_source?: 'decision' | 'heuristic'
   decision_id?: string | null
-  personalization_signals: {
-    signal_type: string
-    value: string
-    contribution: number
-    feedback_count: number
-  }[]
-  personalization_adjustment: number
 }
 
 // ---- API calls ------------------------------------------------------------
@@ -63,7 +56,6 @@ export interface JobListFilters {
   q?: string
   min_tier?: string
   include_expired?: boolean
-  saved_only?: boolean
   tracked_only?: boolean
 }
 
@@ -84,7 +76,6 @@ export interface ListStatus {
   // Offers of a source turned back on since the last search, shown until the next one evaluates them.
   restored_by_source?: Record<string, number>
   listed: number
-  hidden_by_user: number
   outside_criteria: number
   source_off: Record<string, number>
   expired: Record<string, number>
@@ -196,9 +187,6 @@ export const listJobs = (params?: {
   min_tier?: string
   // Also list offers marked expired (issue #86); hidden by default.
   include_expired?: boolean
-  // Hide (ADR 0017): hidden offers are left out unless asked for; saved_only lists saved offers.
-  include_hidden?: boolean
-  saved_only?: boolean
   // Offers in the application tracker, whatever the run (issue #253).
   tracked_only?: boolean
   limit?: number

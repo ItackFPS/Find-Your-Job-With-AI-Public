@@ -24,7 +24,7 @@ describe('French-only interface (#341)', () => {
   it('renders French, with no other language to choose', () => {
     expect(i18n.language).toBe('fr')
     expect(document.documentElement.lang).toBe('fr')
-    expect(i18n.t('jobDetail.personalization.feedbackCount', { count: 2 })).toBe(' (2 retours)')
+    expect(i18n.t('dashboard.listedTotal', { count: 2 })).toBe('2 offres listées')
     expect(i18n.options.supportedLngs).not.toContain('en')
   })
 })

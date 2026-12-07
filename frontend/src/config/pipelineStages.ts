@@ -63,10 +63,6 @@ const STAGE_SPECS: StageSpec[] = [
     key: 'semantic', unit: 'jobs',
     input: s => s.scored, done: s => s.semantically_matched,
   },
-  {
-    key: 'personalize', unit: 'jobs',
-    input: s => s.semantically_matched, done: s => s.personalized,
-  },
 ]
 
 export const PIPELINE_STAGES: PipelineStageDef[] = STAGE_SPECS.map(spec => ({

@@ -1,14 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus, recordJobEvent, getFeedbackVocabulary, getJobFeedback,
-  postJobFeedback, getJobDecision,
-  type Job, type JobExplanation, type ExplanationReason, type FeedbackEvent, type FeedbackVocabulary, type DecisionRecord, type DecisionEvidence,
+  getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus, getJobDecision,
+  type Job, type JobExplanation, type ExplanationReason, type DecisionRecord, type DecisionEvidence,
 } from '../api/client'
 import { Button, Card, Chip, LoadingState, useToast } from '../components'
-import { SaveHideButtons } from '../components/SaveHideButtons'
 import { daysAgo, formatDateTime, httpUrl } from '../utils'
 import { provenanceOf, type Provenance } from './decisionProvenance'
 
@@ -72,60 +69,11 @@ export function MatchFactorsSection({ factors }: { factors: Record<string, numbe
   )
 }
 
-const KNOWN_SIGNALS = new Set(['company', 'skill', 'title_keyword', 'remote'])
 // Canonical Job.employment_type values (src/pipeline/normalize.py), shown in French.
 const EMPLOYMENT_TYPES = new Set(['full-time', 'part-time', 'contract', 'internship'])
 // Evidence dimensions of the decision journal (src/decisions/models.py Dimension).
 const DIMENSIONS = new Set(['location', 'domain', 'skills', 'seniority', 'experience', 'education', 'work_mode',
   'contract', 'salary', 'freshness', 'language', 'data_quality', 'other'])
-
-export function PersonalizationSection({ expl }: { expl: JobExplanation }) {
-  const { t } = useTranslation()
-  const signals = expl.personalization_signals ?? []
-  const adjustment = expl.personalization_adjustment ?? 0
-
-  if (signals.length === 0) {
-    return (
-      <Card title={t('jobDetail.personalization.title')} style={{ marginBottom: 'var(--space-4)' }}>
-        <div style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>
-          {t('jobDetail.personalization.none')}
-        </div>
-      </Card>
-    )
-  }
-
-  const isPositive = adjustment >= 0
-
-  return (
-    <Card
-      title={t('jobDetail.personalization.title')}
-      style={{ marginBottom: 'var(--space-4)' }}
-      actions={
-        <span style={{
-          fontSize: '0.8rem',
-          fontWeight: 'var(--font-weight-semibold)',
-          color: isPositive ? 'var(--color-success)' : 'var(--color-error)',
-        }}>
-          {t('jobDetail.personalization.points', { value: `${isPositive ? '+' : ''}${(adjustment * 100).toFixed(1)}` })}
-        </span>
-      }
-    >
-      <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-        {signals.map((s, i) => (
-          <li key={i} style={{ fontSize: '0.85rem', padding: '0.25rem 0', display: 'flex', justifyContent: 'space-between' }}>
-            <span style={{ color: 'var(--color-text)' }}>
-              {KNOWN_SIGNALS.has(s.signal_type) ? t(`jobDetail.personalization.signals.${s.signal_type}`) : s.signal_type} : {s.value}
-              <span style={{ color: 'var(--color-muted)' }}>{t('jobDetail.personalization.feedbackCount', { count: s.feedback_count })}</span>
-            </span>
-            <span style={{ color: s.contribution >= 0 ? 'var(--color-success)' : 'var(--color-error)' }}>
-              {s.contribution >= 0 ? '+' : ''}{(s.contribution * 100).toFixed(1)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Card>
-  )
-}
 
 function ExplanationSection({ expl }: { expl: JobExplanation }) {
   const { t } = useTranslation()
@@ -238,118 +186,6 @@ function ApplicationStatusSection({ job }: { job: Job }) {
       )}
     </Card>
   )
-}
-
-// Codes from the backend vocabulary with a translated label; an unknown code shows as sent.
-const FEEDBACK_TYPES = new Set(['interested', 'not_interested', 'ranking_feedback', 'unsure'])
-const FEEDBACK_REASONS = new Set([
-  'too_far', 'too_senior', 'insufficient_skills', 'off_domain', 'salary', 'contract_type',
-  'interesting_despite_low_score', 'mis_ranked', 'other',
-])
-
-// Presentational: all data and the submit action come from props (testable without a router/query client).
-export function FeedbackPanel({
-  vocabulary, events, pending, onSubmit,
-}: {
-  vocabulary: FeedbackVocabulary
-  events: FeedbackEvent[]
-  pending: boolean
-  onSubmit: (body: { type: string; reasons: string[]; note?: string }) => Promise<unknown>
-}) {
-  const { t } = useTranslation()
-  const typeLabel = (code: string) => (FEEDBACK_TYPES.has(code) ? t(`jobDetail.feedback.types.${code}`) : code)
-  const reasonLabel = (code: string) => (FEEDBACK_REASONS.has(code) ? t(`jobDetail.feedback.reasons.${code}`) : code)
-  const [type, setType] = useState<string | null>(null)
-  const [reasons, setReasons] = useState<string[]>([])
-  const [note, setNote] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const last = events.find(e => e.signal_class === 'explicit')
-  const allowed = type ? vocabulary.allowed_reasons[type] ?? [] : []
-
-  const toggle = (r: string) =>
-    setReasons(prev => (prev.includes(r) ? prev.filter(x => x !== r) : [...prev, r]))
-  const pick = (code: string) => { setType(code); setReasons([]); setError(null) }
-  // Reset the form only once the server has accepted the feedback: on failure the user keeps
-  // their selection and note and sees an error.
-  const submit = async () => {
-    if (!type) return
-    try {
-      await onSubmit({ type, reasons, note: note.trim() || undefined })
-      setType(null); setReasons([]); setNote(''); setError(null)
-    } catch {
-      setError(t('jobDetail.feedback.saveError'))
-    }
-  }
-  const pill = (active: boolean): CSSProperties => ({
-    border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-border)'}`,
-    borderRadius: 'var(--radius-pill)',
-    padding: '0.25rem 0.75rem',
-    fontSize: '0.8rem',
-    background: active ? 'color-mix(in srgb, var(--color-accent) 13%, transparent)' : 'transparent',
-    color: active ? 'var(--color-accent)' : 'var(--color-muted)',
-    cursor: 'pointer',
-  })
-
-  return (
-    <Card title={t('jobDetail.feedback.title')} style={{ marginBottom: 'var(--space-4)' }}>
-      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-        {vocabulary.explicit_types.map(code => (
-          <button key={code} type="button" aria-pressed={type === code} onClick={() => pick(code)} style={pill(type === code)}>
-            {typeLabel(code)}
-          </button>
-        ))}
-      </div>
-      {type && (
-        <div style={{ marginTop: '0.75rem' }}>
-          <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)', marginBottom: '0.4rem' }}>{t('jobDetail.feedback.why')}</div>
-          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-            {allowed.map(r => (
-              <button key={r} type="button" aria-pressed={reasons.includes(r)} onClick={() => toggle(r)} style={pill(reasons.includes(r))}>
-                {reasonLabel(r)}
-              </button>
-            ))}
-          </div>
-          <textarea
-            aria-label={t('jobDetail.feedback.noteLabel')}
-            value={note}
-            maxLength={500}
-            onChange={e => setNote(e.target.value)}
-            placeholder={t('jobDetail.feedback.notePlaceholder')}
-            style={{ width: '100%', marginTop: '0.6rem', fontSize: '0.85rem' }}
-          />
-          <button type="button" disabled={pending} onClick={submit} style={{ ...pill(true), marginTop: '0.5rem' }}>
-            {t('jobDetail.feedback.save')}
-          </button>
-          {error && <div role="alert" style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: 'var(--color-error)' }}>{error}</div>}
-        </div>
-      )}
-      <div style={{ marginTop: '0.6rem', fontSize: '0.75rem', color: 'var(--color-muted)' }}>
-        {t('jobDetail.feedback.localOnly')}
-      </div>
-      {last && (
-        <div style={{ marginTop: '0.4rem', fontSize: '0.78rem', color: 'var(--color-muted)' }}>
-          {t('jobDetail.feedback.last', { type: typeLabel(last.type) })}
-          {last.reasons.length > 0 && t('jobDetail.feedback.lastReasons', { reasons: last.reasons.map(reasonLabel).join(', ') })}
-        </div>
-      )}
-    </Card>
-  )
-}
-
-function FeedbackSection({ jobId, decisionId }: { jobId: string; decisionId?: string }) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const { data: vocabulary, isError } = useQuery({ queryKey: ['feedback-vocabulary'], queryFn: getFeedbackVocabulary })
-  const { data: events } = useQuery({ queryKey: ['job-feedback', jobId], queryFn: () => getJobFeedback(jobId) })
-  const { mutateAsync, isPending } = useMutation({
-    // pin the decision the user is looking at, so the feedback is attributed to it even if a newer run lands meanwhile
-    mutationFn: (body: { type: string; reasons: string[]; note?: string }) =>
-      postJobFeedback(jobId, { ...body, decision_id: decisionId, context: { surface: 'job_detail' } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['job-feedback', jobId] }),
-  })
-  if (isError) return <Card title={t('jobDetail.feedback.title')} style={{ marginBottom: 'var(--space-4)' }}><div style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>{t('jobDetail.feedback.unavailable')}</div></Card>
-  if (!vocabulary) return null
-  return <FeedbackPanel vocabulary={vocabulary} events={events ?? []} pending={isPending} onSubmit={mutateAsync} />
 }
 
 // Presentational: the decision record for a job — what supports it, what argues against it, what is
@@ -505,9 +341,6 @@ function JobHeader({ job, overallScore }: { job: Job; overallScore: number | nul
           {age !== null ? t('jobDetail.header.daysAgo', { days: age }) : ''}
           {' · '}<SeenOn job={job} />
         </div>
-        <div style={{ marginTop: '0.5rem' }}>
-          <SaveHideButtons jobId={job.id} saved={job.saved} hidden={job.hidden} surface="job_detail" />
-        </div>
       </div>
 
       {overallScore !== null && (
@@ -537,7 +370,6 @@ function JobHeader({ job, overallScore }: { job: Job; overallScore: number | nul
             href={originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => recordJobEvent(job.id, 'apply_link_opened')}
             style={{
               background: 'var(--color-accent)',
               color: 'var(--color-on-accent)',
@@ -598,17 +430,6 @@ export default function JobDetail() {
     enabled: !!id,
   })
 
-  // I18 outcome tracking: record a "viewed" event once per job load. A ref
-  // (not query state) guards against React re-render/StrictMode replay
-  // firing it twice for the same id — best-effort, never blocks rendering.
-  const viewedRef = useRef<string | null>(null)
-  useEffect(() => {
-    if (job && viewedRef.current !== job.id) {
-      viewedRef.current = job.id
-      recordJobEvent(job.id, 'viewed')
-    }
-  }, [job])
-
   if (jobLoading) return <LoadingState />
   if (jobError) return (
     <div style={{ padding: '2rem' }}>
@@ -636,7 +457,6 @@ export default function JobDetail() {
 
       <ApplicationStatusSection job={job} />
 
-      <FeedbackSection jobId={job.id} decisionId={decision?.decision_id} />
 
       {decision && <DecisionPanel decision={decision} />}
 
@@ -644,7 +464,6 @@ export default function JobDetail() {
 
       {!explLoading && expl && <MatchFactorsSection factors={expl.score?.factors} />}
 
-      {!explLoading && expl && <PersonalizationSection expl={expl} />}
 
       {job.description && <DescriptionSection description={job.description} />}
     </div>
