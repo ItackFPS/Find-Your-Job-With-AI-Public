@@ -1,6 +1,6 @@
 """Where personal data lives: every SQLite table the application creates, classified (ADR 0015).
 
-The in-app privacy actions (erase my activity, delete all) decide what to keep or delete from this
+The in-app privacy action (Effacer mon activité) decides what to keep or delete from this
 registry, and ``tests/test_data_classification.py`` fails on any table created in
 ``src/`` that is not listed here. Adding a table therefore means classifying it.
 
