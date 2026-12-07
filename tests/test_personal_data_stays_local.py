@@ -2,16 +2,13 @@
 
 1. **Socket guard.** Recording personal activity through the API and running the pipeline over a
    database that holds it opens no non-loopback network connection.
-2. **Log lint.** A UI-like session (explicit feedback with reasons and a note, status changes, the
-   feedback list) followed by a full offline pipeline run logs neither the note nor the reasons of
-   the user's answers. (Discovery queries built from profile skills are logged on purpose: they are
-   sent to the sources anyway. The test profile has no free-text field to check.)
+(The feedback journal, with its reasons and notes, was removed; application status changes are
+the personal activity left.)
 """
 
 from __future__ import annotations
 
 import ipaddress
-import logging
 import socket
 from unittest.mock import patch
 
@@ -19,9 +16,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.test_decision_journal_orchestrator import DS, _config_dir, _FakeEmbeddingService
-
-NOTE = "zq-private-note-7f3a"  # distinctive text the user typed; must never appear in a log
-
 
 def _is_loopback(address: object) -> bool:
     host = address[0] if isinstance(address, tuple) else address
@@ -80,18 +74,9 @@ def _run_pipeline(tmp_path, db: str):
 
 
 def _personal_session(client: TestClient, job_ids: list[str]) -> None:
-    for i, job_id in enumerate(job_ids):
-        if i % 2:
-            r = client.post(f"/api/jobs/{job_id}/feedback", json={
-                "type": "not_interested", "reasons": ["too_far", "salary"], "note": NOTE, "source": "ui"})
-        else:
-            r = client.post(f"/api/jobs/{job_id}/feedback", json={
-                "type": "interested", "reasons": ["interesting_despite_low_score"], "note": NOTE,
-                "source": "ui"})
-        assert r.status_code == 201, r.text
-        assert client.get(f"/api/jobs/{job_id}/feedback").status_code == 200
-    r = client.patch(f"/api/jobs/{job_ids[0]}/application-status", json={"application_status": "applied"})
-    assert r.status_code in (200, 204), r.text
+    for job_id, status in zip(job_ids, ("applied", "interview", "rejected"), strict=False):
+        r = client.patch(f"/api/jobs/{job_id}/application-status", json={"application_status": status})
+        assert r.status_code in (200, 204), r.text
 
 
 def _stored_job_ids(db: str, n: int) -> list[str]:
@@ -109,7 +94,7 @@ def test_personal_activity_and_pipeline_open_no_outbound_socket(tmp_path, isolat
     _run_pipeline(tmp_path, db)
     with TestClient(isolated_app) as client:
         _personal_session(client, _stored_job_ids(db, 6))
-    # a second run now reads the user's feedback (personalization bridge, journal stances)
+    # a second run over a database that now holds personal activity
     (tmp_path / "config").rename(tmp_path / "config-1")
     _run_pipeline(tmp_path, db)
     assert outbound == [], f"non-loopback connections attempted: {outbound}"
@@ -120,16 +105,3 @@ def test_guard_detects_an_outbound_connection(outbound):
         socket.create_connection(("192.0.2.1", 9), timeout=0.5)
     assert outbound
 
-
-def test_logs_hold_no_note_or_reasons(tmp_path, isolated_app, caplog):
-    caplog.set_level(logging.DEBUG)
-    db = isolated_app.state.db_path
-    _run_pipeline(tmp_path, db)
-    with TestClient(isolated_app) as client:
-        _personal_session(client, _stored_job_ids(db, 6))
-    (tmp_path / "config").rename(tmp_path / "config-1")
-    _run_pipeline(tmp_path, db)
-
-    text = "\n".join(r.getMessage() for r in caplog.records)
-    assert NOTE not in text
-    assert '["too_far", "salary"]' not in text and "['too_far', 'salary']" not in text

@@ -3,7 +3,7 @@
 Since issue #344 (owner 2026-12-05: unofficial sources are "always on") a source is on when
 ``config/sources.yaml`` provides it; no choice stored in ``data/settings.json`` turns it off. While a
 source is off by configuration its stored offers are hidden: not re-injected, not scored, not listed.
-Nothing is deleted; saved and tracked offers stay listed; configuring the source again brings the
+Nothing is deleted; tracked offers stay listed; configuring the source again brings the
 offers back. Temporary databases, config directories and settings files only.
 """
 
@@ -219,17 +219,15 @@ def test_on_off_on_hides_and_restores_stored_offers_and_deletes_nothing(listing,
     assert _counts(db) == before
 
 
-def test_saved_and_tracked_offers_of_a_switched_off_source_stay_listed(listing, tmp_path: Path) -> None:
+def test_tracked_offers_of_a_switched_off_source_stay_listed(listing, tmp_path: Path) -> None:
     from src.storage.sqlite import Storage
 
     client, db, cfg = listing
     _config(tmp_path, hellowork_listed=False, indeed=False, cfg=cfg)
-    assert client.post("/api/jobs/indeed-0/feedback", json={"type": "saved"}).status_code == 201
     s = Storage(db_path=db)
     s.update_application_status("hellowork-2", "applied")
     s.close()
-    assert _listed(client) == {"indeed-0", "hellowork-2", "board-4"}
-    assert "indeed-0" in _listed(client, saved_only=True)
+    assert _listed(client) == {"hellowork-2", "board-4"}
     # A single offer stays reachable by its id whatever the configuration says.
     assert client.get("/api/jobs/indeed-1").status_code == 200
 

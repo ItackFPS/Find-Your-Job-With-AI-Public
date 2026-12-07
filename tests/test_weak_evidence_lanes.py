@@ -115,8 +115,6 @@ def test_api_keeps_weak_offers_out_of_the_main_list(isolated_app):
         assert client.get("/api/jobs?min_tier=strong").json() == []               # the tray never counts them
         found = {j["id"] for j in client.get("/api/jobs?q=Développeur").json()}
         assert {"lane1", "below"} <= found                                         # search still finds them
-        client.post("/api/jobs/lane1/feedback", json={"type": "hidden", "source": "ui"})
-        assert [j["id"] for j in client.get("/api/jobs/outside-criteria").json()] == ["lane2"]
 
 
 @pytest.mark.parametrize("path", ["/api/jobs/outside-criteria"])

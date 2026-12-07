@@ -90,23 +90,6 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--top-scored", type=int, default=0,
                    help="also add up to N of the highest-scored stored jobs (more accept labels per job labelled)")
 
-    f = sub.add_parser("feedback-dataset", help="derive a frozen dataset from the feedback journal (read-only)")
-    f.add_argument("--db", default="data/jobs.db")
-    f.add_argument("--out", required=True, help="must be git-ignored, e.g. data/benchmarks/feedback-v1")
-    f.add_argument("--config-dir", default="config")
-    f.add_argument("--dataset-id", default="feedback-v1")
-    f.add_argument("--salt", default=None, help="fix it (with --as-of) to rebuild an identical dataset")
-    f.add_argument("--as-of", default=None)
-    f.add_argument("--profile", default=None,
-                   help="pinned into the dataset for reproducible replays "
-                        "(default: the profile in effect, config/profile.local.yaml if present)")
-    f.add_argument("--no-anonymize", action="store_true")
-    f.add_argument("--no-first-seen", action="store_true",
-                   help="omit first_seen_at, to rebuild a dataset made before jobs carried it")
-
-    q = sub.add_parser("label-queue", help="review-flagged decisions still lacking explicit feedback")
-    q.add_argument("--db", default="data/jobs.db")
-    q.add_argument("--limit", type=int, default=50)
 
     au = sub.add_parser("audit", help="read-only audit of an exported dataset (counts only, no job content)")
     au.add_argument("dataset")
@@ -137,10 +120,6 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--dataset", action="append", metavar="DIR[=GOLDEN]",
                     help="dataset dir, optionally =its baseline golden file (repeatable; "
                          "default: the committed synthetic benchmark and its golden)")
-    sc.add_argument("--db", default="data/jobs.db",
-                    help="report feedback coverage from this jobs.db, opened read-only (default data/jobs.db; "
-                         "reported as unavailable when the file is missing)")
-    sc.add_argument("--no-feedback", action="store_true", help="skip the feedback coverage section")
     sc.add_argument("--out", default=None, help="reports dir (default data/benchmarks/self-check)")
     sc.add_argument("--no-write", action="store_true")
     sc.add_argument("--markdown", action="store_true")
@@ -163,16 +142,6 @@ def main(argv: list[str] | None = None) -> int:
                               "rejected_pool": info["rejected_pool"]}, indent=2))
             print(f"annotate: {ns.out}/annotations.csv (fill 'expected' = accept|reject|borderline)", file=sys.stderr)
             return 0
-        if ns.cmd == "feedback-dataset":
-            from src.evaluation.feedback_dataset import build_feedback_dataset
-            from src.evaluation.runner import default_profile_path
-
-            info = build_feedback_dataset(ns.db, ns.out, config_dir=ns.config_dir, dataset_id=ns.dataset_id,
-                                          salt=ns.salt, as_of=ns.as_of, anonymize=not ns.no_anonymize,
-                                          profile_path=ns.profile or default_profile_path(ns.config_dir),
-                                          first_seen=not ns.no_first_seen)
-            print(json.dumps({k: info[k] for k in ("status", "n_jobs", "labels", "skipped", "thresholds")}, indent=2))
-            return 0
         if ns.cmd == "audit":
             from src.evaluation.audit import audit_dataset
 
@@ -184,12 +153,6 @@ def main(argv: list[str] | None = None) -> int:
                 for x in report["leaks"]:
                     print(f"LEAK  {x['job_id']}  field={x['field']}  kind={x['kind']}  shape={x['shape']}")
             return 0 if report["ok"] else 1
-        if ns.cmd == "label-queue":
-            from src.evaluation.feedback_dataset import labelling_queue
-
-            for item in labelling_queue(ns.db, ns.limit):
-                print(json.dumps(item, ensure_ascii=False))
-            return 0
         if ns.cmd in ("annotate-validate", "annotate-import"):
             from src.evaluation.annotation_assist import assisted_job_ids
             from src.evaluation.export import import_annotations, parse_annotations
@@ -263,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             targets: list[tuple[str | Path, str | Path | None]] = (
                 [(t.split("=", 1)[0], t.split("=", 1)[1] if "=" in t else None) for t in ns.dataset]
                 if ns.dataset else [DEFAULT_SELF_CHECK])
-            report = run_self_check(targets, _strategy(ns), db=None if ns.no_feedback else ns.db)
+            report = run_self_check(targets, _strategy(ns))
             print(render_check(report) if ns.markdown else json.dumps(
                 {"status": report["status"], "datasets": {e["dataset"]["id"]: e["status"] for e in report["datasets"]}},
                 indent=2))

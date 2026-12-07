@@ -29,9 +29,11 @@ DataClass = Literal["personal", "derived", "control", "public", "operational"]
 # Tables of jobs.db (the application database).
 JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- personal: the user's own actions and answers
+    # Left by the removed feedback, outcome and personalization features: no longer written; an older
+    # database may still hold them, so erasure keeps clearing them.
     "feedback_events": "personal",          # explicit, behaviour, outcome journal (ADR 0009)
-    "outcome_events": "personal",           # legacy outcome tracking (viewed, apply link, status)
-    "job_feedback": "personal",             # legacy personalization feedback (and its bridge rows)
+    "outcome_events": "personal",           # outcome tracking (viewed, apply link, status)
+    "job_feedback": "personal",             # personalization feedback (and its bridge rows)
     "exposure_log": "personal",             # visible exposures (ADR 0016)
     # -- derived from personal data
     "personalization_score_cache": "derived",  # left by the removed personalization; no longer written

@@ -59,7 +59,6 @@ from src.api.routes import (
     departments,
     embedding_model,
     esco,
-    feedback,
     geo,
     hellowork,
     jobs,
@@ -444,7 +443,6 @@ app.state.runner = PipelineRunner(
 app.include_router(profile.router)
 app.include_router(pipeline.router)
 app.include_router(jobs.router)
-app.include_router(feedback.router)
 app.include_router(decisions.router)
 app.include_router(dashboard.router)
 app.include_router(esco.router)

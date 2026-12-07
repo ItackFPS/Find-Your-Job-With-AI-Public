@@ -9,34 +9,34 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from src.feedback.exposure import ExposureItem, ExposureStorage
-from src.feedback.service import Delivery, FeedbackService
 from src.privacy import erasure
 from src.storage import app_state
 from src.storage.data_classes import JOBS_DB_TABLES
 from src.storage.migrations import backup_database
+from src.models.job import Job
 from src.storage.sqlite import Storage
-from tests.test_feedback_delivery import _job
+from tests.legacy_feedback import add_exposure, add_feedback_event
+
+
+def _job(job_id: str) -> Job:
+    return Job(id=job_id, source="test", source_job_id=job_id, canonical_url=f"https://example.test/{job_id}",
+               title="Développeur Python", company="ACME", description="Poste de développeur.",
+               location="Lyon")
 
 
 def _seed(db: str) -> list[str]:
-    """Jobs, a journal, exposures, a tracker status, an old backup and calibration answers."""
+    """Jobs, a (legacy) journal, exposures, a tracker status, an old backup and calibration answers."""
     s = Storage(db_path=db)
     s.init_db()
     for j in ("j1", "j2", "j3"):
         s.upsert_job(_job(j))
     s.update_application_status("j1", "applied")
     s.close()
-    svc = FeedbackService(db)
-    ids = [svc.record_list("j1", "saved").event_id, svc.record_list("j2", "hidden").event_id,
-           svc.record_explicit("j3", "interested", source="ui").event_id]
-    ex = ExposureStorage(db)
-    ex.init_db()
-    try:
-        assert ex.record_batch(app_state.current(db).token, "sess-1",
-                               [ExposureItem("j1", "jobs", position=1, visible_ms=1500)]) == 1
-    finally:
-        ex.close()
+    at = "2026-10-01T00:00:00+00:00"
+    ids = [add_feedback_event(db, "j1", None, "saved", at, signal_class="behavior"),
+           add_feedback_event(db, "j2", None, "hidden", at, signal_class="behavior"),
+           add_feedback_event(db, "j3", None, "interested", at)]
+    add_exposure(db, "j1")
     conn = sqlite3.connect(db)
     try:
         backup_database(conn, Path(db), "test", now=datetime(2026, 1, 1, tzinfo=UTC))
@@ -105,7 +105,7 @@ def test_full_erasure_reaches_complete_and_verifies(db):
     assert not (Path(db).parent / "calibration").exists()
     assert app_state.current(db).erasure_generation == old.erasure_generation + 1
     # the journal is append-only again
-    FeedbackService(db).record_list("j2", "saved")
+    add_feedback_event(db, "j2", None, "saved", "2026-10-02T00:00:00+00:00", signal_class="behavior")
     conn = sqlite3.connect(db)
     try:
         with pytest.raises(sqlite3.DatabaseError, match="append-only"):
@@ -156,16 +156,6 @@ def test_erasure_removes_the_users_stance_from_the_decision_journal(db):
     assert a["reasons"] == ["evidence contradicts itself"] and a["conflicts"] == []
     assert json.loads(conf) == [{"dimensions": ["salary"], "description": "salary below the minimum"}]
     assert event_id.encode() not in Path(db).read_bytes()
-
-
-def test_write_stamped_before_erasure_is_refused(db):
-    old = app_state.current(db).token
-    erasure.request(db, erasure.Scope())
-    erasure.run(db)
-    from src.storage.app_state import GenerationMismatch
-    with pytest.raises(GenerationMismatch):
-        FeedbackService(db).record_list("j1", "saved", delivery=Delivery(generation_token=old))
-    assert _count(db, "SELECT COUNT(*) FROM feedback_events") == 0
 
 
 def test_keep_tracker_and_calibration_options(db):
@@ -250,7 +240,7 @@ def test_api_erase_flow_and_423(isolated_app):
         assert client.post("/api/privacy/erase", json={}).status_code == 400
         # a pending erasure locks writes but not the privacy routes
         erasure.request(db, erasure.Scope())
-        r = client.post("/api/jobs/j1/feedback", json={"type": "interested", "source": "ui"})
+        r = client.patch("/api/jobs/j1/application-status", json={"application_status": "interview"})
         assert r.status_code == 423 and r.json()["detail"] == "erasure_running"
         assert client.post("/api/privacy/erase", json={"confirm": True}).status_code == 409
         r = client.post("/api/privacy/erase/retry")
@@ -262,7 +252,8 @@ def test_api_erase_flow_and_423(isolated_app):
         r = client.post("/api/privacy/erase", json={"confirm": True, "keep_tracker": True})
         assert r.status_code == 202 and r.json()["state"] == "COMPLETE"
         assert r.headers["X-Erasure-Generation"].endswith(":2")
-        assert client.post("/api/jobs/j1/feedback", json={"type": "interested", "source": "ui"}).status_code == 201
+        assert client.patch("/api/jobs/j1/application-status",
+                            json={"application_status": "interview"}).status_code == 200
 
 
 def test_the_api_ignores_erase_calibration_and_keeps_calibration_answers(isolated_app):

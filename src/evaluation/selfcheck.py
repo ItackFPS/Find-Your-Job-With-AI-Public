@@ -15,8 +15,7 @@ quality loop and hands steps 7-10 to the experiment lab (ADR 0011):
    candidate, tests it in isolation and leaves approval to a human.
 
 Everything here is deterministic and computed from decisions and labels: no model, no network, no
-write outside the report directory, and nothing read from ``jobs.db`` except (optionally, read-only)
-the feedback and decision journals. Suggestions are marked ``kind: "suggestion"`` and never count as
+write outside the report directory, and nothing read from ``jobs.db``. Suggestions are marked ``kind: "suggestion"`` and never count as
 measured results. A green self-check says the benchmark did not move the wrong way — never that the
 system is accurate on real postings.
 """
@@ -25,7 +24,6 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
@@ -245,53 +243,8 @@ def _recommendations(entries: list[dict[str, Any]]) -> list[dict[str, str]]:
     return recs
 
 
-def feedback_coverage(db_path: str | Path) -> dict[str, Any]:
-    """Read-only: what explicit feedback says about the latest decisions — signals, never labels.
-
-    ``latest`` answers count once per job (the most recent explicit answer wins, as in the feedback
-    dataset); ``unsure`` is reported separately and is neither a positive nor a negative. A contradiction
-    (rejected but answered "interested", accepted but "not interested") is a lead to review, not proof.
-    """
-    p = Path(db_path)
-    if not p.is_file():
-        return {"status": "unavailable", "why": f"database not found: {p.name}"}
-    conn = sqlite3.connect(f"file:{p.resolve().as_posix()}?mode=ro", uri=True)
-    conn.row_factory = sqlite3.Row
-    try:
-        latest_fb = {r["job_id"]: r["type"] for r in conn.execute(
-            """SELECT job_id, type FROM (SELECT job_id, type, ROW_NUMBER() OVER (
-                   PARTITION BY job_id ORDER BY occurred_at DESC, rowid DESC) AS rn
-               FROM feedback_events WHERE signal_class = 'explicit') WHERE rn = 1""")}
-        latest_dec = {r["job_id"]: dict(r) for r in conn.execute(
-            """SELECT job_id, outcome, evidence_json, strategy_version FROM (SELECT *, ROW_NUMBER() OVER (
-                   PARTITION BY job_id ORDER BY decided_at DESC, rowid DESC) AS rn FROM job_decisions) WHERE rn = 1""")}
-    except sqlite3.OperationalError as exc:
-        return {"status": "unavailable", "why": f"journal tables missing: {exc}"}
-    finally:
-        conn.close()
-    with_evidence = sum(1 for d in latest_dec.values() if d["evidence_json"] not in (None, "", "[]"))
-    contradictions: dict[str, list[str]] = {"rejected_but_interested": [], "accepted_but_not_interested": []}
-    for job_id, fb in sorted(latest_fb.items()):
-        outcome = (latest_dec.get(job_id) or {}).get("outcome")
-        if outcome == "rejected" and fb == "interested":
-            contradictions["rejected_but_interested"].append(job_id)
-        elif outcome == "accepted" and fb == "not_interested":
-            contradictions["accepted_but_not_interested"].append(job_id)
-    return {
-        "status": "measured",
-        "decided_jobs": len(latest_dec),
-        "jobs_with_explicit_feedback": len(latest_fb),
-        "coverage": len(latest_fb) / len(latest_dec) if latest_dec else None,
-        "latest_answers": dict(sorted(Counter(latest_fb.values()).items())),
-        "decisions_with_evidence": with_evidence,
-        "explanation_coverage": with_evidence / len(latest_dec) if latest_dec else None,
-        "contradictions": {k: {"count": len(v), "job_ids": v[:20]} for k, v in contradictions.items()},
-        "note": "explicit answers are user signals: a contradiction is a lead to review, not a verified label",
-    }
-
-
 def run_self_check(
-    targets: list[tuple[str | Path, str | Path | None]], strategy: StrategyRef, *, db: str | Path | None = None,
+    targets: list[tuple[str | Path, str | Path | None]], strategy: StrategyRef,
 ) -> dict[str, Any]:
     """``targets`` = (dataset dir, golden file or None) pairs. Returns the report (not written)."""
     entries = []
@@ -310,8 +263,6 @@ def run_self_check(
                        "it tests a bounded candidate against the same baseline and dataset and never approves. "
                        "Review its experiments in the Lab page; only `python -m src.lab approve` (a human) promotes."),
     }
-    if db is not None:
-        report["feedback"] = feedback_coverage(db)
     return report
 
 
@@ -347,7 +298,5 @@ def render_markdown(report: dict[str, Any]) -> str:
         for p in e["patterns"]:
             lines.append(f"- Pattern: {p['count']} x {p['kind']} `{p['key']}` ({', '.join(p['job_ids'])})")
         lines += [f"- Limitation: {x}" for x in e["limitations"]] + [""]
-    if "feedback" in report:
-        lines += ["## Feedback (signals, not labels)", "", "```json", json.dumps(report["feedback"], indent=2), "```", ""]
     lines += ["## Recommendations", ""] + [f"- [{r['kind']}] {r['dataset']}: {r['text']}" for r in report["recommendations"]]
     return "\n".join(lines) + "\n"

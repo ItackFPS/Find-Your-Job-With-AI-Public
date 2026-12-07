@@ -20,8 +20,6 @@ from pydantic import BaseModel, StrictBool
 
 from src.api.schemas import ExplanationReason, JobDetailOut, JobExplanationOut, ProvenanceOut
 from src.models.job import Job
-from src.outcomes.models import OutcomeEventType
-from src.outcomes.storage import OutcomeEventStorage
 from src.requirements.principal_skill import MAX_SKILL_CHARS, MAX_SKILL_WORDS, is_skill_label
 from src.storage.runs import RunStorage
 from src.storage.sqlite import Storage
@@ -160,26 +158,6 @@ _VALID_APPLICATION_STATUSES: frozenset[str | None] = frozenset({
 })
 
 
-# I18 outcome tracking: only event types a caller (the frontend) may report
-# directly. application_status_changed is recorded server-side, from the
-# existing PATCH /application-status handler below — never accepted here,
-# since its from/to values must come from storage, not from client input.
-_CLIENT_REPORTABLE_EVENT_TYPES: frozenset[str] = frozenset({
-    OutcomeEventType.VIEWED.value, OutcomeEventType.APPLY_LINK_OPENED.value,
-})
-
-
-class OutcomeEventIn(BaseModel):
-    event_type: str
-
-
-class OutcomeEventOut(BaseModel):
-    id: str
-    job_id: str
-    event_type: str
-    occurred_at: datetime
-    metadata: dict
-
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
@@ -190,21 +168,6 @@ def _get_storages(request: Request) -> tuple[Storage, RunStorage]:
     rs = RunStorage(db_path=request.app.state.db_path)
     rs.init_db()
     return s, rs
-
-
-def _journal_feedback(request: Request, method: str, *args: object, **kwargs: object) -> None:
-    """Best-effort mirror of an outcome/behaviour event into the append-only feedback journal.
-
-    Never blocks or alters the request it observes (same contract as the outcome-event recording)."""
-    try:
-        from src.feedback.service import FeedbackService
-
-        service = FeedbackService(
-            request.app.state.db_path, str(Path(getattr(request.app.state, "config_dir", "config"))),
-        )
-        getattr(service, method)(*args, **kwargs)
-    except Exception:  # noqa: BLE001
-        logger.warning("Feedback journal recording failed (non-fatal): %s", method, exc_info=True)
 
 
 def _decision_of_latest_run(request: Request, job_id: str, run_id: str | None) -> Any:
@@ -239,12 +202,6 @@ def _rejection_code(decision: Any) -> str | None:
     return str(decision.deciding_stage)
 
 
-def _get_outcome_storage(request: Request) -> OutcomeEventStorage:
-    os_ = OutcomeEventStorage(db_path=request.app.state.db_path)
-    os_.init_db()
-    return os_
-
-
 @router.get("", response_model=list[JobDetailOut])
 def list_jobs(
     request: Request,
@@ -268,10 +225,6 @@ def list_jobs(
     include_expired: bool = Query(
         default=False, description="Also list offers marked expired (issue #86); hidden by default.",
     ),
-    include_hidden: bool = Query(
-        default=False, description="Also list offers the user hides (ADR 0017); left out by default.",
-    ),
-    saved_only: bool = Query(default=False, description="Only the offers the user saved, whatever the run."),
     tracked_only: bool = Query(
         default=False, description="Only the offers in the application tracker, whatever the run (issue #253).",
     ),
@@ -280,10 +233,8 @@ def list_jobs(
 ) -> list[JobDetailOut]:
     listing = _listed_jobs(
         request, source=source, country=country, department=department, remote=remote, q=q,
-        min_tier=min_tier, include_expired=include_expired, include_hidden=include_hidden,
-        saved_only=saved_only, tracked_only=tracked_only, page=(offset, limit))
-    jobs, latest_run_id, list_state, off_sources = (
-        listing.jobs, listing.latest_run_id, listing.list_state, listing.off_sources)
+        min_tier=min_tier, include_expired=include_expired, tracked_only=tracked_only, page=(offset, limit))
+    jobs, latest_run_id, off_sources = listing.jobs, listing.latest_run_id, listing.off_sources
     s, rs = _get_storages(request)
     try:
         # Batch-fetch scores in one query instead of N individual lookups.
@@ -293,9 +244,6 @@ def list_jobs(
         result: list[JobDetailOut] = []
         for job in jobs:
             job_out = _job_to_job_detail_out(job, scores_by_id.get(job.id))
-            st = list_state.get(job.id)
-            if st:
-                job_out.saved, job_out.hidden = st["saved"], st["hidden"]
             job_out.source_off = job.source in off_sources
             result.append(job_out)
 
@@ -321,7 +269,6 @@ class _Listing:
     jobs: list[Job]
     latest_run_id: str | None
     run_scoped: bool               # ordered by the visible run's scores (False: no completed run)
-    list_state: dict[str, dict[str, bool]]
     off_sources: set[str]
 
 
@@ -335,8 +282,6 @@ def _listed_jobs(
     q: str | None = None,
     min_tier: str | None = None,
     include_expired: bool = False,
-    include_hidden: bool = False,
-    saved_only: bool = False,
     tracked_only: bool = False,
     page: tuple[int, int] | None = None,
     columns: tuple[str, ...] | None = None,
@@ -345,9 +290,9 @@ def _listed_jobs(
     once per request). ``page=(offset, limit)`` returns that page, ``None`` every listed offer.
     ``columns`` loads only those columns of the ``jobs`` table (``None``: every column); the text
     search (``q``) always loads full rows."""
-    # Saved and tracked offers stay reachable whatever happened to them (issue #253): expired ones
-    # are listed in those views, with their status.
-    personal_view = saved_only or tracked_only
+    # Tracked offers stay reachable whatever happened to them (issue #253): expired ones are
+    # listed in that view, with their status.
+    personal_view = tracked_only
     include_expired = include_expired or personal_view
     off_sources = _disabled_sources(request)
     s, rs = _get_storages(request)
@@ -396,31 +341,19 @@ def _listed_jobs(
             ]
 
 
-        # Save / Hide (ADR 0016, ADR 0017). A hidden offer leaves every list with its exact
-        # duplicates (same content hash); the saved view lists saved offers from any run.
-        list_state = _list_state(request)
-        hidden_ids = {j for j, st in list_state.items() if st["hidden"]}
+        # The tracked view lists tracked offers from any run.
         if personal_view:
-            wanted: set[str] | None = None
-            if saved_only:
-                wanted = {j for j, st in list_state.items() if st["saved"]}
-            if tracked_only:
-                tracked = _tracked_ids(s)
-                wanted = tracked if wanted is None else wanted & tracked
-            wanted = wanted or set()
+            wanted = _tracked_ids(s)
             in_run = [j for j in (run_job_ids or []) if j in wanted]
             run_job_ids = in_run + sorted(wanted - set(in_run))
-        exclude_hashes = set() if include_hidden else s.get_content_hashes(sorted(hidden_ids))
-        exclude_ids = set() if include_hidden else set(hidden_ids)
-        exclude_ids |= _switched_off_ids(request, s, list_state, off_sources)
+        exclude_ids = _switched_off_ids(request, s, off_sources)
 
         if q:
             # FTS prefix search: fetch up to 2000 matches then apply all
             # filters in Python so that source/country/remote/department
             # combine correctly with the text search.
             fts_matches = s.search_jobs(q, limit=2000)
-            fts_matches = [j for j in fts_matches
-                           if j.id not in exclude_ids and j.content_hash not in exclude_hashes]
+            fts_matches = [j for j in fts_matches if j.id not in exclude_ids]
             # Intersect with latest-run scope.
             if run_job_ids is not None:
                 run_id_set = set(run_job_ids)
@@ -469,7 +402,6 @@ def _listed_jobs(
                     job_ids=run_job_ids,
                     include_expired=include_expired,
                     exclude_ids=exclude_ids,
-                    exclude_hashes=exclude_hashes,
                     columns=columns,
                 )
                 if department is not None:
@@ -485,7 +417,7 @@ def _listed_jobs(
                     raw = _get_jobs_filtered(
                         s, source=source, country=country, remote=remote,
                         limit=5000, offset=0, include_expired=include_expired,
-                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes, columns=columns,
+                        exclude_ids=exclude_ids, columns=columns,
                     )
                     from src.pipeline.departments import extract_department_code
                     filtered = [
@@ -498,10 +430,10 @@ def _listed_jobs(
                         s, source=source, country=country, remote=remote,
                         limit=None if page is None else page[1], offset=0 if page is None else page[0],
                         include_expired=include_expired,
-                        exclude_ids=exclude_ids, exclude_hashes=exclude_hashes, columns=columns,
+                        exclude_ids=exclude_ids, columns=columns,
                     )
         return _Listing(jobs=jobs, latest_run_id=latest_run_id, run_scoped=run_job_ids is not None,
-                        list_state=list_state, off_sources=off_sources)
+                        off_sources=off_sources)
     finally:
         s.close()
         rs.close()
@@ -513,7 +445,7 @@ def list_outside_criteria(request: Request) -> list[JobDetailOut]:
 
     Offers that reached scoring with a WEAK hard-filter flag, final score and domain relevance
     above the lane floors, best first, at most ``outside_lane_size``. Each carries its
-    ``score.weak_flags`` (the criterion it misses). Hidden offers are left out. Empty while every
+    ``score.weak_flags`` (the criterion it misses). Empty while every
     check is in ``reject`` mode."""
     from src.pipeline.lanes import OUTSIDE, assign_lanes, load_lane_params
 
@@ -526,11 +458,9 @@ def list_outside_criteria(request: Request) -> list[JobDetailOut]:
         config_dir = Path(getattr(request.app.state, "config_dir", "config"))
         lanes = assign_lanes(((r["job_id"], float(r.get("final_score") or 0.0), r.get("score_breakdown"))
                               for r in rows), load_lane_params(config_dir / "scoring.yaml"))
-        list_state = _list_state(request)
-        off = _switched_off_ids(request, s, list_state)
+        off = _switched_off_ids(request, s)
         score = {r["job_id"]: float(r.get("final_score") or 0.0) for r in rows}
-        ids = sorted((j for j, lane in lanes.items() if lane == OUTSIDE
-                      and not list_state.get(j, {}).get("hidden") and j not in off),
+        ids = sorted((j for j, lane in lanes.items() if lane == OUTSIDE and j not in off),
                      key=lambda j: (-score[j], j))
         scores_by_id = rs.get_scores_for_list(ids, latest_run["id"]) if ids else {}
         jobs_by_id = s.get_jobs_by_ids(ids) if ids else {}
@@ -539,11 +469,7 @@ def list_outside_criteria(request: Request) -> list[JobDetailOut]:
             job = jobs_by_id.get(job_id)
             if job is None:
                 continue
-            job_out = _job_to_job_detail_out(job, scores_by_id.get(job_id))
-            st = list_state.get(job_id)
-            if st:
-                job_out.saved, job_out.hidden = st["saved"], st["hidden"]
-            result.append(job_out)
+            result.append(_job_to_job_detail_out(job, scores_by_id.get(job_id)))
         return result
     finally:
         s.close()
@@ -564,16 +490,13 @@ def count_jobs(
     q: str | None = Query(default=None),
     min_tier: str | None = Query(default=None),
     include_expired: bool = Query(default=False),
-    include_hidden: bool = Query(default=False),
-    saved_only: bool = Query(default=False),
     tracked_only: bool = Query(default=False),
 ) -> JobCountOut:
     """How many offers ``GET /api/jobs`` lists for the same filters, all pages together (Phase B
     B7-C, P-017): the number a headline may announce is the number the list shows."""
     return JobCountOut(count=len(_all_listed(
         request, source=source, country=country, department=department, remote=remote, q=q, min_tier=min_tier,
-        include_expired=include_expired, include_hidden=include_hidden, saved_only=saved_only,
-        tracked_only=tracked_only)))
+        include_expired=include_expired, tracked_only=tracked_only)))
 
 
 # The columns the count/facet/status consumers of ``_all_listed`` read (``id``, ``countries``,
@@ -599,19 +522,18 @@ def get_job_countries(
     q: str | None = Query(default=None),
     min_tier: str | None = Query(default=None),
     include_expired: bool = Query(default=False),
-    saved_only: bool = Query(default=False),
     tracked_only: bool = Query(default=False),
 ) -> CountriesOut:
     """Offer counts per country over exactly the offers ``GET /api/jobs`` lists for the same
     filters, the country filter aside (issue #253: before, the total counted every offer of the run,
-    Découverte, hidden and switched-off ones included, so it did not match the list).
+    Découverte and switched-off ones included, so it did not match the list).
 
     - ``total``: how many offers the list holds (may exceed the sum of facets: an offer with
       several countries counts in each, one with none in ``_worldwide``).
     - ``facets``: per-country counts, plus ``_worldwide`` for offers that carry no country.
     """
     rows = _all_listed(request, source=source, remote=remote, q=q, min_tier=min_tier,
-                       include_expired=include_expired, saved_only=saved_only, tracked_only=tracked_only)
+                       include_expired=include_expired, tracked_only=tracked_only)
     counts: dict[str, int] = {}
     no_country = 0
     for job in rows:
@@ -643,7 +565,6 @@ class ListStatusOut(BaseModel):
     # the next run evaluates them again.
     restored_by_source: dict[str, int] = {}
     listed: int = 0
-    hidden_by_user: int = 0
     outside_criteria: int = 0
     source_off: dict[str, int] = {}
     expired: dict[str, int] = {}
@@ -653,8 +574,8 @@ class ListStatusOut(BaseModel):
 def list_status(request: Request) -> ListStatusOut:
     """What the main list holds and what it leaves out, by reason: the run it shows, whether the
     latest run kept the previous list, incomplete sources, carried offers, and the offers left out
-    because the user hid them, they are in the outside-criteria lane, their source is
-    off, or they expired. Every number is a count over stored data; nothing here filters."""
+    because they are in the outside-criteria lane, their source is off, or they expired. Every
+    number is a count over stored data; nothing here filters."""
     from src.pipeline.lanes import has_weak_flags
 
     s, rs = _get_storages(request)
@@ -663,7 +584,6 @@ def list_status(request: Request) -> ListStatusOut:
         latest_rows = rs.list_runs(limit=1)
         latest = latest_rows[0] if latest_rows else None
         latest_completed = rs.get_latest_completed_run()
-        list_state = _list_state(request)
         off_sources = _disabled_sources(request)
         conn = s._get_conn()  # noqa: SLF001
         out = ListStatusOut(
@@ -676,7 +596,6 @@ def list_status(request: Request) -> ListStatusOut:
             previous_list_kept=bool(visible and latest and latest["id"] != visible["id"]
                                     and latest.get("status") in ("completed", "failed")),
             incomplete_sources=dict(((latest_completed or {}).get("stats") or {}).get("incomplete_sources") or {}),
-            hidden_by_user=sum(1 for st in list_state.values() if st["hidden"]),
         )
         restored_set: set[str] = set()
         if visible:
@@ -691,13 +610,11 @@ def list_status(request: Request) -> ListStatusOut:
             out.outside_criteria = sum(1 for r in rs.get_jobs_for_run(visible["id"], limit=-1)
                                        if has_weak_flags(r.get("score_breakdown")))
         if off_sources:
-            kept = {j for j, st in list_state.items() if st["saved"]}
             marks = ",".join("?" * len(off_sources))
             for source, job_id in conn.execute(
                     f"SELECT source, id FROM jobs WHERE status = 'active' AND source IN ({marks}) "
                     "AND (application_status IS NULL OR application_status = '')", sorted(off_sources)):
-                if job_id not in kept:
-                    out.source_off[source] = out.source_off.get(source, 0) + 1
+                out.source_off[source] = out.source_off.get(source, 0) + 1
         out.expired = {str(r[0] or "unknown"): int(r[1]) for r in conn.execute(
             "SELECT expiry_reason, COUNT(*) FROM jobs WHERE status = 'expired' GROUP BY expiry_reason")}
     finally:
@@ -857,9 +774,6 @@ def get_job(job_id: str, request: Request) -> JobDetailOut:
             raise HTTPException(status_code=404, detail="Job not found")
         score_row = rs.get_job_latest_score(job_id)
         out = _job_to_job_detail_out(job, score_row)
-        st = _list_state(request, [job_id]).get(job_id)
-        if st:
-            out.saved, out.hidden = st["saved"], st["hidden"]
         try:
             out.provenance = [ProvenanceOut(**p) for p in s.get_provenance([job_id]).get(job_id, [])]
         except Exception as exc:  # noqa: BLE001 — the offer is shown even without its sightings
@@ -990,99 +904,13 @@ def update_application_status(
         job = s.get_job_by_id(job_id)
         if job is None:
             raise HTTPException(status_code=404, detail="Job not found")
-        previous_status = job.application_status
         s.update_application_status(job_id, body.application_status)
         job = s.get_job_by_id(job_id)
         score_row = rs.get_job_latest_score(job_id)
-
-        # I18: record an outcome event only when the status actually changed
-        # (idempotency — re-sending the same status is not a new outcome).
-        # Best-effort/non-fatal: outcome tracking must never block the
-        # application-status update it observes.
-        if previous_status != body.application_status:
-            outcome_event_id: str | None = None
-            try:
-                outcome_storage = _get_outcome_storage(request)
-                try:
-                    outcome_event = outcome_storage.record_event(
-                        job_id,
-                        OutcomeEventType.APPLICATION_STATUS_CHANGED,
-                        metadata={"from": previous_status, "to": body.application_status},
-                    )
-                    outcome_event_id = outcome_event.id
-                finally:
-                    outcome_storage.close()
-            except Exception:  # noqa: BLE001
-                logger.warning("Outcome event recording failed (non-fatal) for job %s", job_id)
-            _journal_feedback(
-                request, "record_status_change", job_id, previous_status, body.application_status,
-                outcome_event_id=outcome_event_id,
-            )
-
         return _job_to_job_detail_out(job, score_row)
     finally:
         s.close()
         rs.close()
-
-
-@router.post("/{job_id}/events", response_model=OutcomeEventOut, status_code=201)
-def record_outcome_event(job_id: str, body: OutcomeEventIn, request: Request) -> OutcomeEventOut:
-    """I18: record an explicit, client-reported outcome event for a job.
-
-    Only "viewed" and "apply_link_opened" may be reported this way —
-    "application_status_changed" is derived server-side from the
-    application-status endpoint above, never accepted as client input.
-    """
-    if body.event_type not in _CLIENT_REPORTABLE_EVENT_TYPES:
-        raise HTTPException(status_code=422, detail=f"Invalid event type: {body.event_type!r}")
-    s, rs = _get_storages(request)
-    try:
-        job = s.get_job_by_id(job_id)
-        if job is None:
-            raise HTTPException(status_code=404, detail="Job not found")
-    finally:
-        s.close()
-        rs.close()
-
-    outcome_storage = _get_outcome_storage(request)
-    try:
-        event = outcome_storage.record_event(job_id, OutcomeEventType(body.event_type))
-    finally:
-        outcome_storage.close()
-    _journal_feedback(request, "record_behavior", job_id, body.event_type)
-    return OutcomeEventOut(
-        id=event.id,
-        job_id=event.job_id,
-        event_type=event.event_type.value,
-        occurred_at=event.occurred_at,
-        metadata=event.metadata,
-    )
-
-
-@router.get("/{job_id}/events", response_model=list[OutcomeEventOut])
-def list_outcome_events(job_id: str, request: Request) -> list[OutcomeEventOut]:
-    """I18: retrieve recorded outcome events for a job, newest first."""
-    s, rs = _get_storages(request)
-    try:
-        job = s.get_job_by_id(job_id)
-        if job is None:
-            raise HTTPException(status_code=404, detail="Job not found")
-    finally:
-        s.close()
-        rs.close()
-
-    outcome_storage = _get_outcome_storage(request)
-    try:
-        events = outcome_storage.get_events_for_job(job_id)
-    finally:
-        outcome_storage.close()
-    return [
-        OutcomeEventOut(
-            id=e.id, job_id=e.job_id, event_type=e.event_type.value,
-            occurred_at=e.occurred_at, metadata=e.metadata,
-        )
-        for e in events
-    ]
 
 
 def _load_profile_safe(config_dir: Path) -> "JobSearchProfile":
@@ -1116,21 +944,6 @@ def _load_domain_keywords_safe(config_dir: Path, run: dict | None = None) -> dic
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
-
-def _list_state(request: Request, job_ids: list[str] | None = None) -> dict[str, dict[str, bool]]:
-    """Save / Hide state per offer; empty (never an error) when the journal cannot be read."""
-    from src.feedback.storage import FeedbackStorage
-
-    store = FeedbackStorage(request.app.state.db_path)
-    try:
-        store.init_db()
-        return store.list_state(job_ids)
-    except Exception as exc:  # noqa: BLE001 — listing offers never fails on the journal
-        logger.warning("Save/Hide state unavailable: %s", exc)
-        return {}
-    finally:
-        store.close()
-
 
 def _disabled_sources(request: Request) -> set[str]:
     """The sources that are off now, for every reason (``src.source_enablement.disabled_sources``,
@@ -1214,11 +1027,10 @@ def _tracked_ids(storage: Storage) -> set[str]:
     return {r[0] for r in rows}
 
 
-def _switched_off_ids(request: Request, storage: Storage, list_state: dict[str, dict[str, bool]],
-                      off: set[str] | None = None) -> set[str]:
+def _switched_off_ids(request: Request, storage: Storage, off: set[str] | None = None) -> set[str]:
     """Offers of a source that is off, hidden from every list while it is off (owner decision D1,
     Phase B B4-A; since issue #253 every source that is off, not only the user-switchable ones).
-    Never deleted; an offer the user saved or tracks (``application_status``) stays listed."""
+    Never deleted; an offer the user tracks (``application_status``) stays listed."""
     if off is None:
         off = _disabled_sources(request)
     if not off:
@@ -1226,7 +1038,7 @@ def _switched_off_ids(request: Request, storage: Storage, list_state: dict[str, 
     rows = storage._get_conn().execute(  # noqa: SLF001
         f"SELECT id FROM jobs WHERE source IN ({','.join('?' * len(off))}) "
         "AND (application_status IS NULL OR application_status = '')", sorted(off)).fetchall()
-    return {r[0] for r in rows if not list_state.get(r[0], {}).get("saved")}
+    return {r[0] for r in rows}
 
 
 def _get_jobs_filtered(
@@ -1239,7 +1051,6 @@ def _get_jobs_filtered(
     job_ids: list[str] | None = None,
     include_expired: bool = True,
     exclude_ids: set[str] | None = None,
-    exclude_hashes: set[str] | None = None,
     *,
     columns: tuple[str, ...] | None = None,
 ) -> list:
@@ -1285,9 +1096,6 @@ def _get_jobs_filtered(
     if exclude_ids:
         conditions.append(f"id NOT IN ({','.join('?' * len(exclude_ids))})")
         params.extend(sorted(exclude_ids))
-    if exclude_hashes:
-        conditions.append(f"(content_hash IS NULL OR content_hash NOT IN ({','.join('?' * len(exclude_hashes))}))")
-        params.extend(sorted(exclude_hashes))
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
 

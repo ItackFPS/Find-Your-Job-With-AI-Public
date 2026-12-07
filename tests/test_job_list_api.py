@@ -1,5 +1,5 @@
 """One list, one count, one score (issue #253): the list, its count, its country facets, the
-Dashboard and the list status agree; scores come from the run that orders the list; saved and
+Dashboard and the list status agree; scores come from the run that orders the list;
 tracked offers stay reachable; turning a source off or on acts at once. Temporary databases."""
 
 from __future__ import annotations
@@ -72,30 +72,20 @@ def test_list_count_facets_dashboard_and_status_agree(api) -> None:  # noqa: ANN
     s.set_reported_expired("e1", True, datetime.now(UTC))
     s.close()
     _run(db, "r1", {"a1": .9, "a2": .8, "a3": .7, "b1": .6, "x1": .5, "i1": .4, "e1": .3})
-    assert client.post("/api/jobs/a3/feedback", json={"type": "hidden"}).status_code == 201
 
     listed = _pages(client, 2)
     ids = [j["id"] for j in listed]
-    # hidden a3, expired e1, retired source x1, indeed (switched off: not chosen) all left out
-    assert ids == ["a1", "a2", "b1"]
-    assert client.get("/api/jobs/count").json()["count"] == 3
+    # expired e1, retired source x1, indeed (switched off: not chosen) all left out
+    assert ids == ["a1", "a2", "a3", "b1"]
+    assert client.get("/api/jobs/count").json()["count"] == 4
     countries = client.get("/api/jobs/countries").json()
-    assert countries["total"] == 3
-    assert {f["name"]: f["count"] for f in countries["facets"]} == {"France": 3, "Belgique": 1}
-    assert client.get("/api/dashboard").json()["listed_total"] == 3
+    assert countries["total"] == 4
+    assert {f["name"]: f["count"] for f in countries["facets"]} == {"France": 3, "Belgique": 1, "_worldwide": 1}
+    assert client.get("/api/dashboard").json()["listed_total"] == 4
     status = client.get("/api/jobs/list-status").json()
-    assert status["listed"] == 3 and status["visible_run_id"] == "r1"
-    assert status["hidden_by_user"] == 1
+    assert status["listed"] == 4 and status["visible_run_id"] == "r1"
     assert status["source_off"] == {"indeed": 1, "remoteok": 1}
     assert status["expired"] == {"user_report": 1}
-
-
-def test_hiding_an_offer_without_a_content_hash_hides_only_it(api) -> None:  # noqa: ANN001
-    client, db = api
-    _jobs(db, [("a1", "alpha", []), ("a2", "alpha", [])])          # stored with content_hash ""
-    _run(db, "r1", {"a1": 0.9, "a2": 0.8})
-    assert client.post("/api/jobs/a1/feedback", json={"type": "hidden"}).status_code == 201
-    assert [j["id"] for j in client.get("/api/jobs").json()] == ["a2"]
 
 
 def test_tied_scores_page_without_duplicates_or_gaps(api) -> None:  # noqa: ANN001
@@ -124,19 +114,13 @@ def test_the_score_shown_is_the_visible_runs(api) -> None:  # noqa: ANN001
     assert status["visible_run_id"] == "good" and status["previous_list_kept"] is True
 
 
-def test_saved_and_tracked_offers_stay_reachable(api) -> None:  # noqa: ANN001
+def test_tracked_offers_stay_reachable(api) -> None:  # noqa: ANN001
     client, db = api
-    _jobs(db, [("a1", "alpha", []), ("old", "alpha", []), ("i1", "indeed", []), ("b1", "beta", [])])
-    _run(db, "r1", {"a1": 0.9, "b1": 0.8})                 # "old" and "i1" are not in the visible run
-    assert client.post("/api/jobs/old/feedback", json={"type": "saved"}).status_code == 201
+    _jobs(db, [("a1", "alpha", []), ("i1", "indeed", []), ("b1", "beta", [])])
+    _run(db, "r1", {"a1": 0.9, "b1": 0.8})                 # "i1" is not in the visible run
     assert client.patch("/api/jobs/i1/application-status", json={"application_status": "applied"}).status_code == 200
     assert client.patch("/api/jobs/b1/application-status", json={"application_status": "interview"}).status_code == 200
-    s = Storage(db_path=db)
-    s.set_reported_expired("old", True, datetime.now(UTC))
-    s.close()
 
-    saved = {j["id"]: j for j in client.get("/api/jobs", params={"saved_only": True}).json()}
-    assert set(saved) == {"old"} and saved["old"]["status"] == "expired"
     tracked = {j["id"]: j for j in client.get("/api/jobs", params={"tracked_only": True}).json()}
     assert set(tracked) == {"i1", "b1"}
     assert tracked["i1"]["source_off"] is True and tracked["b1"]["source_off"] is False
@@ -303,13 +287,6 @@ def _many(db: str, n: int, *, with_run: bool = True) -> list[str]:
     return ids
 
 
-def _personalise(client: TestClient, ids: list[str]) -> None:
-    for j in ids[3:30:7]:
-        assert client.post(f"/api/jobs/{j}/feedback", json={"type": "hidden"}).status_code == 201
-    for j in ids[5:40:9]:
-        assert client.post(f"/api/jobs/{j}/feedback", json={"type": "saved"}).status_code == 201
-
-
 def _facets(rows: list[dict[str, Any]]) -> dict[str, int]:
     counts: dict[str, int] = {}
     for r in rows:
@@ -343,18 +320,16 @@ def test_counting_the_list_computes_it_once(api, monkeypatch) -> None:  # noqa: 
 
 def test_counts_equal_the_pages_across_filters(api) -> None:  # noqa: ANN001
     client, db = api
-    ids = _many(db, 1200)
-    _personalise(client, ids)
+    _many(db, 1200)
     filter_sets: list[dict[str, Any]] = [
         {}, {"min_tier": "relevant"}, {"source": "beta"}, {"country": "Belgique"},
-        {"country": "France", "department": "83"}, {"q": "Développeur"}, {"saved_only": True},
-        {"include_hidden": True},
+        {"country": "France", "department": "83"}, {"q": "Développeur"},
     ]
     for params in filter_sets:
         listed = _pages(client, 500, **params)
         assert len({r["id"] for r in listed}) == len(listed), params
         assert client.get("/api/jobs/count", params=params).json()["count"] == len(listed), params
-        if "country" not in params and "department" not in params and "include_hidden" not in params:
+        if "country" not in params and "department" not in params:
             countries = client.get("/api/jobs/countries", params=params).json()
             assert countries["total"] == len(listed), params
             assert {f["name"]: f["count"] for f in countries["facets"]} == _facets(listed), params

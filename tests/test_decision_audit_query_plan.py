@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from src.decisions.storage import DecisionStorage
-from src.feedback.storage import FeedbackStorage
+from tests.legacy_feedback import create_feedback_table
 
 
 def _plan(store: DecisionStorage, where: str) -> str:
@@ -20,9 +20,7 @@ def _store(path: Path, *, feedback: bool) -> DecisionStorage:
     store = DecisionStorage(str(path))
     store.init_db()
     if feedback:
-        fs = FeedbackStorage(str(path))
-        fs.init_db()
-        fs.close()
+        create_feedback_table(str(path))
     return store
 
 

@@ -27,21 +27,3 @@ def test_unpinned_evaluation_uses_the_profile_in_effect(tmp_path):
     assert default_profile_path(tmp_path) == str(tmp_path / "profile.yaml")
     (tmp_path / "profile.local.yaml").write_text("mine: true\n", encoding="utf-8")
     assert default_profile_path(tmp_path) == str(tmp_path / "profile.local.yaml")
-
-
-def test_feedback_dataset_pins_the_profile_in_effect(tmp_path, monkeypatch):
-    import src.evaluation.feedback_dataset as fd
-    from src.evaluation.__main__ import main
-
-    (tmp_path / "profile.yaml").write_text("example: true\n", encoding="utf-8")
-    (tmp_path / "profile.local.yaml").write_text("mine: true\n", encoding="utf-8")
-    seen: dict = {}
-
-    def fake_build(db, out, **kwargs):
-        seen.update(kwargs)
-        return {"status": "ok", "n_jobs": 0, "labels": 0, "skipped": 0, "thresholds": {}}
-
-    monkeypatch.setattr(fd, "build_feedback_dataset", fake_build)
-    assert main(["feedback-dataset", "--out", str(tmp_path / "out"), "--config-dir", str(tmp_path),
-                 "--db", str(tmp_path / "jobs.db")]) == 0
-    assert seen["profile_path"] == str(tmp_path / "profile.local.yaml")

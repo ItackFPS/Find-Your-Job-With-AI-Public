@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 
 from src.decisions.storage import DecisionStorage
-from src.feedback.storage import FeedbackStorage
 from src.storage import orphan_repair
 from src.storage.orphan_repair import MARKER, repair_duplicate_orphans
 from src.storage.runs import RunStorage
 from src.storage.sqlite import Storage
+from tests.legacy_feedback import create_feedback_table
 
 NOW = "2026-11-01T00:00:00+00:00"
 
@@ -110,7 +110,7 @@ def test_deletes_only_the_bug_duplicates_after_a_backup(tmp_path):
 def test_a_decision_with_feedback_is_kept(tmp_path):
     db = tmp_path / "jobs.db"
     _seed(db)
-    FeedbackStorage(str(db)).init_db()
+    create_feedback_table(str(db))
     conn = sqlite3.connect(db)
     conn.execute(
         "INSERT INTO feedback_events (event_id, schema_version, reason_vocab_version, job_id, decision_id, "

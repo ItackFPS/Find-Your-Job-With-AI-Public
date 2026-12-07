@@ -10,15 +10,13 @@ notifications are unchanged (see also test_decision_journal_orchestrator's on/of
 from __future__ import annotations
 
 import json
-import uuid
 
 import pytest
 
 from src.decisions.audit import AUDIT_SAMPLER, select_audit_sample
 from src.decisions.models import DecisionRecord, EvidenceItem, JobMeta, SourceRef, StageTraceEntry
 from src.decisions.storage import DecisionStorage
-from src.feedback.models import EXPLICIT_TYPES, FeedbackEvent
-from src.feedback.storage import FeedbackStorage
+from tests.legacy_feedback import add_feedback_event, create_feedback_table
 
 
 def _rejected(job_id: str, stage: str = "filter", code: str = "title_keywords", *,
@@ -84,12 +82,11 @@ def test_a_rejection_already_flagged_for_review_is_not_sampled_again():
 @pytest.fixture
 def stores(tmp_path):
     db = str(tmp_path / "jobs.db")
-    ds, fs = DecisionStorage(db), FeedbackStorage(db)
+    ds = DecisionStorage(db)
     ds.init_db()
-    fs.init_db()
-    yield ds, fs
+    create_feedback_table(db)
+    yield ds, db
     ds.close()
-    fs.close()
 
 
 def _audited(job_id: str, run: int = 1) -> DecisionRecord:
@@ -98,9 +95,9 @@ def _audited(job_id: str, run: int = 1) -> DecisionRecord:
     return r
 
 
-def _answer(fs: FeedbackStorage, job_id: str, decision_id: str, type_: str, at: str = "2026-10-01T12:00:00+00:00"):
-    fs.append(FeedbackEvent(event_id=str(uuid.uuid4()), job_id=job_id, decision_id=decision_id,
-                            signal_class="explicit", type=type_, source="ui", occurred_at=at))
+def _answer(db: str, job_id: str, decision_id: str, type_: str, at: str = "2026-10-01T12:00:00+00:00"):
+    """An answer an older version recorded in the (now legacy) feedback journal."""
+    add_feedback_event(db, job_id, decision_id, type_, at)
 
 
 def _queued(ds: DecisionStorage) -> set[str]:
@@ -132,24 +129,6 @@ def test_jobs_already_audited_or_answered_are_not_sampled_again(stores):
     assert ds.audit_ineligible_jobs(["a", "b", "c"]) == {"a", "b"}
     ds.write_run([_accepted("a", run=2)], {})        # a new episode starts when the outcome changes
     assert ds.audit_ineligible_jobs(["a"]) == set()
-
-
-# -- answers ------------------------------------------------------------------------------------
-
-def test_unsure_is_an_explicit_answer_that_creates_no_stance(stores):
-    _, fs = stores
-    assert "unsure" in EXPLICIT_TYPES
-    _answer(fs, "a", "a-r1", "interested", at="2026-10-01T00:00:00+00:00")
-    _answer(fs, "a", "a-r1", "unsure", at="2026-10-02T00:00:00+00:00")
-    assert fs.user_stances(["a"]) == {}              # the latest answer is "I don't know"
-
-
-def test_unsure_becomes_a_borderline_label():
-    from src.evaluation.feedback_dataset import derive_label
-    from src.feedback.config import FeedbackConfig
-
-    ev = [{"signal_class": "explicit", "type": "unsure", "reasons_json": "[]", "metadata_json": "{}"}]
-    assert derive_label(ev, FeedbackConfig())[0] == "borderline"
 
 
 # -- end to end through the real pipeline ------------------------------------------------------------

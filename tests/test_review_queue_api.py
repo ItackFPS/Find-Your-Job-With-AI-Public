@@ -67,18 +67,5 @@ def test_queue_lists_latest_review_decisions_including_rejections(client, seeded
     assert [i["decision"]["job_id"] for i in only_rejected["items"]] == ["rej"]
 
 
-def test_feedback_on_a_rejected_job_known_only_to_the_journal_is_accepted_and_resolves_it(client, seeded):
-    resp = client.post("/api/jobs/rej/feedback", json={"type": "interested", "source": "ui",
-                                                        "decision_id": "d-rej-r1"})
-    assert resp.status_code == 201, resp.text
-    assert resp.json()["decision_id"] == "d-rej-r1"
-    assert [i["decision"]["job_id"] for i in client.get("/api/decisions/review-queue").json()["items"]] == ["acc"]
-    assert client.get("/api/jobs/rej/feedback").status_code == 200
-
-
-def test_feedback_on_an_unknown_job_is_still_404(client, seeded):
-    assert client.post("/api/jobs/nope/feedback", json={"type": "interested"}).status_code == 404
-
-
 def test_empty_database_has_an_empty_queue(client):
     assert client.get("/api/decisions/review-queue").json() == {"total": 0, "limit": 50, "offset": 0, "items": []}

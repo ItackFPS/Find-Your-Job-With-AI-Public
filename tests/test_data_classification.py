@@ -35,17 +35,13 @@ def test_every_table_created_in_src_is_classified():
 
 def test_every_table_of_an_initialised_jobs_db_is_classified(tmp_path):
     from src.decisions.storage import DecisionStorage
-    from src.feedback.exposure import ExposureStorage
-    from src.feedback.storage import FeedbackStorage
     from src.hellowork.staging import HelloWorkStagingStorage
-    from src.outcomes.storage import OutcomeEventStorage
     from src.scheduler.storage import SchedulerStorage
     from src.storage.runs import RunStorage
     from src.storage.sqlite import Storage
 
     db = str(tmp_path / "jobs.db")
-    for cls in (Storage, RunStorage, FeedbackStorage, ExposureStorage, DecisionStorage, OutcomeEventStorage,
-                SchedulerStorage,
+    for cls in (Storage, RunStorage, DecisionStorage, SchedulerStorage,
                 HelloWorkStagingStorage):
         try:
             store = cls(db_path=db)

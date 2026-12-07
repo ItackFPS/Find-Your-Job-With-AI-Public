@@ -76,7 +76,6 @@ class DecisionRecorder:
         self.enabled = config.enabled and strategy is not None
         self._drafts: dict[str, _Draft] = {}
         self._order: list[str] = []
-        self._user_stances: dict[str, dict[str, Any]] = {}   # job_id -> stance, loaded at finalize
         self._error: str | None = None
         self._filter_config: dict[str, Any] | None = None
         self._filter_expected: dict[str, str | None] | None = None
@@ -287,7 +286,6 @@ class DecisionRecorder:
         assert self.strategy is not None
         now = datetime.now(UTC).isoformat(timespec="seconds")
         rank_by_id = {r.job_id: (i, r) for i, r in enumerate(scored_job_records, start=1)}
-        self._user_stances = self._load_user_stances() if self.disagreement.mode != "off" else {}
         records: list[DecisionRecord] = []
         snapshots: dict[str, dict[str, Any]] = {}
         for job_id in self._order:
@@ -331,20 +329,6 @@ class DecisionRecorder:
         except Exception as exc:  # noqa: BLE001 — the audit sample must never cost the journal
             self._audit_error = str(exc)[:200]
             logger.warning("Rejection audit sample skipped (non-fatal): %s", exc)
-
-    def _load_user_stances(self) -> dict[str, dict[str, Any]]:
-        """The user's stance per job from the feedback journal (fail-open: none on any error)."""
-        try:
-            from src.feedback.storage import FeedbackStorage
-
-            fs = FeedbackStorage(self._db_path)
-            try:
-                return fs.user_stances(list(self._order))
-            finally:
-                fs.close()
-        except Exception as exc:  # noqa: BLE001 — a feedback problem must never block the journal
-            logger.warning("User feedback stances unavailable for the disagreement engine: %s", exc)
-            return {}
 
     def _build_record(
         self, d: _Draft, job_id: str, now: str, rank_by_id: dict[str, tuple[int, Any]],
@@ -423,7 +407,6 @@ class DecisionRecorder:
         assessment = None
         if self.disagreement.mode != "off":
             density, completeness, unknown_dims = evidence_stats(evidence)
-            user = self._user_stances.get(job_id) or {}
             assessment = assess(Signals(
                 outcome="rejected" if outcome == "rejected" else "accepted",
                 rules_score=fit, semantic=self._semantic.get(job_id), phase2=None,
@@ -431,15 +414,14 @@ class DecisionRecorder:
                 unknown_density=density, completeness=completeness,
                 conflicts=engine_conflicts,
                 reject_sources=ev.hard_reject_sources(evidence, stage),
-                unknown_dimensions=tuple(unknown_dims),
-                user_stance=user.get("stance"), user_stance_basis=user.get("basis")), self.disagreement)
+                unknown_dimensions=tuple(unknown_dims)), self.disagreement)
             known = {c.description for c in conflicts}
             conflicts.extend(ConflictItem(dimensions=[], description=c) for c in assessment.conflicts if c not in known)
             d.signals["assessment"] = {**assessment.to_dict(), "mode": self.disagreement.mode,
                                        "config_hash": self.disagreement.config_hash(),
                                        "signals": {"rules": fit, "semantic": self._semantic.get(job_id),
                                                    "phase2": None, "eligibility": None,
-                                                   "user": user or None}}
+                                                   "user": None}}
             if self.disagreement.mode == "active" and assessment.state == "review" and outcome == "accepted":
                 outcome = "review"          # a label only: the job stays ranked/notified exactly as before
                 # (a REJECTED job keeps outcome "rejected"; the review queue is assessment.state == "review")

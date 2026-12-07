@@ -54,7 +54,8 @@ def _identifier_hits(texts: list[str]) -> dict[str, int]:
 
 
 def _is_feedback_dataset(meta: dict[str, Any]) -> bool:
-    """The sidecar was written by ``feedback-dataset`` (older ones carry no ``builder``, and no ``seed``)."""
+    """The sidecar was written by the removed ``feedback-dataset`` command (older ones carry no ``builder``,
+    and no ``seed``)."""
     return meta.get("builder") == "feedback-dataset" or ("seed" not in meta and "strata" not in meta)
 
 
@@ -195,12 +196,9 @@ def audit_dataset(path: str | Path, *, db: str | Path | None = None) -> dict[str
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 try:
-                    if _is_feedback_dataset(meta):      # rebuilt by its own builder, not by `export`
-                        from src.evaluation.feedback_dataset import build_feedback_dataset
-
-                        build_feedback_dataset(db, Path(tmp) / "r", dataset_id=ds.manifest.dataset_id,
-                                               salt=meta["salt"], as_of=ds.manifest.as_of, anonymize=anonymised,
-                                               first_seen=bool(meta.get("first_seen_at", False)))
+                    if _is_feedback_dataset(meta):
+                        # its builder (`feedback-dataset`) was removed with the feedback journal
+                        raise ExportError("built by the removed feedback-dataset command")
                     else:
                         # strata added beyond --n are replayed by their own flags, not counted in the sample
                         added = sum(1 for s in meta.get("strata", {}).values()

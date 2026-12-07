@@ -3,24 +3,16 @@
 from __future__ import annotations
 
 import json
-import os
 import shutil
-import sqlite3
-from datetime import UTC, datetime
 
 import pytest
 import yaml
 
-from src.decisions.models import DecisionRecord, JobMeta
-from src.decisions.storage import DecisionStorage, snapshot_hash, snapshot_payload
 from src.evaluation.__main__ import DEFAULT_SELF_CHECK, main
 from src.evaluation.dataset import load_dataset
 from src.evaluation.models import StrategyRef
-from src.evaluation.selfcheck import check_dataset, feedback_coverage, run_self_check, write_report
+from src.evaluation.selfcheck import check_dataset, run_self_check, write_report
 from src.evaluation.store import golden_to_json, read_golden
-from src.feedback.models import FeedbackEvent
-from src.feedback.storage import FeedbackStorage
-from src.models.job import Job
 from tests.test_rejection_safety_gate import ROOT
 
 DS_DIR, GOLDEN = DEFAULT_SELF_CHECK
@@ -145,60 +137,11 @@ def test_reports_are_never_overwritten(tmp_path):
 
 
 def test_cli_exit_code_follows_the_status(tmp_path, capsys):
-    assert main(["self-check", "--config-dir", str(ROOT / "config"), "--out", str(tmp_path),
-                 "--db", str(tmp_path / "none.db")]) == 0
+    assert main(["self-check", "--config-dir", str(ROOT / "config"), "--out", str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out)["status"] == "pass"
     written = list(tmp_path.glob("*.json"))
     assert len(written) == 1
-    # feedback is reported by default; a missing database is said, not skipped silently
-    assert json.loads(written[0].read_text(encoding="utf-8"))["feedback"]["status"] == "unavailable"
+    assert "feedback" not in json.loads(written[0].read_text(encoding="utf-8"))
     bad = tmp_path / "bad.json"
     bad.write_text(golden_to_json(read_golden(GOLDEN).model_copy(update={"decisions": []})), encoding="utf-8")
-    assert main(["self-check", "--dataset", f"{DS_DIR}={bad}", "--no-write", "--no-feedback"]) == 1
-
-
-# -- feedback coverage (read-only jobs.db) -------------------------------------------------------
-
-@pytest.fixture()
-def journal(tmp_path):
-    path = str(tmp_path / "jobs.db")
-    ds, fs = DecisionStorage(path), FeedbackStorage(path)
-    ds.init_db()
-    fs.init_db()
-    now = datetime.now(UTC).isoformat(timespec="seconds")
-    outcomes = {"j0": "rejected", "j1": "accepted", "j2": "accepted", "j3": "rejected"}
-    for jid, outcome in outcomes.items():
-        job = Job(id=jid, source="s", title="Dev", company="Acme", description="python " * 20)
-        payload = snapshot_payload(job)
-        h = snapshot_hash(payload)
-        meta = JobMeta(title=job.title, company="Acme", source="s")
-        ds.write_run([DecisionRecord(decision_id=f"d-{jid}", run_id="r", job_id=jid, strategy_version="sv",
-                                     outcome=outcome, deciding_stage="ranking", decided_at=now, snapshot_hash=h,
-                                     job=meta)], {h: {"payload": payload, "job_id": jid, "meta": meta}})
-    events = [("j0", "not_interested", "2026-01-01"), ("j0", "interested", "2026-01-02"),   # latest wins
-              ("j1", "not_interested", "2026-01-01"), ("j2", "unsure", "2026-01-01"),
-              ("j2", "viewed", "2026-01-03")]
-    for i, (jid, t, at) in enumerate(events):
-        fs.append(FeedbackEvent(event_id=f"e{i}", job_id=jid, signal_class="behavior" if t == "viewed" else "explicit",
-                                type=t, source="ui", occurred_at=f"{at}T00:00:00+00:00"))
-    ds.close()
-    fs.close()
-    return path
-
-
-def test_feedback_is_reported_as_signals_never_as_labels(journal):
-    before = (os.path.getsize(journal), os.stat(journal).st_mtime_ns)
-    fb = feedback_coverage(journal)
-    assert (os.path.getsize(journal), os.stat(journal).st_mtime_ns) == before
-    assert fb["decided_jobs"] == 4 and fb["jobs_with_explicit_feedback"] == 3
-    # one answer per job, the latest; `unsure` is neither positive nor negative; behaviour is not an answer
-    assert fb["latest_answers"] == {"interested": 1, "not_interested": 1, "unsure": 1}
-    assert fb["contradictions"]["rejected_but_interested"] == {"count": 1, "job_ids": ["j0"]}
-    assert fb["contradictions"]["accepted_but_not_interested"] == {"count": 1, "job_ids": ["j1"]}
-    assert "not a verified label" in fb["note"]
-    with sqlite3.connect(f"file:{journal}?mode=ro", uri=True) as c:
-        assert c.execute("SELECT COUNT(*) FROM feedback_events").fetchone()[0] == 5
-
-
-def test_feedback_coverage_tolerates_a_missing_database(tmp_path):
-    assert feedback_coverage(tmp_path / "none.db")["status"] == "unavailable"
+    assert main(["self-check", "--dataset", f"{DS_DIR}={bad}", "--no-write"]) == 1

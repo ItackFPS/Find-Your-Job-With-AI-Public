@@ -64,9 +64,9 @@ def test_the_launcher_the_page_and_its_writes_reach_the_guarded_app(isolated_app
     status, refused, _ = _request(port, "GET", "/api/jobs")
     assert status == 200 and refused is None                                  # the page's reads
     origin = f"http://127.0.0.1:{port}"
-    status, refused, _ = _request(port, "POST", "/api/jobs/no-such-offer/feedback",
-                                  {"kind": "save"}, origin=origin)            # a same-origin write
-    assert refused is None and status != 403
+    status, refused, _ = _request(port, "PATCH", "/api/jobs/no-such-offer/application-status",
+                                  {"application_status": "applied"}, origin=origin)  # a same-origin write
+    assert refused is None and status == 404
 
 
 def test_another_accounts_server_refuses_this_process_with_a_reason(isolated_app, serve) -> None:  # noqa: ANN001
