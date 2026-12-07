@@ -36,7 +36,6 @@ GRACEFUL_STOP_S = 20.0
 # a launch while the previous launcher is still stopping waits for it, then starts the app
 STOPPING_WAIT_S = GRACEFUL_STOP_S + 40.0
 STARTING_GRACE_S = 30.0  # how long a port that is open but silent may take to answer
-INTENTIONAL_RESTARTS = 2  # backend restarts it may ask for per launcher session (core.RESTART_EXIT_CODE)
 
 
 class Output:
@@ -198,9 +197,6 @@ class Launcher:
         self.handle_signals = handle_signals
         # How many times a backend that crashes is started again (the tray app: 1).
         self.backend_restarts = backend_restarts
-        # Intentional restarts the backend may ask for (core.RESTART_EXIT_CODE: "Delete all" on
-        # Windows), never counted as crashes; capped so a backend that keeps asking cannot loop.
-        self.intentional_restarts = INTENTIONAL_RESTARTS
         self.notify: Callable[[str], None] = lambda _message: None
         self._stop_events: dict[str, str] = {}  # child name -> its graceful-stop event
         self.out = out
@@ -360,16 +356,6 @@ class Launcher:
                 if proc.poll() is None:
                     continue
                 del self.children[name]
-                if (name == "backend" and proc.returncode == core.RESTART_EXIT_CODE
-                        and self.intentional_restarts > 0):
-                    self.intentional_restarts -= 1
-                    self.out("The backend restarts to finish deleting all data ...")
-                    if self._ensure_backend(prefer_port=self.port):
-                        continue
-                    self.notify("The app's background service could not restart. See the logs folder.")
-                    self.out("The backend did not start again; stopping. Start the app again to "
-                             "finish deleting all data.")
-                    return 1
                 self.out(f"[!!] {name} exited unexpectedly (code {proc.returncode}). Last log lines:")
                 for line in core.log_tail(self._log(name)):
                     self.out(f"     {line}")
@@ -470,9 +456,6 @@ class Launcher:
             env = _environ()
             env[core.INSTANCE_TOKEN_ENV] = self.token
             env.pop(core.DEV_SERVER_ENV, None)
-            env.pop(core.SUPERVISED_ENV, None)
-            if not self.reload:     # a --reload server's exit code is uvicorn's, not the app's
-                env[core.SUPERVISED_ENV] = "1"
             if self.mode == "dev":
                 env[core.DEV_SERVER_ENV] = "1"
             proc = self._spawn("backend", cmd, cwd=self.s.root, port=port, env=env)

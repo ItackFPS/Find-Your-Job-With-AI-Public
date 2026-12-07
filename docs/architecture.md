@@ -88,7 +88,7 @@ or a journal younger than the bound) the bound is only recorded and no copy is m
 but cannot be made, the old rows are kept and the copy is tried again at the next run. The copy is as large as
 `jobs.db` was then and is permanent: it is a series of its own, so routine backups never rotate it away.
 Settings › Data counts it in the backups' total; delete it by hand from `data/backups/` once it is no longer
-needed (Settings › Delete all application data also removes it, with everything else). The purge deletes
+needed. The purge deletes
 in batches of 2,000 rows, one transaction each, and truncates the WAL afterwards, so it needs temporary
 disk space of about one batch (tens of MB) on top of the database, not the size of everything it removes.
 

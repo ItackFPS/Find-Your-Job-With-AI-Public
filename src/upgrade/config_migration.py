@@ -12,8 +12,7 @@ this, file by file:
   deleted from it (``ENTRIES_TO_REMOVE``), as text, so the user's comments and values survive;
 * a file removed from the defaults is archived if unedited, and left alone otherwise.
 
-Every file changed is copied to ``data/backups/config-<UTC time>/`` first (that folder is covered
-by "Delete all"). The work is done once per version, so an entry the user later deletes on purpose
+Every file changed is copied to ``data/backups/config-<UTC time>/`` first. The work is done once per version, so an entry the user later deletes on purpose
 does not come back. A folder with no ``config_defaults/`` (a development checkout) is never touched.
 """
 

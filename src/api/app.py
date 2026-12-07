@@ -75,7 +75,7 @@ from src.api.routes import (
 from src.api.progress_stream import ProgressBus
 from src.api.runner import PipelineRunner
 from src.hellowork.scanner import HelloWorkScanner
-from src.launcher.core import DEV_SERVER_ENV, INSTANCE_TOKEN_ENV, SUPERVISED_ENV
+from src.launcher.core import DEV_SERVER_ENV, INSTANCE_TOKEN_ENV
 from src.hellowork.staging import HelloWorkStagingStorage
 from src.scheduler.service import (
     HelloWorkHandler,
@@ -96,6 +96,33 @@ logger = logging.getLogger(__name__)
 # Application setup
 # ---------------------------------------------------------------------------
 
+PENDING_DELETE_ALL = "DELETE_ALL_PENDING.json"
+
+
+def _set_aside_pending_delete_all(db_path: Path) -> None:
+    """Issue #344 removed "Delete all" (owner Q7). A procedure an older version left pending sits in
+    the data folder's parent; it is not finished (owner, F4: "Log + document"). Logged once, the lab
+    markers it wrote are lifted (unless an erasure still needs them), and the file is renamed
+    ``.abandoned.json`` as evidence (paths, no content). Never blocks the start."""
+    data_dir = db_path.parent
+    state = data_dir.resolve().parent / PENDING_DELETE_ALL
+    if not state.exists():
+        return
+    logger.warning("An earlier 'Delete all' did not finish; this version no longer finishes it. Nothing "
+                   "more is deleted. To remove the remaining data, uninstall and choose to delete the "
+                   "data, or delete the data folder.")
+    from src.privacy import erasure, lab_suspension
+    try:
+        if not erasure.pending(db_path):
+            lab_suspension.resume(data_dir)
+    except OSError as exc:
+        logger.warning("could not set aside %s: %s", PENDING_DELETE_ALL, exc)
+    try:
+        state.rename(state.with_name("DELETE_ALL_PENDING.abandoned.json"))
+    except OSError as exc:
+        logger.warning("could not set aside %s: %s", PENDING_DELETE_ALL, exc)
+
+
 @asynccontextmanager
 async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     logger.info(
@@ -105,19 +132,8 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     db_path = application.state.db_path
     config_dir = application.state.config_dir
 
-    # -- Pending "Delete all": checked first, before any database is opened or created (ADR 0015) --
-    from src.privacy import delete_all
-    if delete_all.pending(Path(db_path).parent):
-        st = delete_all.run(Path(db_path).parent)
-        if st is not None and st.get("state") == "COMPLETE":
-            # shown by GET /api/privacy/delete-all until the next restart: the UI confirms the
-            # deletion (and only then clears the browser's data) after the restart that finished it
-            application.state.delete_all_last = st
-        if delete_all.pending(Path(db_path).parent):
-            logger.error("Delete all still pending (%s): starting nothing else.", (st or {}).get("last_error"))
-            application.state.delete_all_blocked = True
-            yield
-            return
+    # -- A "Delete all" an older version left pending: set aside, never finished (issue #344) --
+    _set_aside_pending_delete_all(Path(db_path))
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     # -- First start of a new version: bring config/ up to it, before anything reads it --
@@ -344,33 +360,12 @@ async def erasure_generation_header(request: Request, call_next):  # type: ignor
     """Every API response carries ``X-Erasure-Generation: <data_epoch>:<generation>`` (ADR 0015), so
     the client stamps each action with the generation it held when the user acted."""
     response = await call_next(request)
-    if (request.url.path.startswith("/api/") and request.url.path != "/api/health"
-            and not _delete_all_active(request.app)):
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
         try:
             response.headers[app_state.HEADER] = app_state.current(request.app.state.db_path).token
         except Exception:  # noqa: BLE001 — a header must never break a response
             pass
     return response
-
-
-def _delete_all_active(application: FastAPI) -> bool:
-    """A "Delete all" is pending, blocked, or done and awaiting a restart: nothing may open the database."""
-    from src.privacy import delete_all
-    return (bool(getattr(application.state, "restart_required", False))
-            or bool(getattr(application.state, "delete_all_blocked", False))
-            or delete_all.pending(Path(application.state.db_path).parent))
-
-
-async def delete_all_lock(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """While "Delete all" runs, or once it finished and the app awaits a restart, every API call but
-    its own status and the health check is refused, so nothing recreates the database."""
-    path = request.url.path
-    if (path.startswith("/api/") and path != "/api/health" and not path.startswith("/api/privacy/delete-all")
-            and _delete_all_active(request.app)):
-        if getattr(request.app.state, "restart_required", False):
-            return JSONResponse(status_code=503, content={"detail": "restart_required"})
-        return JSONResponse(status_code=423, content={"detail": "delete_all_running"})
-    return await call_next(request)
 
 
 async def erasure_write_lock(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -388,7 +383,6 @@ async def erasure_write_lock(request: Request, call_next):  # type: ignore[no-un
 # Innermost (registered first): the security guards below stay outermost.
 app.middleware("http")(erasure_write_lock)
 app.middleware("http")(erasure_generation_header)
-app.middleware("http")(delete_all_lock)
 
 # CORS: allow the Vite dev server to reach the API in dev mode.
 app.add_middleware(
@@ -473,8 +467,6 @@ APP_ID = "find-your-job-with-ai"
 # The launcher's instance token (src/launcher/core.py). Taken out of the environment at import so
 # nothing this process starts inherits it; never logged.
 _INSTANCE_TOKEN = os.environ.pop(INSTANCE_TOKEN_ENV, "")
-# A launcher watches this process and restarts it on RESTART_EXIT_CODE (src/launcher/core.py).
-app.state.supervised = os.environ.pop(SUPERVISED_ENV, "") == "1"
 
 
 @app.get("/api/session")

@@ -1,4 +1,7 @@
-"""Lab writers' suspension during a lab purge or "Delete all" (ADR 0015, v5 lab purge rules 3–6).
+"""Lab writers' suspension during a lab purge (ADR 0015, v5 lab purge rules 3–6).
+
+"Delete all" also wrote these markers until issue #344 removed it; the startup guard in
+``src/api/app.py`` lifts the ones an abandoned procedure left.
 
 A content-free ``LAB_SUSPENDED`` marker in ``data/`` and in ``data/lab/`` suspends every lab writer:
 the one function that opens a lab database (``src.lab.store.LabStore``) refuses to open, and refuses
@@ -19,7 +22,7 @@ LAB_DB = "lab.db"
 
 
 class LabSuspended(RuntimeError):
-    """A lab database was opened while a purge or "Delete all" suspends the lab writers."""
+    """A lab database was opened while a purge suspends the lab writers."""
 
 
 def markers(data_dir: str | Path) -> list[Path]:
