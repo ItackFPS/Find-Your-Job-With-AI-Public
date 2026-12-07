@@ -1,7 +1,7 @@
 """Replay a pipeline run on an isolated database copy, collection fed from stored payloads.
 
 What is real: the product's own run path (``PipelineRunner._execute``: staged-source snapshots,
-``run_pipeline``, score and rejection persistence, run completion, retention, self-monitoring).
+``run_pipeline``, score and rejection persistence, run completion, retention).
 What is replaced: each configured source's collector returns the raw payloads of a corpus instead of
 fetching them. While a replay runs, any socket connection to a non-loopback address raises
 :class:`NetworkBlocked`, so a replay can never contact a job source, even by mistake.
