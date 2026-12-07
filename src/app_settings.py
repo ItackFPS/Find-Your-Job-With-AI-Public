@@ -131,7 +131,9 @@ def onboarding_state(path: Path | None, profile_saved: bool) -> dict[str, Any]:
 
 def update_onboarding(path: Path, changes: Mapping[str, Any], profile_saved: bool = False) -> dict[str, Any]:
     """Apply ``changes`` (``step``: int, ``completed``: bool) and return the state. Raises
-    ValueError for an unknown key or an invalid value; nothing is written then."""
+    ValueError for an unknown key or an invalid value; nothing is written then. With nothing stored
+    yet, ``completed`` starts from the derived state (``profile_saved``): opening the setup on an
+    install already set up records its step without marking the setup unfinished (issue #345)."""
     unknown = sorted(set(changes) - {"step", "completed"})
     if unknown:
         raise ValueError(f"unknown onboarding settings: {', '.join(unknown)}")
@@ -144,7 +146,7 @@ def update_onboarding(path: Path, changes: Mapping[str, Any], profile_saved: boo
     with _lock:
         data = _read(path)
         stored = data.get("onboarding")
-        merged = {"step": 0, "completed": False, **(stored if isinstance(stored, dict) else {}), **changes}
+        merged = {"step": 0, "completed": profile_saved, **(stored if isinstance(stored, dict) else {}), **changes}
         data["onboarding"] = merged
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_name(path.name + ".tmp")

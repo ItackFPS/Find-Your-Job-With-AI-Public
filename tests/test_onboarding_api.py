@@ -76,3 +76,14 @@ def test_other_settings_are_kept(client, tmp_path):
     client.put("/api/settings/background", json={"daily_time": "09:30"})
     client.put("/api/settings/onboarding", json={"step": 2})
     assert client.get("/api/settings/background").json()["daily_time"] == "09:30"
+
+
+def test_opening_the_setup_on_an_install_already_set_up_keeps_it_finished(client, tmp_path):
+    """Issue #345 F6 (owner 2026-12-07: "/welcome harmless"): an install with a saved profile and no
+    stored setup state counts as set up; opening /welcome stores its first step, and that must not
+    turn the setup back into unfinished (the app would then send every page to /welcome)."""
+    _saved_profile(tmp_path)
+    assert client.put("/api/settings/onboarding", json={"step": 0}).json()["completed"] is True
+    assert client.put("/api/settings/onboarding", json={"step": 2}).json()["completed"] is True
+    assert client.get("/api/settings/onboarding").json() == {
+        "started": True, "step": 2, "completed": True, "profile_saved": True}
