@@ -51,9 +51,7 @@ function averageDurationSeconds(scans: { status: string; started_at: string; com
   return durations.reduce((a, b) => a + b, 0) / durations.length
 }
 
-// Human-friendly duration for the ETA line (minutes/hours) — kept local
-// since the shared `formatDuration` util intentionally stays in raw seconds
-// for the short pipeline-run durations it's used for elsewhere.
+// Human-friendly duration for the ETA line (minutes/hours), kept local to this card.
 function formatEta(seconds: number): string {
   if (seconds < 60) return `${Math.round(seconds)}s`
   const totalMinutes = Math.round(seconds / 60)

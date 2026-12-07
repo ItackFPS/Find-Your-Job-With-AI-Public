@@ -16,7 +16,8 @@
     "loading": "Chargement…",
     "noData": "Aucune donnée",
     "tryAgain": "Réessayer",
-    "moreInformation": "Plus d’informations"
+    "moreInformation": "Plus d’informations",
+    "duration": { "seconds": "{count, number} s", "minutes": "{count, number} min", "hours": "{count, number} h", "hoursMinutes": "{hours, number} h {minutes, number} min" }
   },
   "status": {
     "completed": "Terminé",
@@ -1044,7 +1045,9 @@
     "helloworkHistory": "HISTORIQUE DES COLLECTES HELLOWORK",
     "history": "HISTORIQUE",
     "noScans": "Aucune collecte pour l’instant.",
-    "noRuns": "Aucune exécution pour l’instant."
+    "noRuns": "Aucune exécution pour l’instant.",
+    "interrupted": "Interrompue",
+    "interruptedError": "Recherche interrompue : l’application a été fermée ou l’ordinateur arrêté avant la fin. Relancez une recherche."
   },
   "profile": {
     "title": "Profil",

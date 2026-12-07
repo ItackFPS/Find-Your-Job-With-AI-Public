@@ -1,7 +1,17 @@
-/** Formats a duration in seconds as e.g. "12.3s". Non-positive/missing → "–". */
+import i18n from '../i18n'
+
+/** Formats a duration in seconds for reading (issue #345): "45 s" under a minute, "10 min" under an
+ *  hour, else "2 h 19 min" (or "2 h"). Non-positive/missing → "–". */
 export function formatDuration(seconds: number | null | undefined): string {
-  if (typeof seconds !== 'number' || seconds <= 0) return '–'
-  return `${seconds.toFixed(1)}s`
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return '–'
+  if (seconds < 59.5) return i18n.t('common.duration.seconds', { count: Math.max(1, Math.round(seconds)) })
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return i18n.t('common.duration.minutes', { count: minutes })
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest > 0
+    ? i18n.t('common.duration.hoursMinutes', { hours, minutes: rest })
+    : i18n.t('common.duration.hours', { count: hours })
 }
 
 /** A finished run's real duration (Phase B B7-B): its wall clock, completed_at - started_at, which

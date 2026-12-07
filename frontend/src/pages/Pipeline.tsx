@@ -27,6 +27,26 @@ const HARD_FILTER_STAGE = findPipelineStage('filter')!
 const REQUIREMENTS_GATE_STAGE = findPipelineStage('requirements_gate')!
 const LLM_ELIGIBILITY_STAGE = findPipelineStage('llm_eligibility')!
 
+// A run left "running" by a process that died is closed as failed by the backend on the next start
+// (src/storage/runs.py, recover_stale_runs) with this fixed English reason (issue #345 F4).
+const INTERRUPTED_RUN_ERROR = 'Run interrupted:'
+
+function isInterruptedRun(run: PipelineRun): boolean {
+  return run.status === 'failed' && (run.error ?? '').startsWith(INTERRUPTED_RUN_ERROR)
+}
+
+// A failed run's wall clock means something only when the pipeline itself measured a duration: a
+// run recovered after its process died ends when it was found, possibly days later (owner
+// 2026-12-07: "'Interrompue' (Recommended)").
+function runDurationSeconds(run: PipelineRun): number | null {
+  if (run.status === 'failed' && !(run.stats.duration_seconds > 0)) return null
+  return runWallSeconds(run)
+}
+
+function runErrorText(run: PipelineRun, t: TFunction): string | null {
+  return isInterruptedRun(run) ? t('pipeline.interruptedError') : run.error
+}
+
 function pipelineFunnelRows(s: RunStats, t: TFunction): FunnelRow[] {
   const base = s.collected || 1
   // The hard filter (keyword/location/seniority/work-mode/etc., src/pipeline/filter.py),
@@ -126,7 +146,7 @@ function LiveRun({ runId }: { runId: string }) {
     <Card
       style={{ marginBottom: 'var(--space-4)' }}
       title={run.status === 'running' ? t('pipeline.live.running') : run.status === 'completed' ? t('pipeline.live.complete') : t('pipeline.live.failed')}
-      subtitle={<span style={{ fontFamily: 'monospace' }}>{runId}</span>}
+      subtitle={t('pipeline.started', { date: formatDateTime(run.started_at) })}
       actions={<StatusBadge status={run.status} />}
     >
       {run.status === 'running' && s.current_stage && (
@@ -164,7 +184,7 @@ function LiveRun({ runId }: { runId: string }) {
 
       {run.status === 'failed' && run.error && (
         <div style={{ marginTop: 'var(--space-4)', padding: '0.75rem', background: 'var(--color-bg)', borderRadius: 'var(--radius-md)', border: '1px solid color-mix(in srgb, var(--color-error) 27%, transparent)', color: 'var(--color-error)', fontSize: '0.83rem', fontFamily: 'monospace' }}>
-          {run.error}
+          {runErrorText(run, t)}
         </div>
       )}
 
@@ -200,7 +220,7 @@ function RunDetailPanel({ run }: { run: PipelineRun }) {
       <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)', marginBottom: 'var(--space-4)', display: 'flex', gap: 'var(--space-4)', flexWrap: 'wrap', alignItems: 'center' }}>
         <span>{t('pipeline.started', { date: started })}</span>
         {ended && <span>{t('pipeline.ended', { date: ended })}</span>}
-        {(runWallSeconds(run) ?? 0) > 0 && <span>{t('pipeline.duration', { duration: formatDuration(runWallSeconds(run)) })}</span>}
+        {(runDurationSeconds(run) ?? 0) > 0 && <span>{t('pipeline.duration', { duration: formatDuration(runDurationSeconds(run)) })}</span>}
         {s.duration_seconds > 0 && (s.post_seconds ?? 0) > 0 && (
           <span data-testid="duration-detail">{t('pipeline.durationDetail', {
             pipeline: formatDuration(s.duration_seconds), post: formatDuration(s.post_seconds) })}</span>
@@ -229,7 +249,7 @@ function RunDetailPanel({ run }: { run: PipelineRun }) {
       {/* Run-level error */}
       {run.status === 'failed' && run.error && (
         <div style={{ marginTop: 'var(--space-3)', padding: '0.6rem 0.75rem', background: 'var(--color-surface)', borderRadius: 'var(--radius-sm)', border: '1px solid color-mix(in srgb, var(--color-error) 27%, transparent)', color: 'var(--color-error)', fontSize: '0.8rem', fontFamily: 'monospace' }}>
-          {run.error}
+          {runErrorText(run, t)}
         </div>
       )}
 
@@ -244,9 +264,9 @@ function RunDetailPanel({ run }: { run: PipelineRun }) {
   )
 }
 
-function HistoryRow({ started, id, right, status, selected, onToggle, detail }: {
+// No run or scan id here (issue #345 F4): an id means nothing to the reader.
+function HistoryRow({ started, right, status, selected, onToggle, detail }: {
   started: string
-  id: string
   right: React.ReactNode
   status: string
   selected: boolean
@@ -271,7 +291,6 @@ function HistoryRow({ started, id, right, status, selected, onToggle, detail }: 
       >
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: '0.85rem', fontWeight: 'var(--font-weight-medium)' }}>{started}</div>
-          <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-muted)', fontFamily: 'monospace', marginTop: '0.15rem' }}>{id}</div>
         </div>
         {right}
         <StatusBadge status={status} />
@@ -287,13 +306,14 @@ function RunHistoryRow({ run, selected, onToggle }: { run: PipelineRun; selected
   return (
     <HistoryRow
       started={formatDateTime(run.started_at)}
-      id={run.id}
       status={run.status}
       selected={selected}
       onToggle={onToggle}
       right={
         <>
-          <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{formatDuration(runWallSeconds(run))}</span>
+          <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
+            {isInterruptedRun(run) ? t('pipeline.interrupted') : formatDuration(runDurationSeconds(run))}
+          </span>
           <span style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{t('pipeline.ranked', { count: run.stats.personalized })}</span>
         </>
       }
@@ -309,7 +329,7 @@ function HelloWorkScanStatsPanel({ stats }: { stats: HelloWorkScanStats }) {
       {[
         { label: t('pipeline.scanStats.metierPages'), value: stats.metier_slugs_queried },
         { label: t('pipeline.scanStats.collectorErrors'), value: stats.collector_errors },
-        { label: t('pipeline.scanStats.collectionTime'), value: stats.collection_duration_seconds != null ? `${Math.round(stats.collection_duration_seconds)}s` : null },
+        { label: t('pipeline.scanStats.collectionTime'), value: stats.collection_duration_seconds != null ? formatDuration(stats.collection_duration_seconds) : null },
       ].map(({ label, value }) => (
         <div key={label}>
           <div style={{ fontSize: '0.73rem', color: 'var(--color-muted)', marginBottom: '0.1rem' }}>{label}</div>
@@ -370,7 +390,6 @@ function HelloWorkScanHistoryRow({ scan, selected, onToggle }: { scan: HelloWork
   return (
     <HistoryRow
       started={formatDateTime(scan.started_at)}
-      id={scan.id}
       status={scan.status}
       selected={selected}
       onToggle={onToggle}
