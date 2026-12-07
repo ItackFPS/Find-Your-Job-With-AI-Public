@@ -8,11 +8,13 @@ stop is recorded — see the scanners' ``_do_scan``.
 
 Checkpoint lifecycle states (``*_scan_checkpoint.state``):
   running      -- a scan is (or was, until the process died) making progress
-  paused       -- stopped by the user; survives restarts until resumed
-  interrupted  -- stopped by shutdown/crash; resumed automatically
-  rate_limited -- stopped on the source's first 429 (F6.4); resumed automatically once its
-                  cooldown (``resume_after``) has passed: 1 h, doubled per consecutive
-                  rate-limited attempt (``rate_limit_strikes``), at most 24 h
+  paused       -- stopped by a pause; survives restarts; the scan that follows the next
+                  search continues it (issue #344, owner Q13)
+  interrupted  -- stopped by shutdown/crash; the scan that follows the next search continues it
+  rate_limited -- stopped on the source's first 429 (F6.4); the scan that follows a search
+                  continues it once its cooldown (``resume_after``) has passed: 1 h,
+                  doubled per consecutive rate-limited attempt (``rate_limit_strikes``),
+                  at most 24 h
   failed       -- stopped by an error; retried under the normal retry policy
   NULL         -- legacy row written before this column existed (interrupted)
 

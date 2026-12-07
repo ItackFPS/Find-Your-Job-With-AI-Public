@@ -219,8 +219,8 @@ export const updateJobApplicationStatus = (id: string, status: string | null) =>
 
 // ---- Scan state (issue #81) ------------------------------------------------
 // Reported by the HelloWork scan status. `state` comes from the
-// backend's persisted checkpoint: 'paused' survives restarts until resumed,
-// 'interrupted' (shutdown/crash) is resumed automatically by the scheduler.
+// backend's persisted checkpoint: 'paused' survives restarts and 'interrupted'
+// (shutdown/crash) too; the scan that follows the next search continues either (issue #344).
 
-// 'rate_limited': stopped on the source's 429 (F6.4); resumed by the scheduler after its cooldown.
+// 'rate_limited': stopped on the source's 429 (F6.4); a search after its cooldown continues it.
 export type ScanState = 'idle' | 'running' | 'pausing' | 'paused' | 'interrupted' | 'rate_limited'

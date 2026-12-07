@@ -26,7 +26,8 @@ class ScheduleExecution:
 
     id: str                             # UUID
     definition_id: str                  # FK → ScheduleDefinition.id
-    trigger: str                        # "startup" | "scheduled" | "manual"
+    trigger: str                        # "manual" | "resume" | "after_scan" | "with_search"
+                                        # (older rows: "startup" | "scheduled")
     status: str                         # "running" | "completed" | "failed"
     attempt: int                        # 1-based retry counter
     started_at: str                     # ISO UTC

@@ -131,14 +131,17 @@ class RunWatcher:
             if before is None or not self._primed:
                 continue
             if state == "paused" and before[0] != "paused" and wanted["source_paused"]:
-                messages.append(f"{label} search paused. Resume it from the app.")
+                messages.append(f"{label} search paused. It continues after your next search, "
+                                "or when you resume the scans.")
             if state == "rate_limited" and before[0] != "rate_limited" and wanted["source_paused"]:
-                messages.append(f"{label} paused: rate-limited. It resumes on its own later.")
+                messages.append(f"{label} paused: rate-limited. It continues after a later search, "
+                                "once the wait is over.")
             if scan_id != before[1] and last.get("status") == "failed":
                 error = str(last.get("error") or "").lower()
                 if any(marker in error for marker in RATE_LIMIT_MARKERS):
                     if wanted["source_paused"]:
-                        messages.append(f"{label} paused: rate-limited. It is tried again later.")
+                        messages.append(f"{label} stopped: rate-limited. A later search tries again "
+                                        "once the wait is over.")
                 elif wanted["search_failed"]:
                     messages.append(f"The {label} search failed. Open the app to see why.")
         return messages

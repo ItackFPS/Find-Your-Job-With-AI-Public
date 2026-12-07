@@ -39,14 +39,14 @@ class DispatchResult:
         merely not raising was previously read as success.
     interrupted: True when the run did not complete because the backend is
         shutting down (cooperative stop, checkpoint kept). Recorded as
-        'interrupted', not 'failed': it is resumed on the next tick and does
-        not consume the retry budget (issue #68).
+        'interrupted', not 'failed': the scan that follows the next search
+        continues it, and it does not consume the retry budget (issue #68).
     paused: True when the run stopped at a checkpoint because the user paused
-        it. Recorded as 'interrupted' (not a failure); the source is then
-        skipped by the scheduler until it is resumed (issue #81).
+        it. Recorded as 'interrupted' (not a failure); the scan that follows
+        the next search continues it (issue #81; issue #344, owner Q13).
     rate_limited: True when the run stopped on the source's first 429 (F6.4).
-        Recorded as 'interrupted' (not a failure); the source is skipped until
-        its cooldown has passed, then resumed from its checkpoint.
+        Recorded as 'interrupted' (not a failure); searches leave the scan
+        alone until its cooldown has passed, then the next one continues it.
     """
 
     run_ref: str | None

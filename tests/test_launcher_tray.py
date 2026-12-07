@@ -175,8 +175,8 @@ def test_source_pauses_rate_limits_and_failures_follow_their_categories() -> Non
     ])
     watcher = RunWatcher("http://127.0.0.1:1", fetch=backend)
     assert watcher.poll() == []                                                # state recorded only
-    assert watcher.poll() == ["HelloWork search paused. Resume it from the app."]
-    assert watcher.poll() == ["HelloWork paused: rate-limited. It is tried again later."]
+    assert watcher.poll() == ["HelloWork search paused. It continues after your next search, or when you resume the scans."]
+    assert watcher.poll() == ["HelloWork stopped: rate-limited. A later search tries again once the wait is over."]
     assert watcher.poll() == ["The HelloWork search failed. Open the app to see why."]
     assert watcher.poll() == []
 
@@ -470,5 +470,5 @@ def test_a_scan_stopped_on_a_rate_limit_is_announced_once() -> None:
                                                  _status("rate_limited")])
     watcher = RunWatcher("http://127.0.0.1:1", fetch=backend)
     assert watcher.poll() == []
-    assert watcher.poll() == ["HelloWork paused: rate-limited. It resumes on its own later."]
+    assert watcher.poll() == ["HelloWork paused: rate-limited. It continues after a later search, once the wait is over."]
     assert watcher.poll() == []

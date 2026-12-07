@@ -8,7 +8,11 @@ SchedulerService
   - Dispatches to registered SourceHandlers by source_id when asked:
       * trigger_manual / resume_source (the API, "Resume scans" in the tray);
       * adopt_pipeline_run (a search started with "Lancer la recherche" is recorded);
-      * the after-scan hook (a completed scan starts one follow-up search, issue #76)
+      * start_scans_with_search: when that search ends, the HelloWork scan starts
+        (trigger "with_search", owner Q12 refined); a paused, interrupted or expired
+        rate-limited checkpoint is continued by it (owner Q13);
+      * the after-scan hook (a completed scan starts one follow-up search, issue #76).
+        A follow-up search never starts another scan.
   - Records every execution in schedule_executions (persistent across restarts)
 
 Outcomes of an execution:
@@ -90,9 +94,12 @@ class SchedulerService:
         # "Pause scans" (the tray menu, POST /api/scheduler/pause; also an erase or a data cleanup):
         # running scans are asked to stop at their next checkpoint. In memory on purpose.
         self._paused = threading.Event()
-        # The scans "Pause scans" itself paused: "Resume scans" resumes these only, never a source
-        # the user had paused on its own before (that one stays paused until resumed on its card).
+        # The scans "Pause scans" itself paused: "Resume scans" resumes these only, never a scan
+        # paused before (that one is continued by the scan that follows the next search, Q13).
         self._paused_by_pause_all: set[str] = set()
+        # Held by pause_all() and by the chain's checks, so a scan is not chained in the instant
+        # an erase or a cleanup pauses the scheduler (issue #344, F23).
+        self._chain_lock = threading.Lock()
 
     def _open_storage(self) -> SchedulerStorage:
         return SchedulerStorage(self._db_path, clock=self._now)
@@ -132,13 +139,14 @@ class SchedulerService:
     def pause_all(self) -> list[str]:
         """Mark the scheduler paused and ask every running scan to pause at its next
         checkpoint. Returns the sources asked to pause."""
-        self._paused.set()
         asked = []
-        for source_id, handler in self._handlers.items():
-            pause = getattr(handler, "request_pause", None)
-            if callable(pause) and handler.is_running() and pause():
-                asked.append(source_id)
-                self._paused_by_pause_all.add(source_id)
+        with self._chain_lock:
+            self._paused.set()
+            for source_id, handler in self._handlers.items():
+                pause = getattr(handler, "request_pause", None)
+                if callable(pause) and handler.is_running() and pause():
+                    asked.append(source_id)
+                    self._paused_by_pause_all.add(source_id)
         logger.info("Scheduler: paused (scans asked to pause: %s).", ", ".join(asked) or "none")
         return asked
 
@@ -229,10 +237,54 @@ class SchedulerService:
             if exec_id is None:
                 raise RuntimeError("Another execution is already running for this definition")
 
-            self._dispatch(defn, exec_id, handler)
+            self._dispatch(defn, exec_id, handler, recheck_paused=(trigger == "with_search"))
             return exec_id
         finally:
             storage.close()
+
+    def start_scans_with_search(self) -> dict[str, str]:
+        """Start every scan (every handler but the pipeline) after a user's search ended.
+
+        Returns, per source, the execution id or why it was left alone: ``"scheduler_paused"``
+        (the tray's "Pause scans", an erase or a data cleanup), ``"running"``,
+        ``"rate_limited_until <iso>"`` (a cooldown still ahead) or ``"no_schedule"``. A paused,
+        interrupted or rate-limited scan whose cooldown has passed is continued from its
+        checkpoint by ``run_scan()`` itself (owner Q13). Never raises.
+        """
+        outcome: dict[str, str] = {}
+        for source_id, handler in self._handlers.items():
+            if source_id == PIPELINE_SOURCE_ID:
+                continue
+            try:
+                with self._chain_lock:
+                    outcome[source_id] = self._start_scan_with_search(source_id, handler)
+            except (RuntimeError, ValueError) as exc:
+                outcome[source_id] = str(exc)
+            except Exception as exc:  # noqa: BLE001 — the chain must never fail a search
+                logger.exception("Scheduler: could not start the %s scan after a search", source_id)
+                outcome[source_id] = str(exc)
+        logger.info("Scheduler: scans after the search: %s", outcome or "none")
+        return outcome
+
+    def _start_scan_with_search(self, source_id: str, handler: SourceHandler) -> str:
+        if self._paused.is_set():
+            return "scheduler_paused"
+        if handler.is_running():
+            return "running"
+        until = _marker(handler, "rate_limited_until")
+        if until is not None and _is_future(until, self._now()):
+            return f"rate_limited_until {until}"
+        storage = self._open_storage()
+        try:
+            defn = next(
+                (d for d in storage.get_enabled_definitions() if d.source_id == source_id), None,
+            )
+        finally:
+            storage.close()
+        if defn is None:
+            return "no_schedule"
+        exec_id = self.trigger_manual(defn.id, trigger="with_search")
+        return exec_id or "not_started"
 
     def adopt_pipeline_run(self, run_id: str) -> str | None:
         """Record a pipeline run started outside the scheduler ("Lancer la recherche") as a
@@ -249,6 +301,8 @@ class SchedulerService:
                 None,
             )
             if defn is None:
+                logger.info("Scheduler: no enabled pipeline schedule; run %s not recorded and "
+                            "no scan chained after it.", run_id)
                 return None
             failed_today, _last = storage.get_failed_attempts_since(
                 defn.id, _utc_day_start(self._now())
@@ -260,7 +314,7 @@ class SchedulerService:
             storage.close()
         if exec_id is None:
             return None
-        self._dispatch(defn, exec_id, handler, work=lambda: wait(run_id))
+        self._dispatch(defn, exec_id, handler, work=lambda: wait(run_id), start_scans_after=True)
         return exec_id
 
     def _start_pipeline_after_scan(self) -> str | None:
@@ -287,11 +341,18 @@ class SchedulerService:
         exec_id: str,
         handler: SourceHandler,
         work: Callable[[], DispatchResult] | None = None,
+        *,
+        start_scans_after: bool = False,
+        recheck_paused: bool = False,
     ) -> None:
         """Launch a daemon thread that runs handler.dispatch() and records the result.
 
         ``work`` replaces handler.dispatch() when the run was already started
         elsewhere (adopt_pipeline_run waits for it instead of starting one).
+        ``start_scans_after``: once the outcome is recorded, whatever it is, start the scans
+        (only a user's search adopted by adopt_pipeline_run sets it, issue #344).
+        ``recheck_paused``: a scan chained after a search re-checks the pause right before it
+        runs, and is recorded skipped if the scheduler was paused meanwhile (F23).
 
         When pipeline_runner is configured, a genuinely completed dispatch
         (result.completed and run_ref is not None) automatically triggers a
@@ -302,6 +363,13 @@ class SchedulerService:
             started_at = datetime.now(UTC)
             storage = self._open_storage()
             try:
+                if recheck_paused:
+                    with self._chain_lock:
+                        paused = self._paused.is_set()
+                    if paused:
+                        storage.skip_execution(exec_id, reason="scheduler paused")
+                        logger.info("Scheduler: %s skipped — scheduler paused.", defn.id)
+                        return
                 result = work() if work is not None else handler.dispatch()
                 run_ref = result.run_ref
                 duration = (datetime.now(UTC) - started_at).total_seconds()
@@ -320,20 +388,20 @@ class SchedulerService:
                     )
                     logger.info("Scheduler: %s skipped — source already running.", defn.id)
                 elif result.rate_limited:
-                    # Stopped on the source's 429, checkpoint kept: resumed once its
-                    # cooldown has passed, not counted against retry_max (F6.4).
+                    # Stopped on the source's 429, checkpoint kept: the scan that follows a
+                    # search once its cooldown has passed continues it (F6.4, issue #344).
                     storage.interrupt_execution(
                         exec_id,
-                        error=f"{defn.source_id} rate limited (HTTP 429); resumes after its cooldown "
-                              f"(run_ref={run_ref!r}).",
+                        error=f"{defn.source_id} rate limited (HTTP 429); a later search continues it "
+                              f"after its cooldown (run_ref={run_ref!r}).",
                         duration=duration,
                         run_ref=run_ref,
                     )
-                    logger.warning("Scheduler: %s rate limited after %.1fs (run_ref=%s); will resume "
-                                   "after its cooldown.", defn.id, duration, run_ref)
+                    logger.warning("Scheduler: %s rate limited after %.1fs (run_ref=%s); a later "
+                                   "search continues it after its cooldown.", defn.id, duration, run_ref)
                 elif result.paused:
-                    # Stopped at a checkpoint by the user: not a failure, and
-                    # not retried — the source is skipped until resumed.
+                    # Stopped at a checkpoint (pause): not a failure. The scan that follows
+                    # the next search continues it (owner Q13), or "Resume scans".
                     storage.interrupt_execution(
                         exec_id,
                         error=f"{defn.source_id} paused by user (run_ref={run_ref!r}).",
@@ -345,8 +413,8 @@ class SchedulerService:
                         defn.id, duration, run_ref,
                     )
                 elif result.interrupted or self._stop_event.is_set():
-                    # Stopped for backend shutdown, checkpoint kept: resumed on
-                    # the next tick/startup, not counted against retry_max.
+                    # Stopped for backend shutdown, checkpoint kept: the scan that
+                    # follows the next search continues it.
                     storage.interrupt_execution(
                         exec_id,
                         error=f"{defn.source_id} stopped for backend shutdown (run_ref={run_ref!r}).",
@@ -355,7 +423,7 @@ class SchedulerService:
                     )
                     logger.info(
                         "Scheduler: %s interrupted by shutdown after %.1fs (run_ref=%s); "
-                        "will resume.", defn.id, duration, run_ref,
+                        "the next search's scan continues it.", defn.id, duration, run_ref,
                     )
                 else:
                     # A genuine failure inside the source (see
@@ -426,6 +494,13 @@ class SchedulerService:
                     pass
             finally:
                 storage.close()
+            if start_scans_after and not self._stop_event.is_set():
+                try:
+                    self.start_scans_with_search()
+                except Exception:  # noqa: BLE001 — never raises; belt and braces
+                    logger.exception("Scheduler: could not start the scans after %s", defn.id)
+            elif start_scans_after:
+                logger.info("Scheduler: shutting down; no scan started after %s.", defn.id)
 
         t = threading.Thread(
             target=run,
@@ -439,6 +514,17 @@ class SchedulerService:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _is_future(iso: str, now: datetime) -> bool:
+    """Whether an ISO time is still ahead of *now*; an unparsable marker never blocks."""
+    try:
+        when = datetime.fromisoformat(iso)
+    except ValueError:
+        return False
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=UTC)
+    return when > now
+
 
 def _utc_day_start(now: datetime) -> datetime:
     """UTC midnight (00:00:00) of the day containing *now*."""
