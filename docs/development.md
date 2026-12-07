@@ -160,19 +160,14 @@ dataset under the current strategy, compares the decisions with the dataset's re
 (its golden file, so there is one record of "what the system decided before") and writes a report
 under `data/benchmarks/self-check/` (gitignored, never overwritten) that the **Lab** page shows.
 With no `--dataset` it checks the committed synthetic benchmark against its golden file; add real
-labelled datasets with `--dataset <dir>=<golden.json>` (repeatable). It also reports feedback
-coverage from `data/jobs.db` (opened read-only; `--db <path>` for another, `--no-feedback` to skip):
-how many decided jobs have an explicit answer and where an answer disagrees with the decision. These
-are user signals, shown apart and never counted as labels or in the status. Status, worst first: `safety_violation` (a suitable-labelled job
+labelled datasets with `--dataset <dir>=<golden.json>` (repeatable). Status, worst first: `safety_violation` (a suitable-labelled job
 rejected, or a rejection without a recorded reason), `baseline_mismatch` (the baseline was recorded
 on other data), `regression` (a job the baseline decided correctly is now wrong), `changed`
 (decisions differ without breaking a labelled job, or no baseline is recorded), `pass`. The exit code
 is 0 only for `pass`. The report keeps eligibility safety apart from ranking (not measured: the
 datasets carry eligibility labels, not relevance labels), groups the current errors into patterns
 and names those with a configuration lever. Recommendations are tagged `action` (follows from
-a measured result) or `suggestion` (to test, not a result). Feedback is reported as signals: latest
-explicit answer per job, `unsure` apart, and contradictions with the decision journal as leads to
-review — never as labels.
+a measured result) or `suggestion` (to test, not a result).
 
 Decisions include the deterministic `score` and per-factor breakdown for accepted jobs (ESCO
 synonyms are off unless `--esco-db <path>` is given, so results do not depend on your local
@@ -297,26 +292,6 @@ exit code 1 on any FAIL. Pass `--db` to also check that no real company name sur
 accent/case-insensitive, the same definition the scrubber uses — it is a `WARN` without `--db`) and `--explain` to list each residual identifier as job id / field /
 kind / content-free shape. The exporter itself now scans its output with the same detector and
 refuses to write a dataset that leaks; every string field is scrubbed, not a fixed list. Run it after `export` and after `annotate-import`.
-
-### Datasets from feedback (P4)
-
-```bash
-python -m src.evaluation feedback-dataset --db data/jobs.db --out data/benchmarks/feedback-v1
-python -m src.evaluation label-queue --db data/jobs.db --limit 50   # review-flagged jobs awaiting your verdict
-```
-
-Labels are *derived* (explicit feedback > outcomes; behaviour never labels; an unmapped legacy
-status never labels; a contradicted verdict becomes `borderline`) with reliability in each reason.
-Below 100 decisive labels or 20 per class the report says `insufficient_evidence`. Only jobs shown
-to the user receive feedback (selection bias, written in the manifest). Read-only on `jobs.db`.
-
-Each job is rebuilt from the snapshot of the decision its label answers; that decision (id, run, outcome,
-stage, strategy) is kept in the private sidecar only, so the dataset stays blind. Jobs carry `first_seen_at`
-from `jobs` when stored before `--as-of`, as `export` does, so replays apply ADR 0012; jobs never stored carry
-none, as in production. Feedback and decisions after `--as-of` are ignored and listings sharing a
-`content_hash` count once, so `--salt` + `--as-of` rebuild the same dataset while the journal rows remain
-(`audit --db` checks this with the right builder). Datasets built before `first_seen_at` existed are rebuilt
-with `--no-first-seen`; their historical versions are never rewritten.
 
 ## CI
 

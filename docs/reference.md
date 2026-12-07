@@ -3,7 +3,7 @@
 The detailed companion to the [README](../README.md): pipeline stages, scoring,
 collectors, caches, the web API and the database. Durable decisions
 and their reasons are in the [ADRs](adr/README.md); stage internals (decision journal,
-feedback journal, evaluation harness, lab) are in [architecture.md](architecture.md).
+evaluation harness) are in [architecture.md](architecture.md).
 Source code is the source of truth: when this page and the code disagree, the code wins.
 
 ## Pipeline Stages
@@ -20,7 +20,6 @@ Source code is the source of truth: when this page and the code disagree, the co
 | 8 | Deterministic scoring | `src/pipeline/scoring.py` | 5-factor weighted score with domain/seniority hard gates and a tier classification |
 | 9 | Storage | `src/storage/sqlite.py` | Batch upsert into `jobs.db`, including the FTS5 full-text index |
 | 10 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings, blended into the final score |
-| 11 | Personalization | `src/personalization/engine.py` | Bounded, feedback-driven score adjustment; re-applies the scoring gates afterward so positive feedback can't undo a hard gate |
 | — | Output | Web dashboard, CLI summary | See the dedicated sections below |
 
 ### Deduplication
@@ -63,9 +62,6 @@ and soft penalties on top.
   regardless of how well other factors scored.
 - **Seniority gate** — if `seniority_match` is exactly 0 (a confirmed seniority
   mismatch), the composite is multiplied by `seniority_multiplier` (0.55 by default).
-- Both gates are **re-applied after personalization** (`cap_personalization_at_gates`),
-  so positive feedback signals cannot lift a confirmed off-domain or wrong-seniority job
-  back above its gated ceiling.
 
 ### The requirements gate (separate from the weighted score)
 
@@ -166,10 +162,9 @@ in `jobs.db`:
 |---|---|---|
 | Job embedding cache | Embedding vector per job, keyed by content hash + model name | Job content or embedding model change |
 | Profile embedding cache | Embedding vector for the candidate profile text | Profile or model change |
-| Personalization cache | Computed personalization adjustment per job | Profile or feedback history change |
 
-On a warm cache (unchanged jobs and profile), semantic matching and personalization
-approach zero compute time.
+On a warm cache (unchanged jobs and profile), semantic matching
+approaches zero compute time.
 
 ## Provenance and migrations
 
@@ -251,7 +246,7 @@ plain CSS custom properties for theming (no CSS framework).
 | `/jobs` | Jobs | Filterable, paginated job list with tier badges |
 | `/jobs/:id` | JobDetail | Full job detail, score explanation, application-status update |
 | `/stats` | — | Redirects to `/skills` |
-| `/review` | Review | Review queue: decisions flagged for a human (disagreement/abstention, ADR 0010), a few audit-sampled rule-backed rejections, and feedback (want / not for me / not sure) |
+| `/review` | Review | Review queue: decisions flagged for a human (disagreement/abstention, ADR 0010), and a few audit-sampled rule-backed rejections; read-only |
 | `/skills` | Skills | Top 10 skills of relevant offers (have / to acquire), top 5 to acquire, latest search's rejection reasons |
 | `/profile` | Profile | Profile editor with ESCO-backed skill/occupation autocomplete; saves to `config/profile.local.yaml` |
 
@@ -264,14 +259,13 @@ grouped by route module in `src/api/routes/`:
 - **pipeline** — `POST /api/pipeline/run`, `GET /api/pipeline/runs`, `GET /api/pipeline/runs/{id}`,
   `GET /api/pipeline/events` (SSE), `GET /api/pipeline/runs/{id}/jobs`
 - **jobs** — `GET /api/jobs`, `GET /api/jobs/{id}`, `GET /api/jobs/{id}/explanation`,
-  `PATCH /api/jobs/{id}/application-status`, `POST /api/jobs/{id}/events`, `GET /api/jobs/stats`,
+  `PATCH /api/jobs/{id}/application-status`, `GET /api/jobs/stats`,
   `GET /api/jobs/countries`
 - **dashboard** — `GET /api/dashboard`
 - **esco** — `GET /api/esco/skills`, `GET /api/esco/occupations`, `GET /api/esco/status`
 - **departments** — `GET /api/departments`, `GET /api/departments/all`
 - **hellowork** — `GET .../status`, `POST .../scan`, `GET .../scans`
 - **scheduler** — `GET /api/scheduler/status`, `GET /api/scheduler/executions`, `POST /api/scheduler/run/{id}`
-- **feedback** — `GET /api/jobs/feedback/vocabulary`, `GET`/`POST /api/jobs/{id}/feedback`
 - **decisions** — `GET /api/jobs/{id}/decision`, `GET /api/decisions/review-queue`, `GET /api/decisions/{id}`,
   `GET /api/decisions/{id}/snapshot`, `GET /api/pipeline/runs/{id}/decisions`
 - **skills** — `GET /api/skills/graph`
@@ -288,7 +282,6 @@ as a developer and diagnostic API, each covered by tests, and may change without
 | `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | pause the scans (a running scan stops at its next checkpoint, none is chained after a search) or resume the ones it paused |
 | `GET /api/pipeline/runs/{id}/decisions` | the decision journal of one run |
 | `GET /api/esco/status` | whether the local ESCO index holds concepts, and how many |
-| `GET /api/jobs/feedback/list-state` | the ids of saved and hidden offers |
 | `GET /api/sources/breakers` | each source's circuit-breaker state |
 | `GET`/`PUT /api/settings/notifications` | stored notification categories; **nothing reads them** (the notification channels they served were removed) |
 
@@ -305,7 +298,7 @@ the run's database row and mirrored over SSE for the dashboard.
 A single SQLite database, **`data/jobs.db`**, in WAL mode (`synchronous=NORMAL`,
 `busy_timeout=5000ms`), holds nearly all application state: jobs (with an FTS5
 full-text index), pipeline run history, per-run job scores, rejection records, source
-checkpoints, embedding caches, personalization data, notification history (kept, no longer written), and the
+checkpoints, embedding caches, the legacy personalization and feedback tables and notification history (kept, no longer written), and the
 HelloWork staging tables (and the LinkedIn ones left by the removed scanner). A separate **`data/esco.db`** holds the ESCO skill
 taxonomy. Both are created automatically on first run under `data/`, which is not
 tracked in git.

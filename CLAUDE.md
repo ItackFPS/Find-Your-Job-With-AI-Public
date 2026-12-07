@@ -40,13 +40,13 @@ Discovery
 → Deterministic Scoring
 → Storage
 → Semantic Matching
-→ Personalization
 → Notification / UI
 
 Storage persists each job's deterministic score immediately after scoring —
-before semantic matching and personalization run. Those two stages compute a
-per-run ranking (final blended score) recorded separately per pipeline run;
-they do not mutate the job's stored deterministic score.
+before semantic matching runs. Semantic matching computes a per-run ranking
+(final blended score) recorded separately per pipeline run; it does not mutate
+the job's stored deterministic score. (The personalization stage and the
+feedback journal were removed.)
 
 The Windows entry point `FindYourJob.cmd` runs `src/launcher` (`docs/windows-app.md`):
 process management only — start, health-check and stop the backend it owns. It holds

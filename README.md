@@ -9,12 +9,11 @@
 Job boards show the same listings to everyone and bury the few that fit. **Find Your
 Job With AI** collects listings from a dozen sources, rejects the ones that cannot fit
 your profile (location, contract, seniority, stated education and experience), ranks
-the rest with an auditable, deterministic score refined by local sentence embeddings and
-your feedback, and shows the result in a local web dashboard. Every decision — accepted
+the rest with an auditable, deterministic score refined by local sentence embeddings, and shows the result in a local web dashboard. Every decision — accepted
 or rejected — is recorded with its evidence, so you can see *why* a job was ranked or
 dropped.
 
-Your profile, feedback and job data stay in a SQLite database on your machine. No paid
+Your profile and job data stay in a SQLite database on your machine. No paid
 cloud AI is used.
 
 **Who it is for:** one person looking for a job, on Windows 10 or 11, who wants a search tool
@@ -41,7 +40,7 @@ and is not verified.
 
 Deeper material: [technical reference](docs/reference.md) (pipeline stages, scoring,
 collectors, API, database) · [architecture](docs/architecture.md) (decision journal,
-feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) · [Windows installer](docs/windows-installer.md) ·
+evaluation) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) · [Windows installer](docs/windows-installer.md) ·
 [development guide](docs/development.md) · [contributing](CONTRIBUTING.md).
 
 ---
@@ -52,13 +51,12 @@ feedback, evaluation, lab) · [ADRs](docs/adr/README.md) · [Windows app](docs/w
 |---|---|
 | Deterministic pipeline: collect → normalize → validate → deduplicate → filter → requirements gate → score → store | ✅ default-on |
 | Semantic matching (local sentence embeddings) | ✅ default-on |
-| Feedback-driven personalization: dashboard feedback re-ranks later runs (never changes accept/reject) | ✅ implemented, **off by default** — opt in with `personalization_bridge: true` in `config/feedback.yaml` ([ADR 0009](docs/adr/0009-feedback-journal.md)) |
 | Decision journal: an auditable record per job and run, accepted and rejected ([ADR 0008](docs/adr/0008-decision-journal.md)) | ✅ default-on |
 | Web dashboard (FastAPI + React): runs, jobs, explanations, review queue, stats, profile editor | ✅ |
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
 | Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
-| Feedback journal, disagreement/abstention review queue ([ADR 0009](docs/adr/0009-feedback-journal.md), [0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
+| Disagreement/abstention review queue, read-only ([ADR 0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
@@ -214,12 +212,12 @@ The pipeline (`src/pipeline/orchestrator.py`) is the same whether it runs from t
 ```text
 discovery → collection → normalization → validation → deduplication → hard filtering
 → requirements gate → deterministic scoring → storage → semantic matching
-→ personalization → dashboard
+→ dashboard
 ```
 
 The job's stored score is the deterministic score, saved right after scoring; semantic
-matching and personalization produce a per-run ranking recorded separately and never
-overwrite it ([ADR 0002](docs/adr/0002-stored-score-is-deterministic.md)). Filtering, the
+matching produces a per-run ranking recorded separately and never
+overwrites it ([ADR 0002](docs/adr/0002-stored-score-is-deterministic.md)). Filtering, the
 requirements gate and scoring are rule-based and reproducible; the only AI is the
 sentence-embedding similarity, which ranks but never decides eligibility. Details:
 [docs/reference.md](docs/reference.md) and [docs/architecture.md](docs/architecture.md).
@@ -239,7 +237,7 @@ the internet):
 
 | Outbound connection | When | What is sent |
 |---|---|---|
-| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one | search queries built from your profile (keywords, locations); never your profile file, feedback or database |
+| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one | search queries built from your profile (keywords, locations); never your profile file or database |
 | Hugging Face Hub | first use of the embedding model; each later model load checks for updates unless `HF_HUB_OFFLINE=1` | model file requests (Hub telemetry is turned off) |
 | ESCO API (European Commission) | only when you run `scripts/setup_esco.py` | skill search terms |
 | PyPI, npm registry | only when you install or update | package downloads |
@@ -249,12 +247,12 @@ no cloud AI. The dashboard loads no external scripts or fonts.
 
 **Offline use.** Once the embedding model has been downloaded (first pipeline run) and
 `HF_HUB_OFFLINE=1` is set, everything that works on stored data runs without internet:
-the dashboard, job details and explanations, feedback, the review queue, the profile
+the dashboard, job details and explanations, the review queue, the profile
 editor and evaluation replays. Collecting jobs needs the
 internet — a run without it finds no new jobs (each source fails on its own without
 stopping the run) — and so does `scripts/setup_esco.py`.
 
-**What stays local:** your profile (`config/profile.local.yaml`), feedback, decisions,
+**What stays local:** your profile (`config/profile.local.yaml`), application statuses, decisions,
 embeddings and every collected job (`data/`), logs (`logs/`) and secrets (`.env`). All of
 these are git-ignored.
 
@@ -269,7 +267,7 @@ your Windows account; programs of other accounts on this computer are refused
 
 | Path | Content | Back it up? |
 |---|---|---|
-| `data/jobs.db` (+ `-wal`, `-shm`) | jobs, runs, scores, decisions, feedback, caches, staging tables | yes — the one file that matters |
+| `data/jobs.db` (+ `-wal`, `-shm`) | jobs, runs, scores, decisions, application statuses, caches, staging tables | yes — the one file that matters |
 | `data/esco.db` | ESCO skill taxonomy (re-creatable) | optional |
 | `data/benchmarks/`, `data/lab/`, `data/lab.db` | evaluation datasets and lab state, if you use them | if you use them |
 | `config/*.local.yaml`, `.env` | your profile, secrets | yes, privately |
@@ -302,11 +300,11 @@ Profile page writes it for you.
 | `config/sources.yaml` | which collectors are active and their settings |
 | `config/discovery.yaml` · `config/presets/*.yaml` | search vocabulary: profession-neutral terms; one preset per line of work (`it.yaml` ships) |
 | `config/filters.yaml` · `config/scoring.yaml` | hard filters; scoring weights and gates |
-| `config/semantic_config.yaml` · `config/personalization.yaml` | embedding model and blend weight; feedback adjustment bounds |
+| `config/semantic_config.yaml` | embedding model and blend weight |
 | `config/schedules.yaml` | the two manual schedules (search, HelloWork scan) that record executions; nothing runs on its own |
-| `config/decisions.yaml` · `config/feedback.yaml` · `config/disagreement.yaml` · `config/retention.yaml` | decision journal, feedback, review-queue rules, history retention |
+| `config/decisions.yaml` · `config/disagreement.yaml` · `config/retention.yaml` | decision journal, review-queue rules, history retention |
 
-`scoring.yaml`, `filters.yaml`, `semantic_config.yaml` and `personalization.yaml` feed
+`scoring.yaml`, `filters.yaml` and `semantic_config.yaml` feed
 the strategy fingerprint used by the evaluation harness; changes to them are strategy
 changes ([ADR 0011](docs/adr/0011-experiment-lab.md)).
 

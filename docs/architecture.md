@@ -28,8 +28,6 @@ STORAGE  (SQLite jobs.db — canonical job record + deterministic score)
     ↓
 SEMANTIC MATCHING  (local sentence embeddings)
     ↓
-PERSONALIZED RANKING  (feedback-driven adjustment; re-applies scoring gates)
-    ↓
 OUTPUT  (Web UI dashboard / CLI)
 ```
 
@@ -38,11 +36,10 @@ entry point (`src/main.py`) and the web API (`src/api/runner.py`). Business logi
 in the orchestrator exactly once.
 
 **Storage timing note**: the job's canonical record and deterministic score are
-persisted to `jobs.db` immediately after scoring — *before* semantic matching and
-personalization run. Those two later stages operate on that
-run's in-memory job list and produce a per-run ranking (final blended score, semantic
-score, personalization adjustment) recorded in the `job_scores` table; they do not
-mutate the job's stored deterministic score.
+persisted to `jobs.db` immediately after scoring — *before* semantic matching
+runs. That later stage operates on that run's in-memory job list and produces a per-run
+ranking (final blended score, semantic score) recorded in the `job_scores` table; it does
+not mutate the job's stored deterministic score.
 
 ## Decision Journal
 
@@ -54,7 +51,7 @@ when quoting the job, the text span), conflicts, per-stage trace, and the exposu
 received (rank, tier). Rejected jobs also keep a content-addressed, compressed text
 snapshot (`job_snapshots`) so false negatives can be audited; text is purged after
 `text_retention_days` while the decision row and snapshot metadata stay. The
-`strategy_version` is a hash of the profile, filters, scoring, semantic and personalization
+`strategy_version` is a hash of the profile, filters, scoring and semantic
 config plus rule/prompt versions and the run mode (manifest in `strategy_versions`).
 
 It is observability only: `DecisionRecorder` reads what each stage produced, never
@@ -91,8 +88,8 @@ disk space of about one batch (tens of MB) on top of the database, not the size 
 Once per database, at app start, accepted decisions recorded before #201 under an id that has no `jobs` row
 while a stored row has the same source and content hash (duplicates of a stored offer, issue #268) are deleted
 with their scores (`src/storage/orphan_repair.py`, recorded as `delete_duplicate_orphan_decisions` in
-`db_migrations`). Rejected decisions, decisions of offers removed by Settings › Data cleanup and decisions the
-user's feedback points at are kept. Before deleting, `jobs.db` is copied to
+`db_migrations`). Rejected decisions, decisions of offers removed by Settings › Data cleanup and decisions that
+legacy feedback rows (left by the removed feedback journal) point at are kept. Before deleting, `jobs.db` is copied to
 `data/backups/jobs-orphan-repair-<UTC time>.db`, whatever its size; if the copy cannot be made, nothing is
 deleted and the repair is tried again at the next start. If a delete fails (rolled back, tried again at the next
 start), the next attempt reuses the existing `orphan-repair` copy that still holds every decision to delete
@@ -109,15 +106,13 @@ contradictions and answers `accept | review | reject` with an uncalibrated, agre
 (`config/disagreement.yaml`): recorded in the journal, nothing changes; `review` never removes a
 job from ranking. See [ADR 0010](adr/0010-disagreement-and-abstention.md).
 
-## Feedback Journal
+## Removed: feedback journal, outcome tracking, personalization
 
-`src/feedback/` stores user signals append-only in `feedback_events` (`jobs.db`): explicit
-feedback with structured reasons (`POST /api/jobs/{id}/feedback`, UI on the job detail page),
-behaviour (viewed, apply link opened) and outcomes (application-status transitions, with the
-legacy value preserved and a canonical value derived by an explicit mapping). Every event
-carries its provenance, timestamp, signal class and the `decision_id` / `strategy_version` it
-reacted to; no weight is computed at insertion. See [ADR 0009](adr/0009-feedback-journal.md)
-and `config/feedback.yaml`.
+The feedback journal (`src/feedback/`, Save/Hide, answers, exposure log), outcome events
+(`src/outcomes/`) and the personalization stage (`src/personalization/`) were removed. Their
+tables (`feedback_events`, `exposure_log`, `outcome_events`, `job_feedback`) are no longer
+written; an older database keeps them untouched, and erasure still clears them.
+[ADR 0009](adr/0009-feedback-journal.md) is kept for history.
 
 ## Career Skill Graph
 
@@ -145,7 +140,6 @@ not counted).
 | Scoring | `src/pipeline/scoring.py` | 5-factor weighted composite (location/domain/skills/seniority/experience) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
 | Storage | `src/storage/sqlite.py` | Batch upsert into SQLite with an FTS5 full-text index; runs immediately after scoring |
 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings (`paraphrase-multilingual-MiniLM-L12-v2`), with a persistent SQLite-backed cache |
-| Personalization | `src/personalization/engine.py` | Feedback-driven score nudges with a persistent bulk cache; `cap_personalization_at_gates()` re-applies the scoring stage's domain/seniority gates afterward so feedback cannot undo them |
 | Web API | `src/api/app.py` | FastAPI application serving REST endpoints, background workers, and the built React frontend |
 
 ## Collectors
@@ -230,7 +224,6 @@ hard gates:
 - **Domain gate**: `domain_relevance ≤ 0.05` caps the composite at `domain_cap` (0.40).
 - **Seniority gate**: `seniority_match == 0.0` multiplies the composite by
   `seniority_multiplier` (0.55).
-- Both gates are re-applied after personalization (`cap_personalization_at_gates`).
 - `score_to_tier()` classifies the final score into `exceptional` (≥80), `excellent`
   (≥72), `strong` (≥65), `relevant` (≥60), or `low_priority`. This is the single
   canonical implementation; other consumers import it, except
@@ -257,23 +250,12 @@ The semantic matching stage:
    `similarity.weight` — shipped at **0.06** (tuned down from a 0.2 code default after a
    benchmark found weak correlation with domain relevance).
 
-## Personalization Layer (Phase 4)
-
-`src/personalization/` stores feedback events (interested, applied, not_interested,
-ignored, rejected) in SQLite and computes bounded score adjustments from matching
-signals (company, skills, title keywords, remote status). A persistent bulk cache
-avoids recomputing adjustments for unchanged jobs across runs.
-`cap_personalization_at_gates()` re-applies scoring's domain/seniority gates
-post-adjustment so positive feedback cannot lift a confirmed off-domain or
-wrong-seniority job back above its gated ceiling.
-
 ## Caching Strategy
 
 | Cache | Key | Invalidation |
 |---|---|---|
 | Job embedding | job content hash + model name | Content or model change |
 | Profile embedding | profile YAML hash + model name | Profile or model change |
-| Personalization | job id + profile hash | Profile or feedback history change |
 
 ## Web API and Frontend
 
@@ -300,7 +282,7 @@ styling uses plain CSS custom properties, not a CSS framework.
 
 A single SQLite database, `data/jobs.db` (WAL mode, `synchronous=NORMAL`,
 `busy_timeout=5000ms`), holds jobs (+ FTS5 index), pipeline run history, per-run job
-scores, rejection records, source checkpoints, embedding caches, personalization data,
+scores, rejection records, source checkpoints, embedding caches, legacy personalization and feedback tables (no longer written),
 notification history (kept, no longer written since the Discord/n8n removal), the HelloWork staging tables, and the LinkedIn staging tables left by the removed scanner (no longer written). `data/esco.db` holds
 the ESCO taxonomy separately. There is no versioned migration framework: schema
 evolution uses idempotent `ALTER TABLE ADD COLUMN` checks plus a small ledger of
@@ -322,6 +304,5 @@ the local file (`src/config_files.py`).
 | `config/filters.yaml` | Hard constraints: domain/contract keywords, seniority exclusions, title exclusions, remote scope |
 | `config/scoring.yaml` | Score weights and gate thresholds |
 | `config/semantic_config.yaml` | Embedding model, similarity weight/threshold, normalization anchors |
-| `config/personalization.yaml` | Feedback weights, feature weights, adjustment bounds |
 | `config/schedules.yaml` | The two manual schedules (search, HelloWork scan) that record executions |
 | `config/retention.yaml` | Pipeline-run history retention policy |
