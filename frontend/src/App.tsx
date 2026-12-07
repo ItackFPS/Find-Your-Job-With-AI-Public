@@ -6,7 +6,6 @@ import Jobs from './pages/Jobs'
 import JobDetail from './pages/JobDetail'
 import Profile from './pages/Profile'
 import Pipeline from './pages/Pipeline'
-import Stats from './pages/Stats'
 import Review from './pages/Review'
 import Skills from './pages/Skills'
 import Settings from './pages/Settings'
@@ -35,7 +34,7 @@ export default function App() {
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/jobs" element={<Jobs />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
-          <Route path="/stats" element={<Stats />} />
+          <Route path="/stats" element={<Navigate to="/skills" replace />} />
           <Route path="/review" element={<Review />} />
           <Route path="/skills" element={<Skills />} />
           <Route path="/profile" element={<Profile />} />

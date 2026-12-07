@@ -129,7 +129,7 @@ and `config/feedback.yaml`.
 `src/skillgraph/graph.py` (`GET /api/skills/graph`, **Skills** page) is read-only analytics over the
 stored jobs (opened with a `mode=ro` connection) and the profile's `target_skills`: technologies tagged
 on jobs in a time window (restricted to the known-technology set of the IT preset —
-`requirements.technologies` in `config/presets/it.yaml` — the requirements gate and Stats page use), their demand among *relevant* jobs (latest final score ≥ 0.65, or marked interested /
+`requirements.technologies` in `config/presets/it.yaml` — the requirements gate and `GET /api/jobs/stats` use), their demand among *relevant* jobs (latest final score ≥ 0.65, or marked interested /
 acted on), co-occurrence edges, and gaps — unlisted skills ranked by relevant demand, each with its
 evidence and the owned skills it co-occurs with. It never influences filtering, scoring or ranking,
 and returns its limits with every response (tag coverage, target ≠ proficiency, rejected postings

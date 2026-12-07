@@ -84,7 +84,7 @@ function untranslated(root: HTMLElement): string[] {
   )
 }
 
-const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/stats', '/review', '/skills', '/pipeline']
+const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/review', '/skills', '/pipeline']
 
 async function renderPage(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

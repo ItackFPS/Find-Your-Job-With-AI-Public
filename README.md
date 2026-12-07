@@ -339,7 +339,7 @@ Nothing in `src/` assumes a profession. Each run builds its searches from the pr
 - **A preset** (`config/presets/<name>.yaml`) holds the vocabulary of one line of work: baseline
   queries, per-source settings (Indeed queries,
   France Travail occupation codes, HelloWork domains), a scoring hint and the
-  Stats page groupings. It applies when the profile's `target_domains` contains one of its
+  title categories of `GET /api/jobs/stats`. It applies when the profile's `target_domains` contains one of its
   `applies_to_domains`. `it.yaml` ships; to add your own line of work, copy it, change
   `name` and `applies_to_domains`, and keep only the sections you need.
 - **Your own source settings win.** A key you set in `sources.yaml` (or `sources.local.yaml`)

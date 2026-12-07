@@ -44,4 +44,9 @@ describe('routes', () => {
     await renderAt(path)
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
   })
+
+  it('redirects /stats to Compétences', async () => {
+    await renderAt('/stats')
+    expect(screen.getByRole('heading', { level: 1, name: 'Compétences' })).toBeInTheDocument()
+  })
 })

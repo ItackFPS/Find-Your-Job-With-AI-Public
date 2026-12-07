@@ -26,7 +26,9 @@ describe('rejectionReasonLabel', () => {
     }
   })
 
-  it('falls back to a generic title-cased rendering for an unknown code', () => {
-    expect(rejectionReasonLabel('some_new_reason')).toBe('Some New Reason')
+  it('falls back to "Autre motif" for an unknown code', () => {
+    // Issue #345 F2: the app is French-only; an unknown code never shows as title-cased English.
+    expect(rejectionReasonLabel('some_new_reason')).toBe('Autre motif')
+    expect(rejectionReasonLabel('unknown')).toBe('Autre motif')
   })
 })

@@ -1,20 +1,13 @@
-import { useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { getSkillGraph, type SkillGap, type SkillGraph, type SkillNode } from '../api/client'
+import { getJobStats, getSkillGraph, type RejectionFacet, type SkillGap, type SkillNode } from '../api/client'
 import { Card, Chip, EmptyState, LoadingState } from '../components'
+import { rejectionReasonLabel } from '../utils'
 
-const WINDOWS = [30, 90, 180, 365]
-
-const pill = (active: boolean): CSSProperties => ({
-  border: `1px solid ${active ? 'var(--color-accent)' : 'var(--color-border)'}`,
-  borderRadius: 'var(--radius-pill)',
-  padding: '0.25rem 0.75rem',
-  fontSize: '0.8rem',
-  background: active ? 'color-mix(in srgb, var(--color-accent) 13%, transparent)' : 'transparent',
-  color: active ? 'var(--color-accent)' : 'var(--color-muted)',
-  cursor: 'pointer',
-})
+// One window, no picker (issue #345 F2): the page answers "what do relevant offers ask for lately".
+const WINDOW_DAYS = 90
+const TOP_SKILLS = 10
+const TOP_GAPS = 5
 
 function Bar({ share, color }: { share: number; color: string }) {
   return (
@@ -48,86 +41,101 @@ export function GapCard({ gap, total }: { gap: SkillGap; total: number }) {
   )
 }
 
-// Presentational: the skills the market asks for, owned ones marked; selecting one lists its neighbours.
-export function SkillList({ graph }: { graph: SkillGraph }) {
+// Presentational: the skills relevant offers ask for most (the server ranks them), each marked
+// as one the profile has or one to acquire. Owned skills no relevant offer asks for are left out.
+export function TopSkills({ nodes }: { nodes: SkillNode[] }) {
   const { t } = useTranslation()
-  const [selected, setSelected] = useState<string | null>(null)
-  const related = selected
-    ? graph.edges.filter(e => e.source === selected || e.target === selected)
-      .map(e => ({ skill: e.source === selected ? e.target : e.source, weight: e.weight }))
-      .sort((a, b) => b.weight - a.weight)
-    : []
-  const row = (n: SkillNode) => (
-    <li key={n.skill} style={{ marginBottom: '0.5rem' }}>
-      <button type="button" aria-pressed={selected === n.skill} onClick={() => setSelected(selected === n.skill ? null : n.skill)}
-        style={{ ...pill(selected === n.skill), width: '100%', textAlign: 'left', display: 'block', borderRadius: 'var(--radius-sm)' }}>
-        <span style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
-          <span>{n.skill} {n.owned && <Chip tone="success">{t('skills.yours')}</Chip>}</span>
-          <span>{t('skills.counts', { relevant: n.relevant_demand, total: n.demand })}</span>
-        </span>
-        <span style={{ display: 'block', marginTop: '0.25rem' }}>
-          <Bar share={n.relevant_share} color={n.owned ? 'var(--color-success)' : 'var(--color-info)'} />
-        </span>
-      </button>
-    </li>
-  )
+  const top = nodes.filter(n => n.relevant_demand > 0).slice(0, TOP_SKILLS)
+  if (top.length === 0) return <EmptyState message={t('skills.topEmpty')} />
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: 'var(--space-4)' }}>
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{graph.nodes.map(row)}</ul>
-      <div>
-        <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)', letterSpacing: '0.06em', marginBottom: '0.4rem' }}>
-          {selected ? t('skills.oftenAskedWith', { skill: selected.toUpperCase() }) : t('skills.selectSkill')}
-        </div>
-        {selected && related.length === 0 && <div style={{ fontSize: '0.85rem', color: 'var(--color-muted)' }}>{t('skills.noPairing')}</div>}
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {related.map(r => (
-            <li key={r.skill} style={{ fontSize: '0.85rem', marginBottom: '0.3rem' }}>
-              {r.skill} {graph.owned.includes(r.skill) && <Chip tone="success">{t('skills.yours')}</Chip>}{t('skills.pairJobs', { count: r.weight })}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {top.map(n => (
+        <li key={n.skill} style={{ marginBottom: '0.55rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: 'var(--font-size-sm)', marginBottom: '0.2rem' }}>
+            <span>{n.skill} {n.owned
+              ? <Chip tone="success">{t('skills.have')}</Chip>
+              : <Chip tone="warning">{t('skills.toAcquire')}</Chip>}</span>
+            <span style={{ color: 'var(--color-muted)' }}>{t('skills.shareOfRelevant', { percent: Math.round(n.relevant_share * 100) })}</span>
+          </div>
+          <Bar share={n.relevant_share} color={n.owned ? 'var(--color-success)' : 'var(--color-warning)'} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Presentational: why the latest search set offers aside, in French. Rows sharing a label (the
+// same code from two stages, or several unknown codes) are added up. The local-AI stage stores a
+// free-form detail, so its rows are labelled by stage.
+export function RejectionReasons({ rejections }: { rejections: RejectionFacet[] }) {
+  const { t } = useTranslation()
+  const counts = new Map<string, number>()
+  for (const r of rejections) {
+    const label = r.stage === 'llm_eligibility' ? t('rejectionReasons.llm_eligibility') : rejectionReasonLabel(r.detail)
+    counts.set(label, (counts.get(label) ?? 0) + r.count)
+  }
+  const rows = [...counts].sort((a, b) => b[1] - a[1])
+  const total = rows.reduce((sum, [, count]) => sum + count, 0)
+  if (rows.length === 0) return <EmptyState message={t('skills.rejections.empty')} />
+  return (
+    <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {rows.map(([label, count]) => (
+        <li key={label} style={{ marginBottom: '0.55rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: 'var(--font-size-sm)', marginBottom: '0.2rem' }}>
+            <span>{label}</span>
+            <span style={{ color: 'var(--color-muted)' }}>{t('skills.rejections.count', { count, percent: Math.round((count / total) * 100) })}</span>
+          </div>
+          <Bar share={count / total} color="var(--color-error)" />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function RejectionsCard() {
+  const { t } = useTranslation()
+  const { data, isLoading, isError } = useQuery({ queryKey: ['job-stats'], queryFn: getJobStats, staleTime: 30_000 })
+  return (
+    <Card title={t('skills.rejections.title')} subtitle={t('skills.rejections.subtitle')} style={{ marginBottom: 'var(--space-4)' }}>
+      {isLoading && <LoadingState />}
+      {isError && <EmptyState message={t('skills.rejections.unavailable')} />}
+      {data && <RejectionReasons rejections={data.rejections} />}
+    </Card>
   )
 }
 
 export default function Skills() {
   const { t } = useTranslation()
-  const [days, setDays] = useState(90)
-  const { data, isLoading, isError } = useQuery({ queryKey: ['skill-graph', days], queryFn: () => getSkillGraph(days) })
+  const { data, isLoading, isError } = useQuery({ queryKey: ['skill-graph', WINDOW_DAYS], queryFn: () => getSkillGraph(WINDOW_DAYS) })
   return (
     <div>
       <h1 style={{ marginBottom: '0.3rem' }}>{t('skills.title')}</h1>
       <p style={{ color: 'var(--color-muted)', marginTop: 0, fontSize: '0.9rem' }}>
         {t('skills.intro')}
       </p>
-      <div style={{ display: 'flex', gap: '0.4rem', margin: '0.75rem 0' }}>
-        {WINDOWS.map(d => (
-          <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)} style={pill(days === d)}>{t('skills.days', { count: d })}</button>
-        ))}
-        {data && <span style={{ alignSelf: 'center', fontSize: '0.8rem', color: 'var(--color-muted)' }}>
-          {t('skills.relevantOf', { relevant: data.n_relevant, total: data.n_jobs })}</span>}
-      </div>
+      {data && <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>
+        {t('skills.relevantOf', { relevant: data.n_relevant, total: data.n_jobs })}</p>}
       {isLoading && <LoadingState />}
       {isError && <EmptyState message={t('skills.unavailable')} />}
       {data && data.nodes.length === 0 && <EmptyState message={t('skills.empty')} />}
       {data && data.nodes.length > 0 && (
         <>
-          <Card title={t('skills.opportunities')} subtitle={t('skills.relevantDefinition', { score: data.relevant_score ?? 0.65 })} style={{ marginBottom: 'var(--space-4)' }}>
+          <Card title={t('skills.top')} subtitle={t('skills.relevantDefinition', { score: data.relevant_score ?? 0.65 })} style={{ marginBottom: 'var(--space-4)' }}>
+            <TopSkills nodes={data.nodes} />
+          </Card>
+          <Card title={t('skills.opportunities')} style={{ marginBottom: 'var(--space-4)' }}>
             {data.gaps.length === 0
               ? <EmptyState message={t('skills.noGaps')} />
-              : data.gaps.slice(0, 8).map(g => <GapCard key={g.skill} gap={g} total={data.n_relevant} />)}
-          </Card>
-          <Card title={t('skills.market')} style={{ marginBottom: 'var(--space-4)' }}>
-            <SkillList graph={data} />
-          </Card>
-          <Card title={t('skills.limits')}>
-            <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
-              {(['tags', 'profile', 'kept'] as const).map(k => <li key={k}>{t(`skills.limitation.${k}`)}</li>)}
-            </ul>
+              : data.gaps.slice(0, TOP_GAPS).map(g => <GapCard key={g.skill} gap={g} total={data.n_relevant} />)}
           </Card>
         </>
       )}
+      <RejectionsCard />
+      <Card title={t('skills.limits')}>
+        <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
+          {(['tags', 'profile', 'kept'] as const).map(k => <li key={k}>{t(`skills.limitation.${k}`)}</li>)}
+        </ul>
+      </Card>
     </div>
   )
 }

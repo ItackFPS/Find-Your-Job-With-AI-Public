@@ -38,7 +38,7 @@ class FakeEventSource {
 
 beforeAll(() => { vi.stubGlobal('EventSource', FakeEventSource) })
 
-const PAGES = ['/', '/jobs', '/review', '/profile', '/stats', '/skills', '/pipeline', '/settings']
+const PAGES = ['/', '/jobs', '/review', '/profile', '/skills', '/pipeline', '/settings']
 const SERIOUS = new Set(['serious', 'critical'])
 
 describe('accessibility', () => {

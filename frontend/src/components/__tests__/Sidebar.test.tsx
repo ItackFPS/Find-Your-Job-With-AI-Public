@@ -36,7 +36,14 @@ describe('Sidebar', () => {
   })
 
   it('stays open on an advanced page', () => {
-    show('/stats')
-    expect(screen.getByRole('link', { name: 'Statistiques' })).toBeInTheDocument()
+    show('/pipeline')
+    expect(screen.getByRole('link', { name: 'Recherches' })).toBeInTheDocument()
+  })
+
+  it('shows Compétences in the main menu and no Statistiques', async () => {
+    show()
+    expect(screen.getByRole('link', { name: 'Compétences' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Avancé' }))
+    expect(screen.queryByRole('link', { name: 'Statistiques' })).not.toBeInTheDocument()
   })
 })

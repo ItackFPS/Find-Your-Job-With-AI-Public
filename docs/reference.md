@@ -254,9 +254,9 @@ plain CSS custom properties for theming (no CSS framework).
 | `/pipeline` | Pipeline | Run history, per-run funnel chart, scanner status/history |
 | `/jobs` | Jobs | Filterable, paginated job list with tier badges |
 | `/jobs/:id` | JobDetail | Full job detail, score explanation, application-status update |
-| `/stats` | Stats | Score-tier distribution, top skills, rejection reasons |
+| `/stats` | — | Redirects to `/skills` |
 | `/review` | Review | Review queue: decisions flagged for a human (disagreement/abstention, ADR 0010), a few audit-sampled rule-backed rejections, and feedback (want / not for me / not sure) |
-| `/skills` | Skills | Skill graph built from collected jobs |
+| `/skills` | Skills | Top 10 skills of relevant offers (have / to acquire), top 5 to acquire, latest search's rejection reasons |
 | `/profile` | Profile | Profile editor with ESCO-backed skill/occupation autocomplete; saves to `config/profile.local.yaml` |
 
 ## API

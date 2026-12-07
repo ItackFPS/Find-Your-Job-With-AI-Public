@@ -221,7 +221,6 @@
       "jobs": "Offres",
       "review": "À vérifier",
       "profile": "Profil",
-      "stats": "Statistiques",
       "skills": "Compétences",
       "pipeline": "Recherches",
       "label": "Navigation principale",
@@ -470,37 +469,9 @@
     "experience": "Expérience",
     "principal_skill": "Compétence principale",
     "mandatory_skill": "Compétence obligatoire",
-    "mandatory_secondary_skill": "Compétence secondaire obligatoire"
-  },
-  "stats": {
-    "title": "Statistiques",
-    "subtitle": "Ce que demande le marché, sur les {count, number} offres retenues après les filtres",
-    "notEnoughData": "Pas encore assez de données.",
-    "noDataYet": "Pas encore de données",
-    "noDataYetDot": "Pas encore de données.",
-    "mentions": "{count, plural, one {# offre la mentionne} other {# offres la mentionnent}}",
-    "countPercent": "{count, number} ({percent} %)",
-    "latestRun": "Dernière exécution terminée",
-    "tierRanges": {
-      "exceptional": "Exceptionnelle (≥ 80)",
-      "excellent": "Excellente (72–79)",
-      "strong": "Solide (65–71)",
-      "relevant": "Pertinente (60–64)",
-      "low_priority": "Priorité basse (< 60)"
-    },
-    "scoreDistribution": "Répartition des scores",
-    "noScoredRun": "Aucune exécution notée pour l’instant.",
-    "rejections": "Pourquoi les offres sont écartées",
-    "noRejections": "Pas encore de données d’exclusion.",
-    "titleCategories": "Catégories d’intitulés",
-    "titleCategoriesSubtitle": "Intitulés réels de la dernière exécution, regroupés selon les requêtes de recherche configurées",
-    "apiError": "Impossible de joindre l’API. Le serveur local est-il lancé ?",
-    "topSkill": "Compétence la plus demandée",
-    "topSkillCaps": "COMPÉTENCE LA PLUS DEMANDÉE",
-    "topTool": "Outil le plus demandé",
-    "topToolCaps": "OUTIL LE PLUS DEMANDÉ",
-    "topSkills": "Compétences les plus demandées",
-    "topTools": "Outils et plateformes les plus demandés"
+    "mandatory_secondary_skill": "Compétence secondaire obligatoire",
+    "llm_eligibility": "Jugée non éligible par l’IA locale",
+    "other": "Autre motif"
   },
   "review": {
     "title": "À vérifier",
@@ -532,12 +503,11 @@
   },
   "skills": {
     "title": "Compétences",
-    "intro": "Les compétences demandées par les offres qui vous correspondent, comment elles se combinent et ce qui manque à votre profil — d’après les annonces conservées par la recherche.",
-    "days": "{count, number} jours",
+    "intro": "Les compétences demandées par les offres qui vous correspondent sur les 90 derniers jours — celles que vous avez et celles à acquérir — et pourquoi la dernière recherche a écarté des offres.",
     "relevantOf": "{relevant, number} pertinentes sur {total, number} offres étiquetées",
     "unavailable": "Le graphe des compétences est indisponible.",
     "empty": "Aucune offre étiquetée sur cette période pour l’instant.",
-    "opportunities": "Pistes de progression",
+    "opportunities": "À acquérir en priorité",
     "relevantDefinition": "Pertinente = score final le plus récent ≥ {score, number}, ou offre marquée intéressante ou suivie (hors retrait)",
     "gapWhy": "Demandée par {count, number} des {total, number} offres pertinentes ({percent} %)",
     "gapAlongside": " ; souvent avec votre {skills}",
@@ -547,16 +517,20 @@
       "kept": "Seules les offres retenues par la recherche sont conservées : la demande parmi les offres rejetées n’est pas comptée."
     },
     "noGaps": "Aucune compétence absente de votre profil n’est assez souvent demandée parmi les offres pertinentes.",
-    "market": "Ce que demande le marché",
     "limits": "Limites de cette vue",
     "shareOfRelevant": "{percent} % des offres pertinentes",
     "examples": "p. ex. {titles}",
-    "yours": "acquise",
-    "counts": "{relevant, number} pertinentes / {total, number} au total",
-    "oftenAskedWith": "SOUVENT DEMANDÉE AVEC {skill}",
-    "selectSkill": "CHOISISSEZ UNE COMPÉTENCE POUR VOIR CELLES QUI LUI SONT LIÉES",
-    "noPairing": "Pas encore d’association fréquente.",
-    "pairJobs": " — {count, plural, one {# offre} other {# offres}}"
+    "top": "Les compétences les plus demandées",
+    "topEmpty": "Aucune offre pertinente sur les 90 derniers jours pour l’instant.",
+    "have": "vous l’avez",
+    "toAcquire": "à acquérir",
+    "rejections": {
+      "title": "Pourquoi des offres ont été écartées",
+      "subtitle": "Dernière recherche",
+      "empty": "Aucune offre écartée lors de la dernière recherche.",
+      "unavailable": "Les motifs de rejet sont indisponibles.",
+      "count": "{count, number} ({percent} %)"
+    }
   },
   "pipeline": {
     "title": "Recherches",
