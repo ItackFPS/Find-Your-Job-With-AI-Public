@@ -64,6 +64,29 @@ Rules that follow:
   `/Query` output and the fallback command `schtasks /Delete /TN FindYourJobWithAI_Backend /F`
   (`docs/windows-app.md`) cover it.
 
+### Privacy actions: only "Effacer mon activité" (Q4–Q7)
+- **Apprentissage (Q4).** The learning pause and reset, their API (`/api/privacy/learning*`), the
+  recorded-activity view (`/api/privacy/recorded`) and their UI are removed, and `/api/session` no longer
+  reports them. Personalization from feedback always runs; a `learning_paused` value an older version stored
+  is ignored. A reset date already stored in `app_state.learning_reset_at` stays a read-only filter: signals
+  recorded before it never reach learning (owner, F2: "Keep honouring it"). Nothing can set a new one. The
+  columns stay, so there is no migration.
+- **Effacer mon activité (Q5, Q6).** One option, "Conserver mon suivi de candidatures" (on by default). The
+  calibration answers are always kept, and `POST /api/privacy/erase` no longer accepts `erase_calibration`
+  (an older client sending it is ignored). The lab purge is no longer offered in the interface; `purge_lab`
+  stays in the API. The database backups made before the erasure are still deleted, and both the card's
+  erased list and its confirmation say so.
+- **Supprimer toutes les données (Q7).** Removed with all its code: the module, `/api/privacy/delete-all*`,
+  the middleware, the startup resume, and the launcher's restart on exit code 75 (`FYJ_SUPERVISED`). The
+  uninstaller's "delete the data too?" prompt remains the way to remove everything.
+- **An abandoned pending delete-all (F4: "Log + document").** A `DELETE_ALL_PENDING.json` an older version
+  left (requested, then blocked, and not finished before the update) is not finished. At start the backend
+  logs one WARNING, lifts the `LAB_SUSPENDED` markers it wrote (unless an erasure is pending), and renames
+  the file `DELETE_ALL_PENDING.abandoned.json`, kept as evidence. That file holds no content (no offers,
+  profile or feedback) but holds paths, sizes, counts and check results; a path may contain the Windows user
+  name. Whatever the procedure had not yet deleted stays in the data folder, with the logs, the backups and
+  `config/*.local.yaml`. Remedy: uninstall and choose to delete the data, or delete the data folder.
+
 ## Consequences
 - A fresh or upgraded install collects from every configured source at its first search, Indeed and HelloWork
   included. An install that had declined them starts collecting them. The existing safeguards against a

@@ -4,6 +4,12 @@ Status: accepted (2026-11-05). Implemented: `src/privacy/` (erasure, delete all,
 what was recorded), `config/retention.yaml`. Full procedure, tables and tests:
 `docs/design/learning-architecture-decisions.md` §4.12 (AD-12).
 
+**Amended by [0037](0037-every-source-on-manual-searches-simpler-privacy.md) (issue #344).** Only one
+in-app action remains, "Effacer mon activité" (erase): Pause learning, Reset learning and Delete all are
+removed (a reset date already stored stays a read-only filter). The erasure still deletes the database
+backups made before it, and the interface says so; the calibration answers are always kept. The text
+below describes the four actions as decided in 2026-11.
+
 ## Context
 Learning (ADR 0014) turns user actions into stored personal data. ADR 0009 treated erasure as a
 deliberate owner-side database operation; a public application needs it in the UI, complete in
