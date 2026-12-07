@@ -654,4 +654,4 @@ PLAN_SHA256: 6d596abc9e402655d08a43d446268ffcbe05a9e22aa01efb6c3618e48c48f2e9 (a
 
 - F8 · low · "Note on the interrupted-run test" quotes the activity text as "Échec : {error}"; the real text is "Échec de la recherche — {error}" (`pipelineEvents.failedWithError`). Wording only, no design change — noted here instead of editing the approved body.
 
-Status: Approved for implementation (2026-12-07).
+Status: Approved for implementation (2026-12-07). Done 3137d5f (45c863c, b3535ed, 3137d5f), 2026-12-07.
