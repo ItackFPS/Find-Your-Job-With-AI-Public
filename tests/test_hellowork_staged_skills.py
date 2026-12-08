@@ -92,9 +92,9 @@ def _run_and_read_skills(tmp_path: Path, jobs: list[Job]) -> dict[str, list[str]
 def _staged_jobs() -> tuple[list[Job], dict[str, list[str]]]:
     """The dataset's offers as staged: every other offer with structured skills loses them,
     as a staging row does (staging keeps no skills); the others keep theirs."""
-    from src.evaluation.dataset import load_dataset
+    from tests.dataset_fixture import load_jobs
 
-    jobs = load_dataset(DS).build_jobs()
+    jobs = load_jobs(DS)
     structured = [j for j in jobs if j.skills]
     for job in structured[::2]:
         job.skills = []

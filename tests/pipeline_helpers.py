@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from src.embeddings.embedding import BatchEmbeddingResult, EmbeddingService
-from src.evaluation.dataset import load_dataset
+from tests.dataset_fixture import load_jobs
 from tests.fixtures.profiles import TEST_PROFILE_PATH
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,6 +55,6 @@ def _pipeline(db: Path, cfg: Path):
 
     with patch("src.embeddings.embedding.EmbeddingService", _FakeEmbeddingService):
         result = run_pipeline(db_path=str(db), config_dir=str(cfg), run_id="run",
-                              prefetched_hellowork_jobs=load_dataset(DS).build_jobs())
+                              prefetched_hellowork_jobs=load_jobs(DS))
     assert result.status == "completed", result.error
     return result

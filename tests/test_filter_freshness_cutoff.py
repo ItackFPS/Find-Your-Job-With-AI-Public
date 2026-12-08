@@ -1,6 +1,6 @@
 """Direct tests of the ``published_age`` hard filter (``matches_published_age``).
 
-The clock is frozen with the evaluation harness's own ``frozen_clock`` so every boundary is exact.
+The clock is frozen with ``tests.dataset_fixture.frozen_clock`` so every boundary is exact.
 The fallback for a missing or unusable ``published_at`` is the stored ``first_seen_at`` (ADR 0012,
 issue #105); ``discovered_at`` is never an age signal. See also ``tests/test_freshness_policy.py``.
 """
@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.evaluation.runner import frozen_clock
+from tests.dataset_fixture import frozen_clock
 from src.models.job import Job
 from src.pipeline.filter import matches_published_age
 from src.pipeline.normalize import normalize_job

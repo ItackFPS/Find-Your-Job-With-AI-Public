@@ -62,13 +62,13 @@ def outbound(monkeypatch):
 
 
 def _run_pipeline(tmp_path, db: str):
-    from src.evaluation.dataset import load_dataset
+    from tests.dataset_fixture import load_jobs
     from src.pipeline.orchestrator import run_pipeline
 
     cfg = _config_dir(tmp_path, None)
     with patch("src.embeddings.embedding.EmbeddingService", _FakeEmbeddingService):
         result = run_pipeline(db_path=db, config_dir=str(cfg),
-                              prefetched_hellowork_jobs=load_dataset(DS).build_jobs())
+                              prefetched_hellowork_jobs=load_jobs(DS))
     assert result.status == "completed", result.error
     return cfg
 

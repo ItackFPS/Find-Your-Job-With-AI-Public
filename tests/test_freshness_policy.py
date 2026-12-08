@@ -21,7 +21,7 @@ from unittest.mock import patch
 
 import pytest
 
-from src.evaluation.runner import frozen_clock
+from tests.dataset_fixture import frozen_clock
 from src.models.job import Job
 from src.pipeline.filter import freshness_reference, matches_published_age
 from src.pipeline.normalize import normalize_job
@@ -174,7 +174,7 @@ def _published_age_rejections(result) -> set[str]:
 
 
 def test_recollected_undated_listing_ages_out_from_its_first_sighting_but_a_new_one_does_not(tmp_path):
-    from src.evaluation.dataset import load_dataset
+    from tests.dataset_fixture import load_jobs
     from tests.fixtures.profiles import TEST_PROFILE_PATH
 
     cfg = tmp_path / "config"
@@ -185,7 +185,7 @@ def test_recollected_undated_listing_ages_out_from_its_first_sighting_but_a_new_
     (cfg / "decisions.yaml").write_text("enabled: false\n", encoding="utf-8")
     db = tmp_path / "jobs.db"
 
-    undated = [j.model_copy(update={"published_at": None}) for j in load_dataset(DS).build_jobs()]
+    undated = [j.model_copy(update={"published_at": None}) for j in load_jobs(DS)]
     first = _run(cfg, db, undated)
     accepted = sorted(s.job_id for s in first.scored_jobs)
     assert len(accepted) >= 2 and not _published_age_rejections(first)
