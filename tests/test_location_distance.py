@@ -6,14 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from src.decisions import evidence as ev
 from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline import location_distance as ld
 from src.pipeline.filter import build_filter_config, explain_filter_checks, filter_jobs, load_filters
 from src.pipeline.scoring import (
     build_scoring_config,
-    explain_score,
     load_scoring_config,
     score_jobs_with_breakdown,
 )
@@ -237,35 +235,6 @@ def test_filter_jobs_uses_the_new_checks_and_v1_profiles_are_unchanged():
     for job in jobs:
         codes = {o.code: o for o in explain_filter_checks(job, v1)}
         assert codes["distance"].passed and codes["remote_policy"].passed
-
-
-# -- evidence --------------------------------------------------------------------------------------
-
-
-def test_filter_evidence_names_the_place_and_distance():
-    cfg = build_filter_config(_profile(strict_distance=True), load_filters(str(ROOT / "config" / "filters.yaml")))
-    items = ev.filter_failure_items(_job(location="69 - Lyon"), cfg, "distance", all_failing=False)
-    assert items[0].dimension == "location" and items[0].source.rule_id == "filter.distance"
-    assert "Lyon" in items[0].observed and "km by road" in items[0].observed
-    import json
-    assert json.loads(items[0].expected) == {"home": "Toulon", "max_distance_km": 60, "strict_distance": True}
-    assert json.loads(ev.expected_cache(cfg)["remote_policy"])["remote_accepted"] == ["remote_france", "hybrid"]
-    passed = {i.source.rule_id: i for i in ev.filter_pass_items(_job(location="83 - Hyères"), cfg)}
-    assert passed["filter.distance"].state == "satisfied"
-    assert "filter.remote_policy" not in passed               # on-site offer: the remote policy does not apply
-
-
-def test_score_evidence_has_distance_and_remote_items_without_job_text():
-    scoring = build_scoring_config(load_scoring_config(str(ROOT / "config" / "scoring.yaml")), _profile(),
-                                   load_filters(str(ROOT / "config" / "filters.yaml")), esco_synonyms={})
-    items = {i.source.rule_id: i for i in ev.score_items(explain_score(_job(**HONG_KONG), scoring))}
-    assert items["score.location.distance"].state == "unknown"
-    remote = items["score.location.remote_eligibility"]
-    assert remote.dimension == "location" and remote.observed.startswith("hybrid")
-    assert "Kowloon" not in remote.observed                   # the posting quote is withheld
-    near = {i.source.rule_id: i for i in ev.score_items(explain_score(_job(location="83 - Hyères"), scoring))}
-    assert near["score.location.distance"].state == "satisfied"
-    assert near["score.top_location_bonus"].message.startswith("Proche du domicile")
 
 
 def test_proximity_bonus_decays_to_zero_at_the_edge():

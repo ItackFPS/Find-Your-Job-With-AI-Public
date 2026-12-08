@@ -1,4 +1,4 @@
-"""``scoring.explain_score`` must equal the production score it explains; evidence mirrors it."""
+"""``scoring.explain_score`` must equal the production score it explains."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from src.decisions import evidence as ev
 from src.evaluation.dataset import load_dataset
 from src.evaluation.models import StrategyRef
 from src.evaluation.runner import frozen_clock, run_decisions
@@ -103,7 +102,6 @@ def test_zero_weights_give_the_neutral_composite_without_claiming_gates():
     e = explain_score(Job(id="z", title="Comptable senior", countries=["France"]), cfg)   # would trip the domain gate
     assert e.weighted_base is None and e.composite == 0.5 and e.top_location_bonus == 0.0
     assert not e.domain_gate_fired and not e.seniority_gate_fired and e.pre_gate_score is None
-    assert not [i for i in ev.score_items(e) if ".gate." in i.source.rule_id]
 
 
 def test_a_gate_that_changes_nothing_says_so():
@@ -111,8 +109,6 @@ def test_a_gate_that_changes_nothing_says_so():
     cfg["scoring"]["gates"]["domain_cap"] = 0.99                  # cap above the composite: no effect
     e = explain_score(Job(id="o", title="Comptable", description="x" * 300, countries=["France"]), cfg)
     assert e.domain_gate_fired and not e.domain_cap_applied
-    item = next(i for i in ev.score_items(e) if i.source.rule_id == "score.gate.domain")
-    assert "aucun changement" in item.message
 
 
 def test_seniority_gate_and_language_penalty_are_reported_and_equal_production():
@@ -124,40 +120,7 @@ def test_seniority_gate_and_language_penalty_are_reported_and_equal_production()
     assert e.final == score_job(job, cfg)
     if e.seniority_gate_fired:
         assert e.seniority_multiplier == 0.55
-        assert any(i.source.rule_id == "score.gate.seniority" for i in ev.score_items(e))
     lang = Job(id="l", title="Python dev", description="python " * 20 + " Allemand courant obligatoire, exigé. ", countries=["France"])
     el = explain_score(lang, cfg)
     assert el.final == score_job(lang, cfg)
-    assert (el.penalties["language"] > 0) == any(i.source.rule_id == "score.penalty.language" for i in ev.score_items(el))
 
-
-def test_score_items_cover_factors_gates_bonus_and_penalties(world):
-    job = Job(id="j", title="Développeur Python junior", description="python " * 30, department="83", countries=["France"])
-    items = ev.score_items(explain_score(job, _cfg(), GateResult(passes=True, experience_penalty=0.2)))
-    rule_ids = {i.source.rule_id for i in items}
-    assert {f"score.{f}" for f in ev.FACTOR_DIMENSION} <= rule_ids
-    assert "score.top_location_bonus" in rule_ids and "score.penalty.experience" in rule_ids
-    factor_items = [i for i in items if i.source.rule_id in {f"score.{f}" for f in ev.FACTOR_DIMENSION}]
-    assert sum(i.weight for i in factor_items) == pytest.approx(1.0, abs=1e-3)
-    assert all(i.weight is None for i in items if i not in factor_items)     # weight only ever means "factor share"
-    assert next(i for i in factor_items if i.dimension == "location").message.endswith("(priorité 0)")
-
-
-@pytest.mark.parametrize("value,state", [(1.0, "satisfied"), (0.7, "satisfied"), (0.65, "unknown"), (0.6, "unknown"),
-                                         (0.5, "unknown"), (0.26, "unknown"), (0.25, "violated"), (0.05, "violated")])
-def test_factor_bands_label_neutral_values_unknown(value, state):
-    from src.pipeline.scoring import ScoreExplanation
-
-    expl = ScoreExplanation(
-        factors={"experience_fit": value}, weights={"experience_fit": 1.0}, weighted_base=value, top_location_bonus=0.0,
-        pre_gate_score=value, domain_gate_fired=False, domain_cap=None, domain_cap_applied=False,
-        seniority_gate_fired=False, seniority_multiplier=None,
-        composite=value, penalties={}, final=value, location_match=None)
-    assert ev.score_items(expl)[0].state == state
-
-
-def test_domain_and_seniority_gates_become_negative_evidence():
-    off = Job(id="o", title="Comptable senior", description="x" * 300, countries=["France"])
-    items = ev.score_items(explain_score(off, _cfg()))
-    gate = next(i for i in items if i.source.rule_id == "score.gate.domain")
-    assert gate.polarity == "negative" and gate.weight is None and gate.observed == "cap=0.4"

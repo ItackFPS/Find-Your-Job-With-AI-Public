@@ -13,7 +13,7 @@ from src.collectors.base import BaseCollector, CollectorResult
 from src.models.job import Job
 from src.storage.sqlite import Storage
 from tests.fixtures.profiles import TEST_PROFILE_PATH
-from tests.test_decision_journal_orchestrator import _FakeEmbeddingService
+from tests.pipeline_helpers import _FakeEmbeddingService
 
 ROOT = Path(__file__).resolve().parents[1]
 DS_JOBS = ROOT / "tests" / "fixtures" / "evaluation" / "datasets" / "synthetic-ai-filter-50" / "jobs.jsonl"
@@ -130,13 +130,7 @@ def test_a_run_collecting_stored_offers_under_new_ids_creates_no_orphan(tmp_path
     conn = sqlite3.connect(tmp_path / "jobs.db")
     try:
         rows = {r[0] for r in conn.execute("SELECT id FROM jobs")}
-        decisions = conn.execute("SELECT job_id, outcome FROM job_decisions WHERE run_id = ?",
-                                 (second.run_id,)).fetchall()
     finally:
         conn.close()
     assert rows == stored_ids                                    # no second row for the same offers
-    accepted = {job_id for job_id, outcome in decisions if outcome == "accepted"}
-    assert accepted == {r.job_id for r in second.scored_jobs}
-    assert accepted <= rows                                      # zero accepted decision without a row
     assert {r.job_id for r in second.scored_jobs} <= rows       # zero score without a row
-    assert len({job_id for job_id, _ in decisions}) == len(decisions)   # one decision per offer

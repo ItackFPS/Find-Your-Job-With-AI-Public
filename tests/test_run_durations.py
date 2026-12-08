@@ -39,9 +39,10 @@ def _run(tmp_path: Path, monkeypatch) -> dict[str, Any]:  # noqa: ANN001
 
 def test_post_processing_and_each_source_are_timed(tmp_path: Path, monkeypatch) -> None:  # noqa: ANN001
     stats = _run(tmp_path, monkeypatch)
-    assert stats["post_seconds"] > 0
-    assert {"journal", "expiry"} <= set(stats["stage_times"])
-    assert stats["post_seconds"] >= stats["stage_times"]["journal"]
+    # post-processing is now only expiry, often under a millisecond: post_seconds (rounded to ms) may be 0
+    assert stats["post_seconds"] >= 0
+    assert "expiry" in stats["stage_times"]
+    assert stats["post_seconds"] >= round(stats["stage_times"]["expiry"], 3) - 0.001
     assert stats["by_source"]["src"]["seconds"] >= 0
     # the internal duration is taken before post-processing; the two are reported apart
     assert stats["duration_seconds"] > 0

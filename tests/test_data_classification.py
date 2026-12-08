@@ -34,14 +34,13 @@ def test_every_table_created_in_src_is_classified():
 
 
 def test_every_table_of_an_initialised_jobs_db_is_classified(tmp_path):
-    from src.decisions.storage import DecisionStorage
     from src.hellowork.staging import HelloWorkStagingStorage
     from src.scheduler.storage import SchedulerStorage
     from src.storage.runs import RunStorage
     from src.storage.sqlite import Storage
 
     db = str(tmp_path / "jobs.db")
-    for cls in (Storage, RunStorage, DecisionStorage, SchedulerStorage,
+    for cls in (Storage, RunStorage, SchedulerStorage,
                 HelloWorkStagingStorage):
         try:
             store = cls(db_path=db)

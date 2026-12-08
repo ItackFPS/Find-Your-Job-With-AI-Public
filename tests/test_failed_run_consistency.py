@@ -10,7 +10,7 @@ from unittest.mock import patch
 from src.collectors.base import BaseCollector, CollectorResult
 from src.pipeline.normalize import normalize_job
 from src.storage.sqlite import Storage
-from tests.test_decision_journal_orchestrator import _FakeEmbeddingService
+from tests.pipeline_helpers import _FakeEmbeddingService
 from tests.test_job_expiry import NOW, _pipeline_config
 
 
@@ -57,25 +57,16 @@ def _run(tmp_path: Path, *, fail: bool):
     return result, db, gone.id
 
 
-def test_a_failure_after_storage_counts_no_miss_and_leaves_no_dangling_reference(tmp_path: Path) -> None:
+def test_a_failure_after_storage_counts_no_miss(tmp_path: Path) -> None:
     result, db, gone_id = _run(tmp_path, fail=True)
     assert result.status == "failed" and "injected failure" in (result.error or "")
     assert result.scored_jobs == [] and result.rejection_records == []
     conn = sqlite3.connect(db)
     try:
         missed = conn.execute("SELECT missed_runs, status FROM jobs WHERE id = ?", (gone_id,)).fetchone()
-        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        decisions = conn.execute("SELECT COUNT(*) FROM job_decisions WHERE run_id = ?",
-                                 (result.run_id,)).fetchone()[0] if "job_decisions" in tables else 0
-        dangling = conn.execute(
-            "SELECT COUNT(*) FROM job_decisions d WHERE d.outcome = 'accepted' "
-            "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = d.job_id)").fetchone()[0] \
-            if "job_decisions" in tables else 0
     finally:
         conn.close()
     assert missed == (0, "active")          # the failed run is not evidence that the offer closed
-    assert decisions == 0                   # the journal is written only by a completed run
-    assert dangling == 0
 
 
 def test_a_completed_run_still_counts_the_miss(tmp_path: Path) -> None:

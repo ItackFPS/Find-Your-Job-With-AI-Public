@@ -114,11 +114,6 @@ class PipelineStats:
     # decision. Empty between stages' live updates (the per-stage fields
     # above remain the authoritative post-stage counts regardless).
     stage_progress: dict[str, Any] = field(default_factory=dict)
-    # Decision-journal summary (observability only): {enabled, recorded, snapshots, error?}.
-    decisions: dict[str, Any] = field(default_factory=dict)
-    # Which filters.yaml / scoring.yaml the run used: the human-approved active strategy or config/
-    # (src/decisions/active_strategy.py): {status, reason, pointer_id, bundle_hash, ...}.
-    active_strategy: dict[str, Any] = field(default_factory=dict)
     # Offers stored for the first time by this run (None until storage ran) and the run's outcome
     # (src/pipeline/run_outcome.py, Phase B B7-A; "" until the run ends).
     stored_new: int | None = None
@@ -132,7 +127,7 @@ class PipelineStats:
     # Sources that were off when this run carried offers: their stored offers were not evaluated,
     # so a source turned back on later can show them until the next run (issue #253).
     sources_off: list[str] = field(default_factory=list)
-    # Post-processing after duration_seconds is taken: the decision journal and expiry (Phase B
+    # Post-processing after duration_seconds is taken: expiry (Phase B
     # B7-B). The run's wall clock is its row's completed_at - started_at, which also covers the
     # runner's own saving; duration_seconds alone is the pipeline's internal duration.
     post_seconds: float = 0.0
@@ -195,9 +190,6 @@ class PipelineStats:
             "embedding_cache_hits": self.embedding_cache_hits,
             "embedding_cache_misses": self.embedding_cache_misses,
             "stage_progress": self.stage_progress,
-            "decisions": self.decisions,
-            # Which filters.yaml / scoring.yaml this run used (persisted so the run history can say so).
-            "active_strategy": self.active_strategy,
             "stored_new": self.stored_new,
             "outcome": self.outcome,
             "carried": self.carried,
@@ -240,8 +232,7 @@ def run_pipeline(
                            current stage name and a serialisable stats dict.
                            Used by the API runner to persist live progress.
         run_id:            Identifier of this run. The API runner passes the id of the run row it
-                           created, so the decision journal and the run share one id; generated when
-                           omitted (CLI, tests).
+                           created; generated when omitted (CLI, tests).
 
     Returns:
         A :class:`PipelineResult` with status, statistics, scored job records,
@@ -254,7 +245,6 @@ def run_pipeline(
 
     # Lazy imports keep startup fast and avoid circular dependency issues.
     from src.collectors.registry import registry as collector_registry
-    from src.decisions.recorder import DecisionRecorder
     from src.discovery.registry import SourceRegistry
     from src.embeddings.embedding import EmbeddingService
     from src.pipeline.deduplicate import deduplicate_jobs
@@ -350,19 +340,6 @@ def run_pipeline(
                 early_profile = _load_profile_fn(str(profile_path))
             except Exception as exc:
                 logger.warning("Could not load profile for discovery expansion: %s", exc)
-
-        # Active strategy (ADR 0011): an approved bundle's filters.yaml / scoring.yaml replace config/'s;
-        # anything doubtful (no pointer, inert, invalid or stale bundle) keeps config/. Never raises.
-        from src.decisions.active_strategy import resolve_active_strategy
-
-        active_strategy = resolve_active_strategy(db_path, config_dir)
-        stats.active_strategy = active_strategy.to_dict()
-
-        # Decision journal (observability only; fail-open — see src/decisions/recorder.py).
-        recorder = DecisionRecorder.create(
-            config_dir=config_dir, profile_path=profile_path, db_path=db_path, run_id=run_id,
-            active=active_strategy,
-        )
 
         # =================================================================
         # DISCOVERY QUERY EXPANSION (once per run, before collection)
@@ -679,7 +656,6 @@ def run_pipeline(
         for err in validation_errors[:20]:
             stats.errors.append(f"Validation : {err}")
         logger.info("Validation: %d valid, %d errors", len(valid_jobs), len(validation_errors))
-        recorder.observe_validation(all_jobs, valid_jobs)
 
         # Per-source validated counts (rejection funnel: stage 1)
         for job in valid_jobs:
@@ -708,7 +684,6 @@ def run_pipeline(
         stats.deduplicated = len(deduped_jobs)
         stats.stage_times["deduplicate"] = time.perf_counter() - _t_dedup
         logger.info("Deduplication: removed %d duplicates", duplicates_removed)
-        recorder.observe_dedup(valid_jobs, deduped_jobs)
 
         # Per-source unique counts after dedup (rejection funnel: stage 2)
         for job in deduped_jobs:
@@ -729,7 +704,7 @@ def run_pipeline(
         profile = None
         engine_cfg: dict[str, Any] = {}
 
-        engine_path = active_strategy.path("filters.yaml")
+        engine_path = Path(config_dir) / "filters.yaml"
 
         if profile_path.exists() and engine_path.exists():
             # Reuse the profile already loaded for discovery expansion.
@@ -746,7 +721,6 @@ def run_pipeline(
                 weak_flags=weak_flags_by_job,
             )
             stats.hard_filter_passed = len(filtered_jobs)
-            recorder.observe_filter(deduped_jobs, rejection_reasons, filter_config=filters_config)
 
             deduped_map = {job.id: job for job in deduped_jobs}
             for job_id, reason in rejection_reasons.items():
@@ -772,7 +746,6 @@ def run_pipeline(
             filtered_jobs = deduped_jobs
             stats.hard_filter_input = len(deduped_jobs)
             stats.hard_filter_passed = len(filtered_jobs)
-            recorder.observe_filter(deduped_jobs, {}, skipped=True)
 
         # Per-source passed-filter counts and rejection reasons (rejection funnel: stage 3)
         for job in filtered_jobs:
@@ -919,8 +892,6 @@ def run_pipeline(
                     "Requirements gate: %d passed, %d rejected",
                     len(gated_jobs), gate_rejected_count,
                 )
-                # Observed AFTER the stage fully succeeded (journal mirrors what was applied).
-                recorder.observe_gate(filtered_jobs, gate_results)
                 filtered_jobs = gated_jobs
                 stats.filtered = len(filtered_jobs)
                 stats.requirements_gate_passed = len(filtered_jobs)
@@ -930,7 +901,6 @@ def run_pipeline(
                     "Requirements gate failed — proceeding without it: %s", exc
                 )
                 stats.requirements_gate_error = str(exc)
-                recorder.observe_gate_error(filtered_jobs, str(exc))
 
         stats.stage_times["requirements_gate"] = time.perf_counter() - _t_gate
         _notify(progress_callback, "requirements_gate", stats)
@@ -939,7 +909,7 @@ def run_pipeline(
         # SCORE
         # =================================================================
         _t_score = time.perf_counter()
-        scoring_path = active_strategy.path("scoring.yaml")
+        scoring_path = Path(config_dir) / "scoring.yaml"
         stats.scoring_config_hash = _hash_file(str(scoring_path))
 
         # Always defined, even when scoring.yaml is missing (see the else branch below).
@@ -951,7 +921,6 @@ def run_pipeline(
             _score_reporter = _stage_reporter(progress_callback, stats, "score", len(filtered_jobs))
             weak_penalties = {jid: weak_evidence_penalty([f.severity for f in flags], scoring_config)
                               for jid, flags in weak_flags_by_job.items()}
-            recorder.observe_weak_flags(filtered_jobs, weak_flags_by_job, weak_penalties)
             scored_with_breakdown = score_jobs_with_breakdown(
                 filtered_jobs, scoring_config, gate_results=gate_results,
                 progress_callback=lambda p, _t: _score_reporter(p), weak_penalties=weak_penalties,
@@ -960,8 +929,6 @@ def run_pipeline(
             logger.warning("Scoring config not found, using default score 0.5")
             scored_with_breakdown = [(job, 0.5, {}) for job in filtered_jobs]
 
-        recorder.observe_gate_results(gate_results)
-        recorder.observe_scores(scored_with_breakdown, scoring_config=scoring_config)
         # A carried offer (issue #253) is already stored and was not seen: it is not rewritten, so
         # its miss streak and expiry state survive the run.
         seen_scored = [job for job, _, _ in scored_with_breakdown if job.id not in carried_ids]
@@ -1076,7 +1043,6 @@ def run_pipeline(
                     job.id: normalize_semantic_score(score, semantic_config)
                     for job, score in semantic_results
                 }
-                recorder.observe_semantic(sem_scores_by_job)
                 final_ranked = integrate_semantic_into_ranking(
                     scored_jobs, semantic_results, semantic_config
                 )
@@ -1164,11 +1130,7 @@ def run_pipeline(
                                   for r in scored_job_records), load_lane_params(scoring_path))
             for r in scored_job_records:
                 r.lane = lanes.get(r.job_id, "main")
-        # Journal write time (B1-B, measurement only): runs after duration_seconds is taken.
-        _t_post = _t_journal = time.perf_counter()
-        recorder.finalize(scored_job_records)
-        stats.decisions = recorder.summary()
-        stats.stage_times["journal"] = time.perf_counter() - _t_journal
+        _t_post = time.perf_counter()
 
         # Expiry (issue #86): every offer collected this run stays active (an offer that
         # failed validation or was merged as a duplicate was still seen); only a source

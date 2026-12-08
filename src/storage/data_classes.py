@@ -60,10 +60,10 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "job_embeddings": "public",
     "job_scores": "public",
     "job_rejections": "public",
-    "job_snapshots": "public",
-    "job_decisions": "public",
+    "job_snapshots": "public",             # left by the removed decision journal; no longer written
+    "job_decisions": "public",             # left by the removed decision journal; no longer written
     "job_provenance": "public",
-    "strategy_versions": "public",
+    "strategy_versions": "public",         # left by the removed decision journal; no longer written
     "ai_analysis": "public",               # left by the removed local AI; no longer written
     "linkedin_staging": "public",          # left by the removed LinkedIn scanner; no longer written
     "hellowork_staging": "public",

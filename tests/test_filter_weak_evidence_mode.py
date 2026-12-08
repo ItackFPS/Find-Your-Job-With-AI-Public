@@ -118,10 +118,8 @@ def _rank_all_filters(cfg_dir: Path) -> None:
 
 
 def test_pipeline_default_has_no_weak_flags_and_rank_scores_more(tmp_path):
-    import sqlite3
-
-    from tests.test_decision_journal_orchestrator import _config_dir
-    from tests.test_decision_journal_orchestrator import _pipeline
+    from tests.pipeline_helpers import _config_dir
+    from tests.pipeline_helpers import _pipeline
 
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir()
@@ -139,8 +137,3 @@ def test_pipeline_default_has_no_weak_flags_and_rank_scores_more(tmp_path):
     for rec in flagged.values():
         assert {f["code"] for f in rec.weak_flags} <= set(F.RANKABLE_CHECKS)
         assert 0.0 <= rec.weak_penalty <= 0.25
-    conn = sqlite3.connect(b / "jobs.db")
-    rows = conn.execute("SELECT job_id, evidence_json FROM job_decisions WHERE run_id = 'run'").fetchall()
-    conn.close()
-    weak = {jid for jid, ev in rows if '"strength": "weak"' in ev and "Indice faible" in ev}
-    assert weak == set(flagged)

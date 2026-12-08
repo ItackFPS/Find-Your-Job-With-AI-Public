@@ -1,8 +1,8 @@
 """The ``feedback_events`` and ``exposure_log`` tables an older database may still hold.
 
-The feedback journal was removed, but the decision journal, the orphan repair and the erasure still
-read these tables when they exist. Tests create them, and add rows to them, with these helpers
-(the schema is the one the removed ``src/feedback`` package wrote, append-only triggers included).
+The feedback journal was removed, but the erasure still clears these tables when they exist. Tests
+create them, and add rows to them, with these helpers (the schema is the one the removed
+``src/feedback`` package wrote, append-only triggers included).
 """
 
 from __future__ import annotations

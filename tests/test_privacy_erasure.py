@@ -114,18 +114,17 @@ def test_full_erasure_reaches_complete_and_verifies(db):
         conn.close()
 
 
-def test_erasure_removes_the_users_stance_from_the_decision_journal(db):
+def test_erasure_removes_the_users_stance_from_the_legacy_decision_journal(db):
     # Phase B B11: on a real copy the journal kept the stance (with its feedback event id) and the
     # erasure stopped at BLOCKED, verification_failed: bytes.
     import json
 
-    from src.decisions.storage import DecisionStorage
-
-    ds = DecisionStorage(db)
-    ds.init_db()
-    ds.close()
     conn = sqlite3.connect(db)
     try:
+        # the legacy journal table an older database still holds (the decision journal was removed)
+        conn.execute("CREATE TABLE job_decisions (decision_id TEXT PRIMARY KEY, schema_version INTEGER, run_id TEXT,"
+                     " job_id TEXT, decided_at TEXT, outcome TEXT, deciding_stage TEXT, strategy_version TEXT,"
+                     " evidence_json TEXT, conflicts_json TEXT, signals_json TEXT, stage_trace_json TEXT)")
         event_id = conn.execute("SELECT event_id FROM feedback_events WHERE job_id = 'j3'").fetchone()[0]
         basis = "explicit:interested"
         signals = {"assessment": {"state": "review", "reasons": [

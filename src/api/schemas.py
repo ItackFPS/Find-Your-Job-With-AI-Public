@@ -422,10 +422,6 @@ class JobExplanationOut(BaseModel):
     positive_reasons: list[ExplanationReason] = []
     concerns: list[ExplanationReason] = []
     rejection_reasons: list[ExplanationReason] = []
-    # 'decision' = rendered from the decision journal (single canonical decision);
-    # 'heuristic' = legacy explain.py analysis (job predates the journal / journal off).
-    explanation_source: str = "heuristic"
-    decision_id: str | None = None
 
 
 # ---------------------------------------------------------------------------

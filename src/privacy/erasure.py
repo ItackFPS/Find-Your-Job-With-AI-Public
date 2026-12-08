@@ -102,16 +102,30 @@ def lab_present(db_path: str | Path) -> bool:
 def production_on_default_strategy(db_path: str | Path) -> bool:
     """True when every pointer history (``jobs.db`` and each existing ``lab.db``) is empty or ends with
     ``deactivate``; False when another strategy is active or a history cannot be read."""
-    from src.decisions.active_strategy import read_pointer_history
     data = Path(db_path).parent
     for db in [Path(db_path)] + [p for p in lab_suspension.lab_databases(data) if p.exists()]:
         try:
-            rows, _ = read_pointer_history(db)
+            rows = _pointer_history(db)
         except sqlite3.Error:
             return False
         if rows and rows[0].get("action") != "deactivate":
             return False
     return True
+
+
+def _pointer_history(db: Path) -> list[dict[str, Any]]:
+    """Rows of the legacy ``active_strategy`` pointer table (left by the removed lab), newest first;
+    empty when the database or the table is missing."""
+    if not db.is_file():
+        return []
+    conn = sqlite3.connect(f"file:{db.resolve().as_posix()}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        if not conn.execute("PRAGMA table_info(active_strategy)").fetchall():
+            return []
+        return [dict(r) for r in conn.execute("SELECT * FROM active_strategy ORDER BY set_at DESC, rowid DESC")]
+    finally:
+        conn.close()
 
 
 def _now() -> str:

@@ -160,7 +160,7 @@ DS = ROOT / "tests" / "fixtures" / "evaluation" / "datasets" / "synthetic-ai-fil
 
 def _run(cfg: Path, db: Path, jobs: list[Job]):
     from src.pipeline.orchestrator import run_pipeline
-    from tests.test_decision_journal_orchestrator import _FakeEmbeddingService
+    from tests.pipeline_helpers import _FakeEmbeddingService
 
     with patch("src.embeddings.embedding.EmbeddingService", _FakeEmbeddingService):
         result = run_pipeline(db_path=str(db), config_dir=str(cfg), prefetched_hellowork_jobs=jobs)

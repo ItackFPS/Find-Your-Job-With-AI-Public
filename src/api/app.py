@@ -55,7 +55,6 @@ from src.api.peer_guard import (
 )
 from src.api.routes import (
     dashboard,
-    decisions,
     departments,
     embedding_model,
     esco,
@@ -160,13 +159,6 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.warning("Recovered %d stale pipeline run(s) — marked 'failed'.", recovered)
     rs.close()
     logger.info("Database initialised at %s", db_path)
-
-    # -- One-shot repair of pre-#201 duplicate orphan decisions (#268), after a backup --
-    try:
-        from src.storage.orphan_repair import repair_duplicate_orphans
-        repair_duplicate_orphans(db_path)
-    except Exception as exc:  # fail-open (ADR 0001): never blocks start-up; retried next start
-        logger.warning("Duplicate orphan repair skipped: %s", exc)
 
     # Shared by the HelloWork scanner and the pipeline handler so a single shutdown signal
     # stops them cooperatively -- see HelloWorkScanner's _shutdown_event.
@@ -443,7 +435,6 @@ app.state.runner = PipelineRunner(
 app.include_router(profile.router)
 app.include_router(pipeline.router)
 app.include_router(jobs.router)
-app.include_router(decisions.router)
 app.include_router(dashboard.router)
 app.include_router(esco.router)
 app.include_router(departments.router)

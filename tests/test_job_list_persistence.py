@@ -179,7 +179,7 @@ def test_an_interrupted_run_keeps_the_previous_list(board, monkeypatch) -> None:
     def boom(*_a: Any, **_k: Any) -> None:
         raise RuntimeError("injected crash")
 
-    monkeypatch.setattr("src.decisions.recorder.DecisionRecorder.finalize", boom)
+    monkeypatch.setattr("src.pipeline.counts.is_useful", boom)
     crashed = board(alpha=A, beta=B)
     assert crashed["outcome"] == "failed"
     assert _listed(board.db) == {"alpha": 2, "beta": 1}

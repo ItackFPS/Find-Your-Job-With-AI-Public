@@ -17,7 +17,7 @@ from src.evaluation.models import LabelRecord
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Every file whose raw bytes enter a strategy fingerprint (src/decisions/strategy.py, src/evaluation/runner.py)
+# Every file whose raw bytes enter a strategy fingerprint (src/evaluation/fingerprint.py, src/evaluation/runner.py)
 # apart from the user-owned profile, plus the fixture profile the committed golden is checked against.
 FINGERPRINT_INPUTS = [
     "config/filters.yaml",

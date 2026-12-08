@@ -3,16 +3,8 @@
 Read-only (the database is opened ``mode=ro``). Counts only, never offer content. Used by the replay
 report before and after each run, so "zero NEW orphans" can be checked against what already existed.
 
-What counts as an orphan (an offer the application refers to but cannot show):
-
-* ``accepted_decisions``: latest-or-not accepted decisions whose offer has no row (an accepted offer is
-  always stored, so each one is a defect: P-031);
-* ``scores``: ``job_scores`` rows whose offer has no row (scores exist only for accepted offers);
-* ``feedback_events`` / ``exposures``: user events on an offer with no row. These are reported but are
-  not all defects: the Review page can show a rejected offer's stored text, and feedback on it is
-  legitimate.
-
-Rejected decisions without a row are normal (rejected offers are not stored) and are not counted.
+What counts as an orphan (an offer the application refers to but cannot show): ``job_scores`` rows
+whose offer has no row (scores exist only for accepted offers, which are always stored: P-031).
 
     python -m tests.replay.inventory <database>
 """
@@ -25,22 +17,11 @@ import sys
 from pathlib import Path
 
 QUERIES: dict[str, tuple[str, str]] = {
-    "accepted_decisions": ("job_decisions",
-                           "SELECT COUNT(*) FROM job_decisions d WHERE d.outcome = 'accepted' "
-                           "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = d.job_id)"),
-    "accepted_decision_offers": ("job_decisions",
-                                 "SELECT COUNT(DISTINCT d.job_id) FROM job_decisions d WHERE d.outcome = 'accepted' "
-                                 "AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = d.job_id)"),
     "scores": ("job_scores",
                "SELECT COUNT(*) FROM job_scores s WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = s.job_id)"),
     "score_offers": ("job_scores",
                      "SELECT COUNT(DISTINCT s.job_id) FROM job_scores s "
                      "WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = s.job_id)"),
-    "feedback_events": ("feedback_events",
-                        "SELECT COUNT(*) FROM feedback_events f "
-                        "WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = f.job_id)"),
-    "exposures": ("exposure_log",
-                  "SELECT COUNT(*) FROM exposure_log e WHERE NOT EXISTS (SELECT 1 FROM jobs j WHERE j.id = e.job_id)"),
 }
 
 

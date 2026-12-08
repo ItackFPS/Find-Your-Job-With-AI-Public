@@ -18,7 +18,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.pipeline.labels import factor_label, filter_label, stage_label
+from src.pipeline.labels import filter_label
 from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline.domain_vocabulary import resolve_domains, title_has_stem_set
@@ -173,10 +173,6 @@ def generate_explanation(
     return _explain_acceptance(job, profile, domain_keywords or {}, score_factors)
 
 
-# ---------------------------------------------------------------------------
-# Explanation derived from the decision journal (single canonical decision)
-# ---------------------------------------------------------------------------
-
 # Language names as the offer page shows them (the posting heuristics below work with English names).
 _LANGUAGE_NAMES = {
     "French": "français", "English": "anglais", "German": "allemand", "Dutch": "néerlandais",
@@ -194,70 +190,6 @@ def _quoted(text: str, quote: str) -> str:
     if len(quote) > _MAX_EVIDENCE_QUOTE_LEN:
         quote = quote[: _MAX_EVIDENCE_QUOTE_LEN - 1].rstrip() + "…"
     return f"{text} (l’offre indique : « {quote} »)"
-
-
-def _evidence_text(e: Any) -> str:
-    """One human-readable sentence for an ``EvidenceItem`` (a pure rendering of the record)."""
-    rule = e.source.rule_id
-    if rule.startswith("score.") and e.weight is not None and e.observed is not None:
-        label = factor_label(rule.removeprefix("score."))
-        try:
-            return f"{label} : {round(float(e.observed) * 100)} % (compte pour {round(e.weight * 100)} % du score)"
-        except (ValueError, TypeError):
-            return str(e.message)
-    text: str = str(e.message)
-    if rule.startswith("filter.") and e.state == "satisfied":
-        text = f"Passe le contrôle « {filter_label(rule.removeprefix('filter.'))} »"
-    if e.span is not None and e.span.text.strip():
-        text = _quoted(text, e.span.text)
-    return text
-
-
-def explain_from_decision(decision: Any) -> ExplanationResult:
-    """Render a ``DecisionRecord`` as the legacy explanation shape: no heuristics of its own, no job
-    re-analysis — every line comes from the journaled evidence, so the explanation cannot disagree
-    with the decision it explains.
-
-    Rejected: every violated evidence item as a rejection reason. Otherwise (accepted / review):
-    supporting evidence as positives; against, UNKNOWN and conflicts as concerns. Repetitive
-    hard-filter lines are folded into one ("Passe N contrôle(s) du filtre strict : …", "Pas de donnée
-    pour …")."""
-    result = ExplanationResult()
-    if decision.outcome == "rejected":
-        for e in decision.evidence:
-            if e.state == "violated":
-                result.rejection_reasons.append(ExplanationReason("🔴", _evidence_text(e), "rejection"))
-        if not result.rejection_reasons:
-            result.rejection_reasons.append(ExplanationReason(
-                "🔴", f"Écartée à l’étape {stage_label(decision.deciding_stage)}", "rejection"))
-        return result
-    passed_filters: list[str] = []
-    unknown_filters: list[str] = []
-    for e in decision.evidence:
-        rule = e.source.rule_id
-        if rule.startswith("filter.") and e.polarity != "negative":
-            label = filter_label(rule.removeprefix("filter."))
-            (passed_filters if e.polarity == "positive" else unknown_filters).append(label)
-        elif e.polarity == "positive":
-            result.positive_reasons.append(ExplanationReason("🟢", _evidence_text(e), "positive"))
-        elif e.polarity == "negative":
-            result.concerns.append(ExplanationReason("🔴", _evidence_text(e), "concern"))
-        else:
-            result.concerns.append(ExplanationReason("🟡", f"Inconnu : {_evidence_text(e)}", "concern"))
-    if passed_filters:
-        result.positive_reasons.insert(0, ExplanationReason(
-            "🟢", f"Passe {len(passed_filters)} contrôle(s) du filtre strict : {', '.join(passed_filters)}",
-            "positive"))
-    if unknown_filters:
-        result.concerns.append(ExplanationReason(
-            "🟡", f"Pas de donnée pour : {', '.join(unknown_filters)} (le filtre strict accepte par défaut "
-            "les données manquantes)", "concern"))
-    for c in decision.conflicts:
-        result.concerns.append(ExplanationReason("🟡", f"Conflit : {c.description}", "concern"))
-    if decision.outcome == "review":
-        result.concerns.insert(0, ExplanationReason(
-            "🟡", "Offre signalée pour vérification : les signaux ne concordent pas", "concern"))
-    return result
 
 
 # ---------------------------------------------------------------------------

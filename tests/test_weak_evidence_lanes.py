@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 import random
-import sqlite3
 from pathlib import Path
 
 import pytest
@@ -61,10 +59,10 @@ def test_params_from_scoring_yaml(tmp_path):
 
 # -- pipeline and API ---------------------------------------------------------------------------
 
-def test_pipeline_journals_lanes(tmp_path):
-    from tests.test_decision_journal_orchestrator import _config_dir
+def test_pipeline_assigns_lanes(tmp_path):
+    from tests.pipeline_helpers import _config_dir
     from tests.test_filter_weak_evidence_mode import _rank_all_filters
-    from tests.test_decision_journal_orchestrator import _pipeline
+    from tests.pipeline_helpers import _pipeline
 
     cfg = _config_dir(tmp_path, None)
     _rank_all_filters(cfg)
@@ -74,11 +72,6 @@ def test_pipeline_journals_lanes(tmp_path):
         by_lane.setdefault(r.lane, set()).add(r.job_id)
         assert (r.lane == L.MAIN) == (not r.weak_flags)
     assert len(by_lane.get(L.OUTSIDE, set())) <= 10
-    conn = sqlite3.connect(tmp_path / "jobs.db")
-    lanes = {jid: (json.loads(e) or {}).get("lane") for jid, e in conn.execute(
-        "SELECT job_id, exposure_json FROM job_decisions WHERE run_id = 'run' AND outcome = 'accepted'")}
-    conn.close()
-    assert lanes == {r.job_id: r.lane for r in result.scored_jobs}
 
 
 def test_api_keeps_weak_offers_out_of_the_main_list(isolated_app):

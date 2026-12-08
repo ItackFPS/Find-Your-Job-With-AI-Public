@@ -170,38 +170,6 @@ def _get_storages(request: Request) -> tuple[Storage, RunStorage]:
     return s, rs
 
 
-def _decision_of_latest_run(request: Request, job_id: str, run_id: str | None) -> Any:
-    """The journaled decision for ``job_id`` iff it belongs to ``run_id`` (the run the rest of the
-    explanation reflects); ``None`` otherwise or on any journal problem (legacy path then applies)."""
-    if run_id is None:
-        return None
-    try:
-        from src.decisions.storage import DecisionStorage
-
-        store = DecisionStorage(request.app.state.db_path)
-        try:
-            store.init_db()
-            rec = store.get_decision_for_run(job_id, run_id)
-        finally:
-            store.close()
-        return rec
-    except Exception:  # noqa: BLE001
-        logger.warning("Decision lookup for explanation failed (using heuristics)", exc_info=True)
-        return None
-
-
-def _rejection_code(decision: Any) -> str | None:
-    """Raw reason code for a rejected decision: the first violated rule (``filter.seniority`` →
-    ``seniority``; gate rules keep their id), else the deciding stage; ``None`` when not rejected."""
-    if decision.outcome != "rejected":
-        return None
-    for e in decision.evidence:
-        if e.state == "violated":
-            rule = str(e.source.rule_id)
-            return rule.split(".", 1)[1] if rule.startswith("filter.") else rule
-    return str(decision.deciding_stage)
-
-
 @router.get("", response_model=list[JobDetailOut])
 def list_jobs(
     request: Request,
@@ -821,30 +789,20 @@ def get_job_explanation(job_id: str, request: Request) -> JobExplanationOut:
         # Load profile + domain keywords to generate human-readable reasons.
         config_dir = Path(getattr(request.app.state, "config_dir", "config"))
         profile = _load_profile_safe(config_dir)
-        domain_keywords = _load_domain_keywords_safe(config_dir, latest_run)
+        domain_keywords = _load_domain_keywords_safe(config_dir)
         score_factors = score_out.factors if score_out else None
 
         from src.pipeline.explain import ExplanationReason as _ER
-        from src.pipeline.explain import explain_from_decision, generate_explanation
+        from src.pipeline.explain import generate_explanation
 
-        # One canonical decision, several representations: when the journal holds the decision of the
-        # SAME run the page reflects, render the explanation from it; otherwise (job predates the
-        # journal, journal off, older run) fall back to the legacy heuristics.
-        decision = _decision_of_latest_run(request, job_id, latest_run["id"] if latest_run else None)
-        if decision is not None:
-            expl = explain_from_decision(decision)
-            filter_result = "rejected" if decision.outcome == "rejected" else "passed"
-            # keep the raw reason code consistent with the decision (not with the legacy rejection row)
-            rejection_detail = _rejection_code(decision)
-        else:
-            expl = generate_explanation(
-                job=job,
-                profile=profile,
-                filter_result=filter_result,
-                rejection_detail=rejection_detail,
-                domain_keywords=domain_keywords,
-                score_factors=score_factors,
-            )
+        expl = generate_explanation(
+            job=job,
+            profile=profile,
+            filter_result=filter_result,
+            rejection_detail=rejection_detail,
+            domain_keywords=domain_keywords,
+            score_factors=score_factors,
+        )
 
         def _to_schema(r: _ER) -> ExplanationReason:
             return ExplanationReason(emoji=r.emoji, text=r.text, kind=r.kind)
@@ -858,8 +816,6 @@ def get_job_explanation(job_id: str, request: Request) -> JobExplanationOut:
             positive_reasons=[_to_schema(r) for r in expl.positive_reasons],
             concerns=[_to_schema(r) for r in expl.concerns],
             rejection_reasons=[_to_schema(r) for r in expl.rejection_reasons],
-            explanation_source="decision" if decision is not None else "heuristic",
-            decision_id=decision.decision_id if decision is not None else None,
         )
     finally:
         s.close()
@@ -924,17 +880,11 @@ def _load_profile_safe(config_dir: Path) -> "JobSearchProfile":
         return JobSearchProfile()
 
 
-def _load_domain_keywords_safe(config_dir: Path, run: dict | None = None) -> dict:
-    """Load the domain keyword vocabulary of the strategy ``run`` used, returning empty dict on any error.
-
-    The vocabulary comes from the ``filters.yaml`` that run filtered with — the approved bundle when it ran
-    one (``stats.active_strategy``), otherwise ``config/`` — so the explanation describes what decided.
-    """
+def _load_domain_keywords_safe(config_dir: Path) -> dict:
+    """Load the domain keyword vocabulary from ``config_dir/filters.yaml``, returning empty dict on any error."""
     try:
-        from src.decisions.active_strategy import strategy_of_run
         from src.pipeline.filter import load_filters
-        recorded = ((run or {}).get("stats") or {}).get("active_strategy")
-        engine = load_filters(str(strategy_of_run(recorded, config_dir).path("filters.yaml")))
+        engine = load_filters(str(config_dir / "filters.yaml"))
         domain_keywords: dict = engine.get("domain_keywords", {})
         return domain_keywords
     except Exception:

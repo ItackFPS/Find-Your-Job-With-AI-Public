@@ -78,7 +78,7 @@ def _config(tmp_path: Path) -> Path:
 
 def _run_and_read_skills(tmp_path: Path, jobs: list[Job]) -> dict[str, list[str]]:
     from src.pipeline.orchestrator import run_pipeline
-    from tests.test_decision_journal_orchestrator import _FakeEmbeddingService
+    from tests.pipeline_helpers import _FakeEmbeddingService
 
     db = tmp_path / "jobs.db"
     with patch("src.embeddings.embedding.EmbeddingService", _FakeEmbeddingService):

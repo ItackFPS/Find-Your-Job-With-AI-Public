@@ -15,7 +15,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_decision_journal_orchestrator import DS, _config_dir, _FakeEmbeddingService
+from tests.pipeline_helpers import DS, _config_dir, _FakeEmbeddingService
 
 def _is_loopback(address: object) -> bool:
     host = address[0] if isinstance(address, tuple) else address

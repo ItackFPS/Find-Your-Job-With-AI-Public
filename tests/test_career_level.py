@@ -178,14 +178,10 @@ def test_compound_words_are_not_level_signals():
     assert not job_level_signals("Multi-stage Build Engineer", "", None, None, VOCAB)
 
 
-def test_rejection_carries_the_career_rule_version_and_satisfied_is_journaled():
-    from src.decisions.evidence import gate_items
+def test_rejection_carries_the_career_rule_version():
     from src.requirements.career_level import CAREER_RULE_VERSION
 
     cfg = career_config(_profile(["junior"]), ENGINE["seniority_exclusions"])
     gate = HardConstraintGate(user_max_education_level=None, career_level=cfg)
     rejected = gate.check(JobRequirements(), _job("Senior Manager", "You will manage a team of 5."))
     assert rejected.reasons[0].rule_version == CAREER_RULE_VERSION
-    fits = gate.check(JobRequirements(), _job("Développeur junior"))
-    items = [i for i in gate_items(fits) if i.dimension == "seniority"]
-    assert items and items[0].state == "satisfied" and items[0].polarity == "positive"
