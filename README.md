@@ -9,9 +9,9 @@
 Job boards show the same listings to everyone and bury the few that fit. **Find Your
 Job With AI** collects listings from a dozen sources, rejects the ones that cannot fit
 your profile (location, contract, seniority, stated education and experience), ranks
-the rest with an auditable, deterministic score refined by local sentence embeddings, and shows the result in a local web dashboard. Every decision — accepted
-or rejected — is recorded with its evidence, so you can see *why* a job was ranked or
-dropped.
+the rest with an auditable, deterministic score refined by local sentence embeddings, and shows
+the result in a local web dashboard. Each offer's page explains its score, and each search counts
+why the other offers were dropped.
 
 Your profile and job data stay in a SQLite database on your machine. No paid
 cloud AI is used.
@@ -39,8 +39,8 @@ and is not verified.
 - [Development](#development) · [Security](#security) · [Limitations](#known-limitations)
 
 Deeper material: [technical reference](docs/reference.md) (pipeline stages, scoring,
-collectors, API, database) · [architecture](docs/architecture.md) (decision journal,
-evaluation) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) · [Windows installer](docs/windows-installer.md) ·
+collectors, API, database) · [architecture](docs/architecture.md) (evaluation, removed
+features) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) · [Windows installer](docs/windows-installer.md) ·
 [development guide](docs/development.md) · [contributing](CONTRIBUTING.md).
 
 ---
@@ -51,12 +51,10 @@ evaluation) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) 
 |---|---|
 | Deterministic pipeline: collect → normalize → validate → deduplicate → filter → requirements gate → score → store | ✅ default-on |
 | Semantic matching (local sentence embeddings) | ✅ default-on |
-| Decision journal: an auditable record per job and run, accepted and rejected ([ADR 0008](docs/adr/0008-decision-journal.md)) | ✅ default-on |
-| Web dashboard (FastAPI + React): runs, jobs, explanations, review queue, stats, profile editor | ✅ |
+| Web dashboard (FastAPI + React): runs, jobs, explanations, stats, profile editor | ✅ |
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
 | Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
-| Disagreement/abstention review queue, read-only ([ADR 0010](docs/adr/0010-disagreement-and-abstention.md)) | ✅ |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
 | Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
@@ -247,7 +245,7 @@ no cloud AI. The dashboard loads no external scripts or fonts.
 
 **Offline use.** Once the embedding model has been downloaded (first pipeline run) and
 `HF_HUB_OFFLINE=1` is set, everything that works on stored data runs without internet:
-the dashboard, job details and explanations, the review queue, the profile
+the dashboard, job details and explanations, the profile
 editor and evaluation replays. Collecting jobs needs the
 internet — a run without it finds no new jobs (each source fails on its own without
 stopping the run) — and so does `scripts/setup_esco.py`.
@@ -302,7 +300,7 @@ Profile page writes it for you.
 | `config/filters.yaml` · `config/scoring.yaml` | hard filters; scoring weights and gates |
 | `config/semantic_config.yaml` | embedding model and blend weight |
 | `config/schedules.yaml` | the two manual schedules (search, HelloWork scan) that record executions; nothing runs on its own |
-| `config/decisions.yaml` · `config/disagreement.yaml` · `config/retention.yaml` | decision journal, review-queue rules, history retention |
+| `config/retention.yaml` | history retention |
 
 `scoring.yaml`, `filters.yaml` and `semantic_config.yaml` feed
 the strategy fingerprint used by the evaluation harness; changes to them are strategy

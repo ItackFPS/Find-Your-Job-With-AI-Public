@@ -41,70 +41,17 @@ runs. That later stage operates on that run's in-memory job list and produces a 
 ranking (final blended score, semantic score) recorded in the `job_scores` table; it does
 not mutate the job's stored deterministic score.
 
-## Decision Journal
+## Removed: decision journal, review queue, active strategy
 
-`src/decisions/` records, for every job in every run — accepted AND rejected, plus jobs
-dropped by validation/deduplication — one `DecisionRecord` in `job_decisions` (same
-`jobs.db`): outcome, deciding stage, `strategy_version`, deterministic score, typed
-`EvidenceItem`s (three-valued: SATISFIED/VIOLATED/UNKNOWN, with source rule/version and,
-when quoting the job, the text span), conflicts, per-stage trace, and the exposure the job
-received (rank, tier). Rejected jobs also keep a content-addressed, compressed text
-snapshot (`job_snapshots`) so false negatives can be audited; text is purged after
-`text_retention_days` while the decision row and snapshot metadata stay. The
-`strategy_version` is a hash of the profile, filters, scoring and semantic
-config plus rule/prompt versions and the run mode (manifest in `strategy_versions`).
+The decision journal (`src/decisions/`: one evidence record per job and run, rejected-job text
+snapshots, the disagreement/abstention engine and the Review page), the one-shot orphan repair that
+cleaned it, and the lab's active-strategy pointer were removed. Runs use `config/filters.yaml` and
+`config/scoring.yaml`; the offer page explains the score from the job and its stored score.
 
-It is observability only: `DecisionRecorder` reads what each stage produced, never
-changes a decision, score or ranking, and is fail-open (errors land in
-`stats.decisions.error`). Read-only API: `GET /api/jobs/{id}/decision`, `GET /api/decisions/{id}`
-(+ `/snapshot` for the kept text of a rejected job), `GET /api/pipeline/runs/{id}/decisions`; the job
-detail page shows the record (supporting / against / unknown / conflicts). Configuration:
-`config/decisions.yaml`. See
-[ADR 0008](adr/0008-decision-journal.md).
-
-**Growth and retention** (Phase B B10, P-009; measured 2026-11-15 on the audit copy, an estimate beyond
-that). The journal is the largest part of `jobs.db`: on the audit copy, 54,083 decision rows over 7 runs
-take about 160 MB of row data (about 3 KB each) and 20,714 snapshots about 42 MB. A full daily run of the
-audited size (run `5f38fef7`: 17,871 decisions) adds about 50 MB. Retention is applied after each run and
-tested (`tests/test_decision_journal_storage.py`): snapshot text goes after `text_retention_days` (60) and
-decision rows after `record_retention_days`. The default is 90 days (owner decision, #260; it was 365).
-At that size the journal's rows level off at about 90 × 50 MB ≈ **4.5 GB** after three months of daily full
-runs, instead of roughly 18 GB with 365 days. This is a projection from the audited run size, not a
-measurement. Retention bounds the rows, not the file: purged pages are reused by later runs, but there is
-no VACUUM, so `jobs.db` never shrinks below the largest size it has reached (an install that grew past
-4.5 GB under 365 days keeps that size on disk).
-
-The first run with a retention value copies `jobs.db` to `data/backups/jobs-journal-retention-90d-<time>.db`
-once before deleting anything, if it holds decision rows older than that value (for example the first run
-after upgrading from 365 to 90 on an install with more than 90 days of journal). Otherwise (a fresh install,
-or a journal younger than the bound) the bound is only recorded and no copy is made. If the copy is needed
-but cannot be made, the old rows are kept and the copy is tried again at the next run. The copy is as large as
-`jobs.db` was then and is permanent: it is a series of its own, so routine backups never rotate it away.
-Settings › Data counts it in the backups' total; delete it by hand from `data/backups/` once it is no longer
-needed. The purge deletes
-in batches of 2,000 rows, one transaction each, and truncates the WAL afterwards, so it needs temporary
-disk space of about one batch (tens of MB) on top of the database, not the size of everything it removes.
-
-Once per database, at app start, accepted decisions recorded before #201 under an id that has no `jobs` row
-while a stored row has the same source and content hash (duplicates of a stored offer, issue #268) are deleted
-with their scores (`src/storage/orphan_repair.py`, recorded as `delete_duplicate_orphan_decisions` in
-`db_migrations`). Rejected decisions, decisions of offers removed by Settings › Data cleanup and decisions that
-legacy feedback rows (left by the removed feedback journal) point at are kept. Before deleting, `jobs.db` is copied to
-`data/backups/jobs-orphan-repair-<UTC time>.db`, whatever its size; if the copy cannot be made, nothing is
-deleted and the repair is tried again at the next start. If a delete fails (rolled back, tried again at the next
-start), the next attempt reuses the existing `orphan-repair` copy that still holds every decision to delete
-instead of making another. No copy is made when there is nothing to delete. Like
-the retention copy, it is full-size, permanent (its own series), counted by Settings › Data and deleted by hand.
-Not journaling an unchanged rejection again is the other lever; it changes what can be audited later and is
-a decision of its own.
-
-## Disagreement and abstention
-
-`src/decisions/disagreement.py` compares the deterministic fit, semantic similarity, UNKNOWN density, evidence completeness and
-contradictions and answers `accept | review | reject` with an uncalibrated, agreement-based
-`decision_confidence`. It starts in **shadow** mode
-(`config/disagreement.yaml`): recorded in the journal, nothing changes; `review` never removes a
-job from ranking. See [ADR 0010](adr/0010-disagreement-and-abstention.md).
+The journal tables (`job_decisions`, `job_snapshots`, `strategy_versions`) are no longer written,
+and their retention purge went with them: an older database keeps the rows it holds, untouched, so
+`jobs.db` does not shrink. [ADR 0008](adr/0008-decision-journal.md) and
+[ADR 0010](adr/0010-disagreement-and-abstention.md) are kept for history.
 
 ## Removed: feedback journal, outcome tracking, personalization
 

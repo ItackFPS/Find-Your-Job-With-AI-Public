@@ -45,8 +45,8 @@ Discovery
 Storage persists each job's deterministic score immediately after scoring —
 before semantic matching runs. Semantic matching computes a per-run ranking
 (final blended score) recorded separately per pipeline run; it does not mutate
-the job's stored deterministic score. (The personalization stage and the
-feedback journal were removed.)
+the job's stored deterministic score. (The personalization stage, the
+feedback journal and the decision journal were removed.)
 
 The Windows entry point `FindYourJob.cmd` runs `src/launcher` (`docs/windows-app.md`):
 process management only — start, health-check and stop the backend it owns. It holds

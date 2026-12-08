@@ -150,7 +150,6 @@ Offline benchmark/golden tooling, never imported by production
 python -m src.evaluation validate tests/fixtures/evaluation/datasets/synthetic-ai-filter-50
 python -m src.evaluation run tests/fixtures/evaluation/datasets/synthetic-ai-filter-50 --markdown
 python -m src.evaluation golden <dataset> <golden.json> --check      # change detector
-python -m src.evaluation run <dataset> --assess --markdown          # shadow review metrics
 python -m src.evaluation compare <run-a.json> <run-b.json> --dataset <dataset>
 python -m src.evaluation self-check --markdown                      # current strategy vs recorded baseline
 ```
@@ -207,14 +206,9 @@ against. `PRIVATE_export_meta.json` maps anonymised ids back to real jobs and ho
 anonymisation salt: never share it. The template is
 blind (no production score is shown, to avoid anchoring). `jobs.db` only holds jobs
 accepted at the time, so such a dataset exposes false positives but **cannot** measure false
-negatives — unless `export --rejected N` is given: it adds up to N jobs whose latest decision-journal
-record is a rejection at an opportunity stage (filter, requirements gate, the LLM gate of older runs, score, ranking;
-not validation/dedup), drawn uniformly with the same seed and rebuilt from their journal snapshot,
-through the same anonymisation and leak check. False negatives are then measurable on that
-subsample only (rejections older than the journal, or whose text retention purged, are not
-represented); the stratum and stage stay in the private sidecar, the sheet stays blind, and
-`audit --db` replays the same draw. Duplicates are not missed opportunities: a rejected copy whose
-deduplication key (`content_hash`) matches a stored job is skipped, and copies of one listing count once.
+negatives. (The `export --rejected N` option, which drew rejected jobs from the decision journal, was
+removed with the journal; datasets exported with it still load and run, but `audit` can no longer
+replay their draw.)
 Stored jobs carry `first_seen_at`, so replays age undated listings as production does (ADR 0012).
 
 ### Assisted annotation and label provenance
@@ -259,7 +253,7 @@ and the lab needs 30 independent ones. `--top-scored` adds the highest-scored st
 concentrate. It stays blind and the manifest notes the over-representation of high scorers.
 
 ```bash
-python -m src.evaluation export --db data/jobs.db --out data/benchmarks/real-v2 --n 150 --top-scored 60 --rejected 100
+python -m src.evaluation export --db data/jobs.db --out data/benchmarks/real-v2 --n 150 --top-scored 60
 # label annotations.csv by hand with NO `annotation_assist add-proposals` for this dataset
 # (or, if proposals exist: `annotation_assist --dataset data/benchmarks/real-v2 show <batch> --blind`
 #  then `record <batch> --blind`; any non-blind `show` makes that batch's labels human_assisted)
@@ -270,11 +264,11 @@ python -m src.evaluation run data/benchmarks/real-v2 --config-dir config --profi
 
 `--sampling` reads the export's strata (private sidecar, aggregates only). An export mixes strata drawn with
 unequal probabilities, so its pooled precision and recall are not rates of the job stream. Read the
-`random_control` cohort for what the gates let through. Read the `pipeline_rejected` draw (accept rate times
-the rejected pool) for the suitable jobs the gates turn away. Use the enriched strata for paired comparisons
+`random_control` cohort for what the gates let through. An older dataset with a `pipeline_rejected` draw also
+reports it (accept rate times the rejected pool). Use the enriched strata for paired comparisons
 and ranking.
 
-Unsafe rejections are only measurable on the `--rejected` subsample; the report's sampling line says so.
+Unsafe rejections are not measurable on a new export (no rejected sample); the report's sampling line says so.
 Below 150 decisive labels every metric stays `insufficient_evidence`, and fewer than 30 accept labels
 is flagged as very uncertain. Freshness (`posted_within_days`) is a product decision (ADR 0012): do not
 tune it on these metrics.

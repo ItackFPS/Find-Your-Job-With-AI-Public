@@ -2,8 +2,8 @@
 
 The detailed companion to the [README](../README.md): pipeline stages, scoring,
 collectors, caches, the web API and the database. Durable decisions
-and their reasons are in the [ADRs](adr/README.md); stage internals (decision journal,
-evaluation harness) are in [architecture.md](architecture.md).
+and their reasons are in the [ADRs](adr/README.md); stage internals (evaluation harness,
+removed features) are in [architecture.md](architecture.md).
 Source code is the source of truth: when this page and the code disagree, the code wins.
 
 ## Pipeline Stages
@@ -246,7 +246,6 @@ plain CSS custom properties for theming (no CSS framework).
 | `/jobs` | Jobs | Filterable, paginated job list with tier badges |
 | `/jobs/:id` | JobDetail | Full job detail, score explanation, application-status update |
 | `/stats` | — | Redirects to `/skills` |
-| `/review` | Review | Review queue: decisions flagged for a human (disagreement/abstention, ADR 0010), and a few audit-sampled rule-backed rejections; read-only |
 | `/skills` | Skills | Top 10 skills of relevant offers (have / to acquire), top 5 to acquire, latest search's rejection reasons |
 | `/profile` | Profile | Profile editor with ESCO-backed skill/occupation autocomplete; saves to `config/profile.local.yaml` |
 
@@ -266,8 +265,6 @@ grouped by route module in `src/api/routes/`:
 - **departments** — `GET /api/departments`, `GET /api/departments/all`
 - **hellowork** — `GET .../status`, `POST .../scan`, `GET .../scans`
 - **scheduler** — `GET /api/scheduler/status`, `GET /api/scheduler/executions`, `POST /api/scheduler/run/{id}`
-- **decisions** — `GET /api/jobs/{id}/decision`, `GET /api/decisions/review-queue`, `GET /api/decisions/{id}`,
-  `GET /api/decisions/{id}/snapshot`, `GET /api/pipeline/runs/{id}/decisions`
 - **skills** — `GET /api/skills/graph`
 - **health** — `GET /api/health` (no database access; used by the launcher)
 
@@ -280,7 +277,6 @@ as a developer and diagnostic API, each covered by tests, and may change without
 |---|---|
 | `GET /api/scheduler/executions` | recent scheduler execution records |
 | `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | pause the scans (a running scan stops at its next checkpoint, none is chained after a search) or resume the ones it paused |
-| `GET /api/pipeline/runs/{id}/decisions` | the decision journal of one run |
 | `GET /api/esco/status` | whether the local ESCO index holds concepts, and how many |
 | `GET /api/sources/breakers` | each source's circuit-breaker state |
 | `GET`/`PUT /api/settings/notifications` | stored notification categories; **nothing reads them** (the notification channels they served were removed) |
