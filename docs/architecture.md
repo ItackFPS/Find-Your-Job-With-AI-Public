@@ -242,9 +242,7 @@ scores, rejection records, source checkpoints, embedding caches, legacy personal
 notification history (kept, no longer written since the Discord/n8n removal), the HelloWork staging tables, and the LinkedIn staging tables left by the removed scanner (no longer written). `data/esco.db` holds
 the ESCO taxonomy separately. There is no versioned migration framework: schema
 evolution uses idempotent `ALTER TABLE ADD COLUMN` checks plus a small ledger of
-one-time named data migrations already applied. `src/storage/migrate.py` additionally
-provides a standalone, manually-run tool for collapsing legacy random-UUID job rows
-into the current stable-hash ID scheme.
+one-time named data migrations already applied.
 
 ## Configuration
 

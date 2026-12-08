@@ -25,11 +25,6 @@ from src.requirements.experience import extract_experience
 from src.requirements.extractor import RequirementExtractor
 from src.requirements.gate import HardConstraintGate, gate_jobs
 from src.requirements.models import Importance, JobRequirements, EducationRequirement, GateResult
-from src.requirements.work_mode_evidence import (
-    WorkModeSignal,
-    detect_work_mode_contradiction,
-    extract_work_mode_evidence,
-)
 
 
 # ---------------------------------------------------------------------------
@@ -278,67 +273,6 @@ class TestExperienceContrastPairs:
         result = results[job.id]
         assert not result.passes, "MANDATORY experience > max + 1 is a hard gate rejection"
         assert any(r.type == "experience" for r in result.reasons)
-
-
-# ===========================================================================
-# Work mode contrast pairs
-# ===========================================================================
-
-class TestWorkModeContrastPairs:
-    """Research spec: 100% remote / 3 days on site / remote-friendly"""
-
-    def test_100_percent_remote_identified(self):
-        result = extract_work_mode_evidence("100% télétravail.")
-        assert result.resolved_signal == WorkModeSignal.FULL_REMOTE
-
-    def test_fully_remote_identified(self):
-        result = extract_work_mode_evidence("Fully remote position.")
-        assert result.resolved_signal == WorkModeSignal.FULL_REMOTE
-
-    def test_3_days_on_site_is_hybrid(self):
-        result = extract_work_mode_evidence("3 days on site per week.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-
-    def test_4_jours_bureau_is_hybrid(self):
-        result = extract_work_mode_evidence("4 jours au bureau par semaine.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-
-    def test_hybrid_keyword_detected(self):
-        result = extract_work_mode_evidence("Mode hybride.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-
-    def test_remote_friendly_is_unknown(self):
-        # "remote-friendly" ≠ "fully remote" — cannot infer exclusive remote
-        result = extract_work_mode_evidence("We are remote-friendly.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_telework_possible_is_unknown(self):
-        result = extract_work_mode_evidence("Télétravail possible.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_no_mention_is_unknown(self):
-        result = extract_work_mode_evidence("Exciting opportunity in Paris.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_contradiction_full_remote_and_onsite_days_detected(self):
-        text = "100% remote. 4 days per week on site required."
-        result = extract_work_mode_evidence(text)
-        assert result.has_contradiction
-
-    def test_metadata_contradiction_remote_true_but_onsite_description(self):
-        desc = "4 days on site per week."
-        contradiction = detect_work_mode_contradiction(True, desc)
-        assert contradiction  # Must flag the contradiction
-
-    def test_no_contradiction_when_metadata_none(self):
-        desc = "4 days on site per week."
-        contradiction = detect_work_mode_contradiction(None, desc)
-        assert contradiction == ""
-
-    def test_no_contradiction_consistent_data(self):
-        desc = "100% télétravail, full remote."
-        contradiction = detect_work_mode_contradiction(True, desc)
-        assert contradiction == ""
 
 
 # ===========================================================================

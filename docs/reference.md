@@ -301,6 +301,4 @@ tracked in git.
 
 There is no versioned migration framework — schema evolution is handled by idempotent
 `ALTER TABLE ... ADD COLUMN` checks at startup plus a small table of one-time named data
-migrations that have already run. `src/storage/migrate.py` additionally provides a
-standalone, manually-invoked script for collapsing legacy random-UUID job rows into the
-current stable-hash ID scheme.
+migrations that have already run.

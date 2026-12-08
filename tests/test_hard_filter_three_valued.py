@@ -23,11 +23,6 @@ from src.requirements.models import (
     JobRequirements,
     EducationRequirement,
 )
-from src.requirements.work_mode_evidence import (
-    WorkModeSignal,
-    detect_work_mode_contradiction,
-    extract_work_mode_evidence,
-)
 
 
 # ---------------------------------------------------------------------------
@@ -283,110 +278,6 @@ class TestUnknownIsNeverRejection:
         gate = _gate(user_max_edu=5)
         result = gate.check(req)
         assert result.passes
-
-
-# ===========================================================================
-# Work mode evidence extraction
-# ===========================================================================
-
-class TestWorkModeEvidenceExtraction:
-    def test_100_percent_telework_full_remote(self):
-        result = extract_work_mode_evidence("Poste 100% télétravail.")
-        assert result.resolved_signal == WorkModeSignal.FULL_REMOTE
-        assert not result.has_contradiction
-
-    def test_100_percent_remote_english(self):
-        result = extract_work_mode_evidence("This is a 100% remote position.")
-        assert result.resolved_signal == WorkModeSignal.FULL_REMOTE
-
-    def test_fully_remote(self):
-        result = extract_work_mode_evidence("Fully remote, work from anywhere.")
-        assert result.resolved_signal == WorkModeSignal.FULL_REMOTE
-
-    def test_3_days_on_site_is_hybrid(self):
-        result = extract_work_mode_evidence("3 days on site per week, 2 days remote.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-        assert not result.has_contradiction
-
-    def test_4_jours_sur_site_is_hybrid(self):
-        result = extract_work_mode_evidence("Présence de 4 jours au bureau par semaine.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-
-    def test_5_days_on_site_is_on_site(self):
-        result = extract_work_mode_evidence("5 days on site per week.")
-        assert result.resolved_signal == WorkModeSignal.ON_SITE
-
-    def test_hybrid_keyword_is_hybrid(self):
-        result = extract_work_mode_evidence("Mode de travail hybride.")
-        assert result.resolved_signal == WorkModeSignal.HYBRID
-
-    def test_remote_friendly_is_unknown(self):
-        result = extract_work_mode_evidence("We are remote-friendly.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_telework_possible_is_unknown(self):
-        result = extract_work_mode_evidence("Télétravail possible 1 à 2 jours.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_no_mention_is_unknown(self):
-        result = extract_work_mode_evidence("Competitive salary and benefits.")
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-
-    def test_contradiction_full_remote_and_onsite_days(self):
-        text = "100% remote. Presence required 3 days per week on site."
-        result = extract_work_mode_evidence(text)
-        assert result.has_contradiction
-        assert result.resolved_signal == WorkModeSignal.UNKNOWN
-        assert result.contradiction_description
-
-    def test_evidence_list_populated(self):
-        result = extract_work_mode_evidence("Fully remote position.")
-        assert len(result.evidence) >= 1
-        assert result.evidence[0].signal == WorkModeSignal.FULL_REMOTE
-
-    def test_evidence_has_span(self):
-        result = extract_work_mode_evidence("100% télétravail.")
-        assert result.evidence
-        assert result.evidence[0].span is not None
-        assert result.evidence[0].span.start >= 0
-
-
-# ===========================================================================
-# Work mode contradiction detection (metadata vs description)
-# ===========================================================================
-
-class TestWorkModeContradictionDetection:
-    def test_no_contradiction_when_metadata_remote_and_text_remote(self):
-        desc = "This is a 100% remote position."
-        contradiction = detect_work_mode_contradiction(True, desc)
-        assert contradiction == ""
-
-    def test_contradiction_metadata_remote_but_4_days_onsite(self):
-        desc = "4 days on site per week required."
-        contradiction = detect_work_mode_contradiction(True, desc)
-        assert contradiction  # non-empty = contradiction detected
-        assert "on-site" in contradiction.lower() or "onsite" in contradiction.lower() or "hybrid" in contradiction.lower()
-
-    def test_contradiction_metadata_not_remote_but_fully_remote_text(self):
-        desc = "100% télétravail, poste entièrement à distance."
-        contradiction = detect_work_mode_contradiction(False, desc)
-        assert contradiction
-
-    def test_no_contradiction_when_empty_description(self):
-        contradiction = detect_work_mode_contradiction(True, "")
-        assert contradiction == ""
-
-    def test_no_contradiction_when_metadata_none(self):
-        desc = "4 days on site per week."
-        # None metadata → no known state to contradict
-        contradiction = detect_work_mode_contradiction(None, desc)
-        assert contradiction == ""
-
-    def test_contradiction_returns_string_with_evidence(self):
-        desc = "Presence required 5 days per week on site."
-        result = detect_work_mode_contradiction(True, desc)
-        # Should contain the evidence text or description
-        assert isinstance(result, str)
 
 
 # ===========================================================================

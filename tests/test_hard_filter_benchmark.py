@@ -32,11 +32,6 @@ from src.models.job import Job
 from src.requirements.extractor import RequirementExtractor
 from src.requirements.gate import HardConstraintGate
 from src.requirements.models import Importance
-from src.requirements.work_mode_evidence import (
-    WorkModeSignal,
-    detect_work_mode_contradiction,
-    extract_work_mode_evidence,
-)
 
 
 # ---------------------------------------------------------------------------
@@ -507,64 +502,3 @@ class TestBenchmarkMetrics:
             print(f"\nMissed incompatible ({len(metrics['missed_incompatible'])}):")
             for c in metrics["missed_incompatible"]:
                 print(f"  - '{c.title}': {c.reason}")
-
-
-# ===========================================================================
-# Work mode evidence benchmark
-# ===========================================================================
-
-class TestWorkModeBenchmark:
-    """Work mode evidence extraction accuracy."""
-
-    WORK_MODE_CORPUS = [
-        # (text, remote_meta, expected_signal, contradiction_expected)
-        ("100% télétravail", True, WorkModeSignal.FULL_REMOTE, False),
-        ("100% remote position", True, WorkModeSignal.FULL_REMOTE, False),
-        ("Fully remote, work from anywhere", True, WorkModeSignal.FULL_REMOTE, False),
-        ("3 days on site per week", True, WorkModeSignal.HYBRID, True),   # contradicts remote=True
-        ("4 jours au bureau par semaine", True, WorkModeSignal.HYBRID, True),
-        ("Présence de 5 jours obligatoire", False, WorkModeSignal.ON_SITE, False),
-        ("Mode hybride", None, WorkModeSignal.HYBRID, False),
-        ("Remote-friendly", None, WorkModeSignal.UNKNOWN, False),
-        ("Télétravail possible", None, WorkModeSignal.UNKNOWN, False),
-        ("Pas de télétravail", True, WorkModeSignal.ON_SITE, True),  # contradicts remote=True
-        ("Exciting opportunity in Paris", None, WorkModeSignal.UNKNOWN, False),
-    ]
-
-    def test_extraction_accuracy(self):
-        correct = 0
-        total = len(self.WORK_MODE_CORPUS)
-        failures = []
-        for text, _, expected_signal, _ in self.WORK_MODE_CORPUS:
-            result = extract_work_mode_evidence(text)
-            if result.resolved_signal == expected_signal:
-                correct += 1
-            else:
-                failures.append(
-                    f"'{text}' → {result.resolved_signal!r}, expected {expected_signal!r}"
-                )
-        accuracy = correct / total
-        if failures:
-            print(f"\nWork mode extraction failures: {failures}")
-        assert accuracy >= 0.80, (
-            f"Work mode extraction accuracy {accuracy:.1%} below 80%.\nFailures: {failures}"
-        )
-
-    def test_contradiction_detection(self):
-        detected = 0
-        expected_contradictions = [
-            (text, meta)
-            for text, meta, _, contradiction_expected in self.WORK_MODE_CORPUS
-            if contradiction_expected
-        ]
-        if not expected_contradictions:
-            return
-        for text, remote_meta in expected_contradictions:
-            result = detect_work_mode_contradiction(remote_meta, text)
-            if result:
-                detected += 1
-        recall = detected / len(expected_contradictions)
-        assert recall >= 0.50, (
-            f"Contradiction detection recall {recall:.1%} below 50%. "
-            "Check work_mode_evidence.py patterns."
-        )
