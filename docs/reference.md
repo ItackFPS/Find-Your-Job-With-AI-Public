@@ -140,7 +140,7 @@ checkpoint/resume logic:
 
 | Scanner | Config | Notes |
 |---|---|---|
-| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts (never on its own) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/pause`, `/resume`, `/scans`); a scan can be paused and resumed from its last checkpoint |
+| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts (never on its own) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/scans`); a scan paused from the tray (`/api/scheduler/pause`) continues from its last checkpoint |
 
 The scanner writes to its own staging tables; a `StagedSourceAdapter` bridges its
 output back into the main pipeline as a regular source.
@@ -221,11 +221,9 @@ their history. The service only records and dispatches:
 - A completed scan starts one follow-up search through `pipeline_daily` (trigger `after_scan`).
   A follow-up search never starts another scan, and the scan never runs during a search it
   follows.
-- `POST /api/scheduler/run/{definition_id}` and `POST /api/hellowork/resume` (trigger
-  `resume`) dispatch on request.
 
-A backend shutdown during a run records it as `interrupted`. Status and executions are exposed
-at `/api/scheduler/status` and `/api/scheduler/executions`. `data/settings.json` may still hold
+A backend shutdown during a run records it as `interrupted`. Status is exposed at
+`/api/scheduler/status` (with each source's circuit breaker). `data/settings.json` may still hold
 an old `background` key; nothing reads it, and `/api/settings/background` is gone.
 
 ## Frontend
@@ -255,27 +253,24 @@ grouped by route module in `src/api/routes/`:
   `PATCH /api/jobs/{id}/application-status`, `GET /api/jobs/stats`,
   `GET /api/jobs/countries`
 - **dashboard** — `GET /api/dashboard`
-- **esco** — `GET /api/esco/skills`, `GET /api/esco/occupations`, `GET /api/esco/status`
+- **esco** — `GET /api/esco/skills`, `GET /api/esco/occupations`
 - **departments** — `GET /api/departments`, `GET /api/departments/all`
 - **hellowork** — `GET .../status`, `POST .../scan`, `GET .../scans`
-- **scheduler** — `GET /api/scheduler/status`, `GET /api/scheduler/executions`, `POST /api/scheduler/run/{id}`
+- **scheduler** — `GET /api/scheduler/status`, `POST /api/scheduler/pause`, `POST /api/scheduler/resume`
 - **skills** — `GET /api/skills/graph`
 - **health** — `GET /api/health` (no database access; used by the launcher)
 
-### Developer API (no screen)
+### Endpoints for the tray app (no screen)
 
-These endpoints have no caller in the frontend (Phase B B10, P-011; checked 2026-11-15). They are kept
-as a developer and diagnostic API, each covered by tests, and may change without a UI notice:
+The Windows tray app (`src/launcher/tray.py`) calls these; the frontend does not:
 
 | Endpoint | What it gives |
 |---|---|
-| `GET /api/scheduler/executions` | recent scheduler execution records |
-| `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | pause the scans (a running scan stops at its next checkpoint, none is chained after a search) or resume the ones it paused |
-| `GET /api/esco/status` | whether the local ESCO index holds concepts, and how many |
-| `GET /api/sources/breakers` | each source's circuit-breaker state |
-| `GET`/`PUT /api/settings/notifications` | stored notification categories; **nothing reads them** (the notification channels they served were removed) |
+| `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | the tray's "Pause scans": a running scan stops at its next checkpoint, none is chained after a search; resume continues the ones it paused |
+| `GET`/`PUT /api/settings/notifications` | the Windows notification categories the tray shows |
 
-The local AI routes without a screen are kept on purpose for 2.1 (ADR 0028).
+The scheduler executions and manual run, HelloWork pause/resume, source breaker list and reset,
+embedding-model status and ESCO status endpoints were removed (no caller).
 
 At startup, `src/api/app.py` initializes/recovers the databases, seeds the bundled ESCO
 data if missing, starts the scheduler, and serves
