@@ -49,18 +49,14 @@ yet; **open** = open item.
 | france_travail_web | ok + R | ok | ok + R | ok | ok | ok | ok | ok |
 | indeed | ok + R | ok | ok + R | ok | ok | ok | ok | ok + R |
 | hellowork | ok + R | ok | ok + R | ok | ok | ok | ok | ok |
-| bundesagentur | ok + S | ok | none | ok | **open** | ok | ok | **open** |
-| arbetsformedlingen | ok + S | ok | none | ok | **open** | ok | ok | ok |
 
-Not configured (no source configured, validation not started): greenhouse, lever, smartrecruiters, workingnomads, remote,
-rss. RemoteOK, Jobicy and We Work Remotely are removed (owner decision D10). EURES and LinkedIn are removed
+Bundesagentur, Arbetsförmedlingen, Greenhouse, Lever, SmartRecruiters, WorkingNomads and the remote/RSS
+collector are removed (never turned on; 2026-12 cleanup). RemoteOK, Jobicy and We Work Remotely are removed (owner decision D10). EURES and LinkedIn are removed
 (owner decision, 2026-11-24).
 
 ### Open items
 
-- **bundesagentur, pagination** and **arbetsformedlingen, pagination**: one bounded page per search term; no
-  test of what lies beyond it.
-- **bundesagentur, access rules**: the API key is documented by a third-party project; the source is opt-in.
+None.
 
 ### Supervised checks
 

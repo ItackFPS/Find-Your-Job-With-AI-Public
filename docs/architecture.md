@@ -109,14 +109,12 @@ orchestrator loads collectors dynamically based on the `type` field in
 |---|---|---|
 | `france_travail` | `france_travail.py` | Active — OAuth2 REST API, bounded concurrency, exhaustive pagination |
 | `indeed` | `indeed.py` | Active — unofficial mobile GraphQL API, cursor-based pagination |
-| `bundesagentur` | `bundesagentur.py` | Disabled — Germany-only, fails this project's location filter |
-| `arbetsformedlingen` | `arbetsformedlingen.py` | Disabled — Sweden-only, same reason |
 | `hellowork` | `hellowork.py` | Disabled in the registry — production HelloWork collection uses the separate scanner below |
-| `greenhouse` | `greenhouse.py` | Registered, working, not configured — needs a `board_identifier` |
-| `lever` | `lever.py` | Registered, working, not configured — needs a company slug |
-| `smartrecruiters` | `smartrecruiters.py` | Registered, working, not configured |
-| `workingnomads` | `workingnomads.py` | Registered, working, not configured |
-| `remote` / `rss` | `remote.py` | Generic RSS/REST collector, registered under both type names, not currently configured |
+
+The Bundesagentur, Arbetsförmedlingen, Greenhouse, Lever, SmartRecruiters, WorkingNomads and
+remote/RSS collectors were removed (never turned on). A `sources.yaml` that still lists one is
+skipped with a reason (`REMOVED_SOURCE_TYPES` in `src/collectors/registry.py`); offers they found
+stay stored.
 
 One source is collected by an independent scanner subsystem instead of through
 this registry:

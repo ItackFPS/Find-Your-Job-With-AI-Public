@@ -56,7 +56,6 @@ features) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) ·
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
 | Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
 | Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
-| Greenhouse, Lever, SmartRecruiters, WorkingNomads collectors | ⚙️ implemented, no source configured |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
 | First-run setup: your search | ✅ no terminal, resumable |

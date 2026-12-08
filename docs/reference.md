@@ -118,16 +118,13 @@ class. A shared retry/backoff/rate-limit layer lives in `src/collectors/base.py`
 |---|---|---|---|---|
 | France Travail | `france_travail` | Official REST API (OAuth2) | `FRANCE_TRAVAIL_CLIENT_ID`/`SECRET` | **Active** — exhaustive pagination, bounded concurrency (`max_workers`, default 4) |
 | Indeed | `indeed` | Unofficial (Indeed's mobile API, read through python-jobspy) | none; on when `active: true` in `config/sources.yaml` (ADR 0037: no opt-in) | **Active** — jobspy pages each query |
-| Bundesagentur für Arbeit | `bundesagentur` | REST API | None | Disabled — Germany-only; every result fails this project's location filter |
-| Arbetsförmedlingen | `arbetsformedlingen` | REST API | None | Disabled — Sweden-only, same reason |
 | HelloWork | `hellowork` | HTML + JSON-LD scraping | None | Disabled in the main registry — production HelloWork collection happens through the separate scanner below |
 
-### Registered but not configured (no `sources.yaml` entry)
+### Removed collectors
 
-`greenhouse`, `lever`, `smartrecruiters`, and `workingnomads` collector classes exist,
-are tested, and work — they simply require a per-company board identifier that hasn't
-been configured yet. Add a source entry with the relevant `board_identifier` to enable
-one.
+Bundesagentur, Arbetsförmedlingen, Greenhouse, Lever, SmartRecruiters, WorkingNomads and the
+remote/RSS collector were removed (none was ever turned on). A `sources.yaml` entry of one of
+these types is skipped with a reason; offers they found stay stored.
 
 ### Removed sources
 
@@ -184,8 +181,7 @@ not undo. Expired offers are kept, hidden from `GET /api/jobs` unless `include_e
 
 Absence counts only after a complete collection (`sources_counting_misses`): the collector
 says it read every result of every query or board (`CollectorResult.listing_complete`: France
-Travail API with every query exhausted,
-Greenhouse, Lever, SmartRecruiters), with no error, no request cap, at least one offer and no
+Travail API with every query exhausted), with no error, no request cap, at least one offer and no
 yield anomaly. Sources that read a first page or the newest results (France Travail web shows
 20 offers per page, the one-page APIs, the feeds) and HelloWork never count a miss;
 their offers expire by end date or user report only. Every offer collected counts as seen,
@@ -193,9 +189,7 @@ including one that failed validation or was merged as a duplicate.
 
 Within such a source, a miss counts per listing scope (issue #287). Each offer's provenance
 records the scopes that found it at its latest sighting (`job_provenance.scopes`): the
-Greenhouse board token, the Lever site, the SmartRecruiters company (`<company>`) or country
-pass (`<company>?country=<cc>`, which also records `<company>`), the France Travail query work
-keys (every query that returned it; a département partition `<query> [dép. <code>]` also
+France Travail query work keys (every query that returned it; a département partition `<query> [dép. <code>]` also
 records `<query>`). The collector reports the scopes it read to their end
 (`CollectorResult.complete_scopes`, none when `max_jobs` is set), and an unseen offer gets a
 miss only when one of its recorded scopes is among them. An offer whose board or query was
