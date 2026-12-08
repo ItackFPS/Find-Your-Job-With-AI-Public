@@ -187,12 +187,11 @@
   "app": {
     "name": "Find Your Job",
     "nav": {
-      "advanced": "Avancé",
       "dashboard": "Tableau de bord",
       "jobs": "Offres",
       "profile": "Profil",
       "skills": "Compétences",
-      "pipeline": "Recherches",
+      "pipeline": "Historique",
       "label": "Navigation principale"
     },
     "backend": {
@@ -392,7 +391,7 @@
     }
   },
   "pipeline": {
-    "title": "Recherches",
+    "title": "Historique",
     "drop": "−{percent} % · {label}",
     "funnel": {
       "collected": "Collectées",
