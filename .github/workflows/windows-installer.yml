@@ -36,9 +36,13 @@ jobs:
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
+      # build.ps1 refuses any staged file naming the builder's profile folder. On a GitHub runner
+      # that folder is C:\Users\runneradmin, which several published wheels (built on GitHub runners
+      # too) contain; the build runs with a profile folder of its own, which no wheel can name.
       - name: Build the installer
         shell: pwsh
         run: |
+          $env:USERPROFILE = New-Item -ItemType Directory -Force "C:\fyj-installer-build-profile" | ForEach-Object FullName
           $pythonHome = (python -c "import sys; print(sys.base_prefix)").Trim()
           powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -PythonHome $pythonHome
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
