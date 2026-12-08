@@ -263,9 +263,9 @@ your Windows account; programs of other accounts on this computer are refused
 
 | Path | Content | Back it up? |
 |---|---|---|
-| `data/jobs.db` (+ `-wal`, `-shm`) | jobs, runs, scores, decisions, application statuses, caches, staging tables | yes — the one file that matters |
+| `data/jobs.db` (+ `-wal`, `-shm`) | jobs, runs, scores, application statuses, caches, staging tables | yes — the one file that matters |
 | `data/esco.db` | ESCO skill taxonomy (re-creatable) | optional |
-| `data/benchmarks/`, `data/lab/`, `data/lab.db` | evaluation datasets and lab state, if you use them | if you use them |
+| `data/backups/` | copies the app makes before upgrades, data migrations and cleanups | optional |
 | `config/*.local.yaml`, `.env` | your profile, secrets | yes, privately |
 | `logs/` | application, launcher and scanner logs | no |
 | `%USERPROFILE%\.cache\huggingface` | the embedding model | no (re-downloadable) |
@@ -274,7 +274,9 @@ SQLite runs in WAL mode: **stop the app before copying `data/jobs.db`**, or copy
 `jobs.db`, `jobs.db-wal` and `jobs.db-shm` together, or use
 `sqlite3 data/jobs.db ".backup backup.db"`. The schema is upgraded in place at startup
 by idempotent `ALTER TABLE ... ADD COLUMN` steps and one-time named migrations; there
-is no down-migration, so keep a backup before updating. Tests always use temporary
+is no down-migration, so keep a backup before updating. An older database also loses the tables
+of removed features (after a copy to `data/backups/`); Paramètres › Données then offers to compact
+the file and give that space back to the disk. Tests always use temporary
 databases and fail if they touch `data/` or `config/`.
 
 There is no in-app erase: to remove everything the app stored, stop it and delete the data folder.

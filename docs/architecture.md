@@ -48,9 +48,8 @@ snapshots, the disagreement/abstention engine and the Review page), the one-shot
 cleaned it, and the lab's active-strategy pointer were removed. Runs use `config/filters.yaml` and
 `config/scoring.yaml`; the offer page explains the score from the job and its stored score.
 
-The journal tables (`job_decisions`, `job_snapshots`, `strategy_versions`) are no longer written,
-and their retention purge went with them: an older database keeps the rows it holds, untouched, so
-`jobs.db` does not shrink. [ADR 0008](adr/0008-decision-journal.md) and
+The journal tables (`job_decisions`, `job_snapshots`, `strategy_versions`) are no longer written;
+an older database loses them at start (see [Database](#database)). [ADR 0008](adr/0008-decision-journal.md) and
 [ADR 0010](adr/0010-disagreement-and-abstention.md) are kept for history.
 
 ## Removed: feedback journal, outcome tracking, personalization
@@ -58,7 +57,7 @@ and their retention purge went with them: an older database keeps the rows it ho
 The feedback journal (`src/feedback/`, Save/Hide, answers, exposure log), outcome events
 (`src/outcomes/`) and the personalization stage (`src/personalization/`) were removed. Their
 tables (`feedback_events`, `exposure_log`, `outcome_events`, `job_feedback`) are no longer
-written; an older database keeps them untouched.
+written; an older database loses them at start (see [Database](#database)).
 [ADR 0009](adr/0009-feedback-journal.md) is kept for history.
 
 ## Removed: evaluation harness
@@ -73,7 +72,7 @@ Start Menu shortcut) and `docs/lab/` were removed. The synthetic offer files und
 
 The in-app erasure (`src/privacy/`: Paramètres › Effacer mon activité, `/api/privacy/erase`, the
 `/api/session` generation token and its `X-Erasure-Generation` header, the write lock while
-erasing) was removed. Its `app_state` and `erasure_jobs` tables stay on disk untouched. An erasure
+erasing) was removed. Its `app_state` and `erasure_jobs` tables are dropped from an older database at start. An erasure
 an older version left unfinished is set aside at start: its `ERASURE_PENDING` marker is renamed
 `ERASURE_PENDING.abandoned` and one warning is logged. `src/storage/data_classes.py` still maps
 where personal data lives. [ADR 0015](adr/0015-privacy-retention-and-erasure.md) is kept for history.
@@ -83,8 +82,7 @@ where personal data lives. [ADR 0015](adr/0015-privacy-retention-and-erasure.md)
 `src/skillgraph/graph.py` (`GET /api/skills/graph`, **Skills** page) is read-only analytics over the
 stored jobs (opened with a `mode=ro` connection) and the profile's `target_skills`: technologies tagged
 on jobs in a time window (restricted to the known-technology set of the IT preset —
-`requirements.technologies` in `config/presets/it.yaml` — the requirements gate and `GET /api/jobs/stats` use), their demand among *relevant* jobs (latest final score ≥ 0.65, or marked interested /
-acted on), co-occurrence edges, and gaps — unlisted skills ranked by relevant demand, each with its
+`requirements.technologies` in `config/presets/it.yaml` — the requirements gate and `GET /api/jobs/stats` use), their demand among *relevant* jobs (latest final score ≥ 0.65, or acted on), co-occurrence edges, and gaps — unlisted skills ranked by relevant demand, each with its
 evidence and the owned skills it co-occurs with. It never influences filtering, scoring or ranking,
 and returns its limits with every response (tag coverage, target ≠ proficiency, rejected postings
 not counted).
@@ -244,8 +242,14 @@ styling uses plain CSS custom properties, not a CSS framework.
 
 A single SQLite database, `data/jobs.db` (WAL mode, `synchronous=NORMAL`,
 `busy_timeout=5000ms`), holds jobs (+ FTS5 index), pipeline run history, per-run job
-scores, rejection records, source checkpoints, embedding caches, legacy personalization and feedback tables (no longer written),
-notification history (kept, no longer written since the Discord/n8n removal), the HelloWork staging tables, and the LinkedIn staging tables left by the removed scanner (no longer written). `data/esco.db` holds
+scores, rejection records, source checkpoints, embedding caches, schedules and the HelloWork staging tables.
+The tables of removed features (feedback, outcomes, personalization, erasure, the decision journal, the
+local AI, LinkedIn, self-monitoring, the Quality page; `REMOVED_FEATURE_TABLES` in
+`src/storage/migrations.py`) are dropped from an older database by the data migration
+`drop_removed_feature_tables`, after the copy to `data/backups/` every data migration of a database over
+200 MB gets (without room for it, the migration waits for a later start). The space they leave inside
+the file returns to the disk with a compaction: Paramètres › Données offers "Compacter la base" when
+no expired offer is old enough to remove. `data/esco.db` holds
 the ESCO taxonomy separately. There is no versioned migration framework: schema
 evolution uses idempotent `ALTER TABLE ADD COLUMN` checks plus a small ledger of
 one-time named data migrations already applied.
