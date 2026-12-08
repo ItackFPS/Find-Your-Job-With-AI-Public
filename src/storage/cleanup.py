@@ -52,7 +52,8 @@ def database_bytes(db_path: Path) -> int:
 
 
 def data_summary(db_path: Path, now: datetime | None = None) -> dict[str, Any]:
-    """Size, offers by status, and how many expired offers each age choice would remove."""
+    """Size, offers by status, how many expired offers each age choice would remove, and the
+    free space inside the file that a compaction would give back to the disk."""
     now = now or datetime.now(UTC)
     conn = sqlite3.connect(str(db_path))
     try:
@@ -62,6 +63,8 @@ def data_summary(db_path: Path, now: datetime | None = None) -> dict[str, Any]:
                                     ((now - timedelta(days=days)).isoformat(),)).fetchone()[0]
             for days in AGE_CHOICES
         }
+        # pages left free by deleted rows or dropped tables (drop_removed_feature_tables)
+        reclaimable = conn.execute("PRAGMA freelist_count").fetchone()[0] * conn.execute("PRAGMA page_size").fetchone()[0]
     finally:
         conn.close()
     backups_dir = db_path.parent / "backups"
@@ -70,6 +73,7 @@ def data_summary(db_path: Path, now: datetime | None = None) -> dict[str, Any]:
         "database_bytes": database_bytes(db_path),
         "offers": {"active": by_status.get("active", 0), "expired": by_status.get("expired", 0)},
         "removable_expired": removable,
+        "reclaimable_bytes": reclaimable,
         "backups": [{"name": b.name, "bytes": b.stat().st_size} for b in backups],
     }
 

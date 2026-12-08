@@ -98,6 +98,25 @@ def test_the_summary_counts_what_each_age_would_remove(tmp_path: Path) -> None:
         remove_expired(db, older_than_days=0, now=NOW)
 
 
+def test_free_space_left_by_a_dropped_table_is_reported_then_given_back(tmp_path: Path) -> None:
+    """With nothing to remove, the cleanup still compacts: the space of a dropped table (the
+    tables of removed features, src/storage/migrations.py) returns to the disk."""
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    conn = sqlite3.connect(str(db))
+    conn.execute("CREATE TABLE job_snapshots (payload TEXT)")
+    conn.executemany("INSERT INTO job_snapshots VALUES (?)", [("x" * 4000,)] * 500)
+    conn.commit()
+    conn.execute("DROP TABLE job_snapshots")
+    conn.commit()
+    conn.close()
+    assert data_summary(db, now=NOW)["reclaimable_bytes"] >= 1_000_000
+    result = remove_expired(db, older_than_days=180, now=NOW + timedelta(days=-150))
+    assert (result["removed"], result["compacted"]) == (0, True)
+    assert result["bytes_after"] < result["bytes_before"] - 1_000_000
+    assert data_summary(db, now=NOW)["reclaimable_bytes"] == 0
+
+
 class _Runner:
     def __init__(self, running: bool) -> None:
         self.running = running

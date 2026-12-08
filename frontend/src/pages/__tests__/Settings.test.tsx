@@ -98,6 +98,30 @@ describe('Settings', () => {
     expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
   })
 
+  it('offers to compact alone when nothing is to be removed but the file holds free space', async () => {
+    routes['GET /settings/data'] = {
+      database_bytes: 4.5 * 2 ** 30, offers: { active: 900, expired: 0 },
+      removable_expired: { '30': 0, '90': 0, '180': 0 }, reclaimable_bytes: 4 * 2 ** 30, backups: [], cleanup: { state: 'idle' },
+    }
+    renderPage()
+    const compact = await screen.findByRole('button', { name: 'Compacter la base (libère environ 4 Go)' })
+    await userEvent.click(compact)
+    expect(calls.some(c => c.url === '/settings/data/cleanup')).toBe(false)
+    const dialog = screen.getByRole('alertdialog', { name: /Confirmer le compactage/i })
+    expect(dialog).toHaveTextContent(/Aucune offre n'est supprimée/i)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Compacter' }))
+    expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
+  })
+
+  it('offers nothing when there is nothing to remove or compact', async () => {
+    routes['GET /settings/data'] = {
+      database_bytes: 2 ** 20, offers: { active: 9, expired: 0 },
+      removable_expired: { '30': 0, '90': 0, '180': 0 }, reclaimable_bytes: 4096, backups: [], cleanup: { state: 'idle' },
+    }
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Rien à supprimer' })).toBeDisabled()
+  })
+
   it('reports a section that cannot load', async () => {
     delete routes['GET /settings/data']
     renderPage()

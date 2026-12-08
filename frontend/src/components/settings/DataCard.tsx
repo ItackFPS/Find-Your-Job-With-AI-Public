@@ -10,6 +10,8 @@ import { useToast } from '../toastContext'
 import { DATA_QUERY_KEY } from './queryKeys'
 
 const AGES = ['30', '90', '180'] as const
+// With no offer to remove, compacting alone is offered once the file holds this much free space.
+const COMPACT_MIN_BYTES = 10 * 2 ** 20
 
 function size(bytes: number, locale: string): string {
   const gb = bytes / 2 ** 30
@@ -44,6 +46,8 @@ export function DataCard() {
   })
 
   const count = data?.removable_expired[age] ?? 0
+  const reclaimable = data?.reclaimable_bytes ?? 0
+  const compactOnly = count === 0 && reclaimable >= COMPACT_MIN_BYTES
   const cleanup = data?.cleanup
   const running = cleanup?.state === 'running'
 
@@ -72,14 +76,18 @@ export function DataCard() {
           <p style={{ margin: 0, fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{t('settings.data.keeps')}</p>
           {!confirming ? (
             <div>
-              <Button variant="secondary" disabled={running || count === 0} onClick={() => setConfirming(true)}>
-                {t('settings.data.remove', { count })}
+              <Button variant="secondary" disabled={running || (count === 0 && !compactOnly)} onClick={() => setConfirming(true)}>
+                {compactOnly
+                  ? t('settings.data.compact', { size: size(reclaimable, i18n.language) })
+                  : t('settings.data.remove', { count })}
               </Button>
             </div>
           ) : (
-            <div role="alertdialog" aria-label={t('settings.data.confirmTitle')} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
-              <span>{t('settings.data.confirm', { count })}</span>
-              <Button variant="danger" disabled={start.isPending} onClick={() => start.mutate()}>{t('settings.data.confirmYes')}</Button>
+            <div role="alertdialog" aria-label={t(compactOnly ? 'settings.data.compactTitle' : 'settings.data.confirmTitle')} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
+              <span>{compactOnly ? t('settings.data.compactConfirm') : t('settings.data.confirm', { count })}</span>
+              <Button variant={compactOnly ? 'primary' : 'danger'} disabled={start.isPending} onClick={() => start.mutate()}>
+                {t(compactOnly ? 'settings.data.compactYes' : 'settings.data.confirmYes')}
+              </Button>
               <Button variant="ghost" onClick={() => setConfirming(false)}>{t('settings.data.cancel')}</Button>
             </div>
           )}

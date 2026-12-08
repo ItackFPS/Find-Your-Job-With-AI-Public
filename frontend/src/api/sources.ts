@@ -66,6 +66,8 @@ export interface DataSettings {
   database_bytes: number
   offers: { active: number; expired: number }
   removable_expired: Record<'30' | '90' | '180', number>
+  // free space inside the file (dropped tables, deleted rows) that compacting gives back
+  reclaimable_bytes?: number
   backups: { name: string; bytes: number }[]
   cleanup: {
     state: 'idle' | 'running' | 'done' | 'failed'
