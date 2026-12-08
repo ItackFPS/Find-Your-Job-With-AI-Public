@@ -279,8 +279,7 @@ by idempotent `ALTER TABLE ... ADD COLUMN` steps and one-time named migrations; 
 is no down-migration, so keep a backup before updating. Tests always use temporary
 databases and fail if they touch `data/` or `config/`.
 
-**Paramètres › Effacer mon activité** deletes your activity and the database backups made before it;
-collected offers, your profile and your tracker (if kept) stay.
+There is no in-app erase: to remove everything the app stored, stop it and delete the data folder.
 
 ---
 

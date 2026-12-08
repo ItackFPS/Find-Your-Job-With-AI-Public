@@ -58,8 +58,17 @@ and their retention purge went with them: an older database keeps the rows it ho
 The feedback journal (`src/feedback/`, Save/Hide, answers, exposure log), outcome events
 (`src/outcomes/`) and the personalization stage (`src/personalization/`) were removed. Their
 tables (`feedback_events`, `exposure_log`, `outcome_events`, `job_feedback`) are no longer
-written; an older database keeps them untouched, and erasure still clears them.
+written; an older database keeps them untouched.
 [ADR 0009](adr/0009-feedback-journal.md) is kept for history.
+
+## Removed: Erase my activity
+
+The in-app erasure (`src/privacy/`: Paramètres › Effacer mon activité, `/api/privacy/erase`, the
+`/api/session` generation token and its `X-Erasure-Generation` header, the write lock while
+erasing) was removed. Its `app_state` and `erasure_jobs` tables stay on disk untouched. An erasure
+an older version left unfinished is set aside at start: its `ERASURE_PENDING` marker is renamed
+`ERASURE_PENDING.abandoned` and one warning is logged. `src/storage/data_classes.py` still maps
+where personal data lives. [ADR 0015](adr/0015-privacy-retention-and-erasure.md) is kept for history.
 
 ## Career Skill Graph
 
