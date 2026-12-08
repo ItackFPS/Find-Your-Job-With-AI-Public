@@ -183,8 +183,7 @@
       "profile": "Profil",
       "skills": "Compétences",
       "pipeline": "Recherches",
-      "label": "Navigation principale",
-      "settings": "Paramètres"
+      "label": "Navigation principale"
     },
     "backend": {
       "connected": "Serveur local connecté",
@@ -558,9 +557,6 @@
     }
   },
   "settings": {
-    "title": "Paramètres",
-    "subtitle": "Vos données sur cet ordinateur.",
-    "loadFailed": "Impossible de charger cette section. L'application est-elle toujours lancée ?",
     "sources": {
       "names": {
         "france-travail": "France Travail (API officielle)",
@@ -570,36 +566,6 @@
         "arbetsformedlingen": "Arbetsförmedlingen",
         "indeed": "Indeed",
         "hellowork": "HelloWork"
-      }
-    },
-    "data": {
-      "title": "Données",
-      "subtitle": "La place occupée par la base de données de l'application, et la suppression des offres clôturées depuis longtemps.",
-      "summary": "Base de données : {size} · {active, number} offres ouvertes · {expired, number} offres expirées",
-      "backups": "{count, plural, one {# copie de sécurité faite} other {# copies de sécurité faites}} avant des mises à jour ou des nettoyages de la base ({size}), dans le dossier backups.",
-      "olderThan": "Supprimer les offres expirées depuis plus de",
-      "days": "{count, plural, one {# jour} other {# jours}}",
-      "keeps": "Les offres sur lesquelles vous avez postulé ou fait un suivi sont toujours conservées.",
-      "remove": "{count, plural, =0 {Rien à supprimer} one {Supprimer # offre} other {Supprimer # offres}}",
-      "confirmTitle": "Confirmer la suppression",
-      "confirm": "{count, plural, one {Supprimer définitivement # offre expirée ?} other {Supprimer définitivement # offres expirées ?}} Cette action est irréversible.",
-      "confirmYes": "Supprimer",
-      "compact": "Compacter la base (libère environ {size})",
-      "compactTitle": "Confirmer le compactage",
-      "compactConfirm": "Compacter la base ? Aucune offre n'est supprimée ; cela peut prendre quelques minutes sur une grosse base.",
-      "compactYes": "Compacter",
-      "cancel": "Annuler",
-      "running": "Suppression et compactage en cours… cela peut prendre une minute sur une grosse base.",
-      "done": "{count, plural, one {# offre supprimée} other {# offres supprimées}}. Base de données : {before} → {after}.",
-      "doneBackup": "Une copie de sécurité a été faite avant : {name}.",
-      "failedRun": "Le nettoyage n'a pas abouti. Rien n'a été perdu ; réessayez plus tard.",
-      "failedBackup": "Rien n'a été supprimé : une copie de sécurité de la base n'a pas pu être faite avant. Libérez de l'espace disque et réessayez.",
-      "notCompacted": "La base n'a pas pu être compactée (espace disque insuffisant ?) : son fichier n'a pas encore diminué.",
-      "failed": "Impossible de lancer le nettoyage. Réessayez.",
-      "busy": {
-        "search_running": "Une recherche est en cours. Réessayez quand elle sera terminée.",
-        "scan_running": "Une analyse est en cours. Réessayez quand elle sera terminée.",
-        "cleanup_running": "Un nettoyage est déjà en cours."
       }
     }
   },
@@ -629,7 +595,6 @@
     "carried": "{count, plural, one {# offre de la liste vient} other {# offres de la liste viennent}} des recherches précédentes : leur source ne les a pas renvoyées cette fois.",
     "sourceOff": "{count, plural, one {# offre est masquée} other {# offres sont masquées}} parce que leur source est désactivée ({sources}).",
     "restored": "{count, plural, one {# offre réaffichée} other {# offres réaffichées}} : leur source vient d’être réactivée ({sources}). Elles gardent leur dernier score jusqu’à la prochaine recherche.",
-    "settings": "Paramètres",
     "expired": "{count, plural, one {# offre expirée n’est plus affichée} other {# offres expirées ne sont plus affichées}}{stale, plural, =0 {} one {, dont # non vue depuis 30 jours} other {, dont # non vues depuis 30 jours}}. Cochez « Inclure les offres expirées » pour les voir."
   }
 }

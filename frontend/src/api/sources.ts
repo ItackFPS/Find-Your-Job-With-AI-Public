@@ -60,26 +60,3 @@ export const getOnboarding = () =>
   api.get<OnboardingState>('/settings/onboarding').then(r => r.data)
 export const updateOnboarding = (changes: Partial<Pick<OnboardingState, 'step' | 'completed'>>) =>
   api.put<OnboardingState>('/settings/onboarding', changes).then(r => r.data)
-
-// Settings › Data (issue #86): database size and removing old expired offers.
-export interface DataSettings {
-  database_bytes: number
-  offers: { active: number; expired: number }
-  removable_expired: Record<'30' | '90' | '180', number>
-  // free space inside the file (dropped tables, deleted rows) that compacting gives back
-  reclaimable_bytes?: number
-  backups: { name: string; bytes: number }[]
-  cleanup: {
-    state: 'idle' | 'running' | 'done' | 'failed'
-    removed?: number
-    bytes_before?: number
-    bytes_after?: number
-    backup?: string | null
-    compacted?: boolean
-    error?: string
-  }
-}
-
-export const getDataSettings = () => api.get<DataSettings>('/settings/data').then(r => r.data)
-export const startDataCleanup = (olderThanDays: number) =>
-  api.post<DataSettings['cleanup']>('/settings/data/cleanup', { older_than_days: olderThanDays }).then(r => r.data)

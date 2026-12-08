@@ -1,4 +1,3 @@
 // React Query keys shared by the Settings cards (issue #82), kept apart so each card file
 // exports components only (fast refresh).
 export const ONBOARDING_QUERY_KEY = ['onboarding']
-export const DATA_QUERY_KEY = ['data-settings']

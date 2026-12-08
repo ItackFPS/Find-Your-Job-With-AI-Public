@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { ListStatus } from '../api/client'
 
@@ -65,8 +64,7 @@ export function ListStatusNotice({ status }: { status: ListStatus | null | undef
       )}
       {offTotal > 0 && (
         <p style={{ ...line, color: 'var(--color-muted)' }} data-testid="list-status-off">
-          {t('listStatus.sourceOff', { count: offTotal, sources: off.map(([name]) => name).join(', ') })}{' '}
-          <Link to="/settings" style={{ color: 'var(--color-accent)' }}>{t('listStatus.settings')}</Link>
+          {t('listStatus.sourceOff', { count: offTotal, sources: off.map(([name]) => name).join(', ') })}
         </p>
       )}
       {expired > 0 && (

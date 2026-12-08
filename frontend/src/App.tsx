@@ -7,7 +7,6 @@ import JobDetail from './pages/JobDetail'
 import Profile from './pages/Profile'
 import Pipeline from './pages/Pipeline'
 import Skills from './pages/Skills'
-import Settings from './pages/Settings'
 import Onboarding from './pages/Onboarding'
 import { ONBOARDING_QUERY_KEY } from './components/settings'
 import { getOnboarding } from './api/client'
@@ -37,7 +36,7 @@ export default function App() {
           <Route path="/review" element={<Navigate to="/" replace />} />
           <Route path="/skills" element={<Skills />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/settings" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
     </div>

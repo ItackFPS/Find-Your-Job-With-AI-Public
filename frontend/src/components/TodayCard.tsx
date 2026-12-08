@@ -61,7 +61,7 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
         )}
         {loginFailed.map(([name, reason]) => (
           <p key={name} style={{ ...line, color: 'var(--color-warning)' }} data-testid="login-failed-source">
-            <Link to="/settings" style={{ color: 'var(--color-warning)' }}>{t('dashboard.today.loginFailed', { name: sourceName(name) })}</Link>{' '}
+            {t('dashboard.today.loginFailed', { name: sourceName(name) })}{' '}
             <span style={{ color: 'var(--color-muted)' }}>
               {i18n.exists(`sourceStatus.reason.${reason}`) ? t(`sourceStatus.reason.${reason}`) : reason}
             </span>

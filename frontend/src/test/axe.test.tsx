@@ -13,10 +13,6 @@ vi.mock('axios', () => {
   const answer = async (url: string) => {
     const p = url.replace(/^\/api/, '').split('?')[0]
     if (p === '/settings/onboarding') return { data: { started: true, step: 0, completed: true } }
-    if (p === '/settings/data') return { data: {
-      database_bytes: 3.5 * 2 ** 30, offers: { active: 1200, expired: 340 },
-      removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
-    } }
     return { data: resolveFixture(p) ?? [] }
   }
   const client = { get: answer, post: answer, put: answer, patch: answer, delete: answer }
@@ -34,7 +30,7 @@ class FakeEventSource {
 
 beforeAll(() => { vi.stubGlobal('EventSource', FakeEventSource) })
 
-const PAGES = ['/', '/jobs', '/profile', '/skills', '/pipeline', '/settings']
+const PAGES = ['/', '/jobs', '/profile', '/skills', '/pipeline']
 const SERIOUS = new Set(['serious', 'critical'])
 
 describe('accessibility', () => {

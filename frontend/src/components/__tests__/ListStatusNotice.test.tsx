@@ -36,10 +36,10 @@ describe('ListStatusNotice', () => {
     expect(screen.getByTestId('list-status-kept')).toHaveTextContent('La dernière recherche a échoué')
   })
 
-  it('counts offers hidden by a source that is off and links to Settings', () => {
+  it('counts offers hidden by a source that is off, with no link to the removed Settings page', () => {
     show({ ...base, source_off: { indeed: 5, workingnomads: 1 } })
     expect(screen.getByTestId('list-status-off')).toHaveTextContent('6 offres sont masquées parce que leur source est désactivée (indeed, workingnomads)')
-    expect(screen.getByRole('link', { name: 'Paramètres' })).toHaveAttribute('href', '/settings')
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('says which offers came back with their source, before any new search', () => {

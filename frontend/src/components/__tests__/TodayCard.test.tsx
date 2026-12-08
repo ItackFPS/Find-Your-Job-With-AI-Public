@@ -128,7 +128,7 @@ describe('TodayCard', () => {
     const row = await screen.findByTestId('login-failed-source')
     expect(row).toHaveTextContent('France Travail (API officielle) a été ignoré : sa connexion a échoué.')
     expect(row).toHaveTextContent(/a refusé les identifiants de l’API \(invalid_client\)/)
-    expect(screen.getByRole('link', { name: /a été ignoré : sa connexion a échoué\./ })).toHaveAttribute('href', '/settings')
+    expect(screen.queryByRole('link', { name: /a été ignoré : sa connexion a échoué\./ })).toBeNull()   // no Settings page
   })
 
   it('shows no next-search line, even when the API would offer one (issue #344)', async () => {
