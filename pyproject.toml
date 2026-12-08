@@ -22,11 +22,9 @@ classifiers = [
 
 dependencies = [
     "httpx>=0.25.0,<1.0.0",
-    "feedparser>=6.0.0,<7.0.0",
     "beautifulsoup4>=4.12.0,<5.0.0",
     "requests>=2.31.0,<3.0.0",
     "pydantic>=2.0.0,<3.0.0",
-    "pydantic-settings>=2.0.0,<3.0.0",
     "pyyaml>=6.0",
     # Embeddings: the model's ONNX export on ONNX Runtime, no PyTorch (src/embeddings/).
     "onnxruntime>=1.20.0,<2.0.0",
@@ -105,12 +103,6 @@ ignore_missing_imports = true
 # Linux (Windows-only dependencies of src/launcher/tray.py).
 [[tool.mypy.overrides]]
 module = ["pystray.*", "PIL.*", "webview.*"]
-ignore_missing_imports = true
-
-# feedparser ships no py.typed marker / stubs either. Used only in
-# src/collectors/remote.py to parse RSS feeds.
-[[tool.mypy.overrides]]
-module = "feedparser.*"
 ignore_missing_imports = true
 
 # python-jobspy and its transitive dependency pandas ship no py.typed markers.
