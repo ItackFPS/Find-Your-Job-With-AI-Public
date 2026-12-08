@@ -149,14 +149,13 @@ $RoboArgs = @((Join-Path $PythonHome "Lib"), (Join-Path $Runtime "Lib"), "/E", "
 if ($LASTEXITCODE -ge 8) { Fail "copying the standard library failed (robocopy $LASTEXITCODE)" }
 Get-ChildItem (Join-Path $Runtime "DLLs") -Include "_tkinter*", "tcl*", "tk*" -Recurse | Remove-Item -Force
 New-Item -ItemType Directory -Force (Join-Path $Runtime "Lib\site-packages") | Out-Null
-# A ._pth file makes this interpreter ignore PYTHONPATH/PYTHONHOME and the user's site-packages,
-# and puts the application folder (..) on sys.path: the installed app never sees another Python.
-$Pth = "python{0}{1}._pth" -f $PyInfo[0].Split(".")[0], $PyInfo[0].Split(".")[1]
-Set-Content -Encoding ascii (Join-Path $Runtime $Pth) "Lib`r`nDLLs`r`n..`r`nimport site"
 $RuntimePython = Join-Path $Runtime "python.exe"
 
 Step "Installing the runtime dependencies (packaging/windows/requirements.txt)"
 $Requirements = Join-Path $Export "packaging\windows\requirements.txt"
+# No user site-packages while installing. The ._pth file is written only afterwards: it would also
+# hide pip's isolated build environment, and building proxy_tools (below) would fail.
+$env:PYTHONNOUSERSITE = "1"
 Invoke-Checked $RuntimePython @("-m", "ensurepip", "--default-pip") "ensurepip"
 # Wheels only, with one exception: proxy_tools (MIT, one pure-Python module, a pywebview dependency)
 # is published as a source archive only, so its pinned version is built here. Every file must match
@@ -171,6 +170,11 @@ foreach ($leftover in "Scripts") {
     $p = Join-Path $Runtime $leftover
     if (Test-Path $p) { Remove-Item -Recurse -Force $p }
 }
+Remove-Item Env:PYTHONNOUSERSITE -ErrorAction SilentlyContinue
+# A ._pth file makes this interpreter ignore PYTHONPATH/PYTHONHOME and the user's site-packages,
+# and puts the application folder (..) on sys.path: the installed app never sees another Python.
+$Pth = "python{0}{1}._pth" -f $PyInfo[0].Split(".")[0], $PyInfo[0].Split(".")[1]
+Set-Content -Encoding ascii (Join-Path $Runtime $Pth) "Lib`r`nDLLs`r`n..`r`nimport site"
 
 # -- checks -------------------------------------------------------------------------------------------
 
