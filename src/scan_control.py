@@ -87,12 +87,6 @@ class RateLimited(RuntimeError):
     """The source answered 429: the scan must stop now and resume after a cooldown."""
 
 
-def is_rate_limit_message(message: str) -> bool:
-    """Whether a scraper's error text reports an HTTP 429 from the source."""
-    text = message.lower()
-    return "429" in text or "too many requests" in text
-
-
 def rate_limit_cooldown(strikes: int) -> timedelta:
     """Cooldown after the ``strikes``-th consecutive rate-limited attempt (1-based)."""
     cooldown: timedelta = min(RATE_LIMIT_BASE_COOLDOWN * (2 ** max(0, strikes - 1)), RATE_LIMIT_MAX_COOLDOWN)

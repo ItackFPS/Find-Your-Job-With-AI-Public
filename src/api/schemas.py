@@ -437,16 +437,3 @@ class DashboardOut(BaseModel):
     total_jobs_in_db: int = 0
     is_running: bool = False
     current_run_id: str | None = None
-
-
-# ---------------------------------------------------------------------------
-# Collectors
-# ---------------------------------------------------------------------------
-
-class CollectorOut(BaseModel):
-    name: str
-    type: str
-    active: bool
-    domain: str | None = None
-    last_run_stats: SourceStats | None = None
-    last_run_at: str | None = None

@@ -369,31 +369,6 @@ class RunStorage:
             return run
         return None
 
-    def get_current_running_run(self) -> dict[str, Any] | None:
-        conn = self._get_conn()
-        row = conn.execute(
-            "SELECT * FROM pipeline_runs WHERE status = 'running' ORDER BY started_at DESC LIMIT 1"
-        ).fetchone()
-        if row is None:
-            return None
-        return _parse_run_row(dict(row))
-
-    def get_previous_completed_run(self, current_run_id: str) -> dict[str, Any] | None:
-        """Return the most recent completed run that started before current_run_id."""
-        conn = self._get_conn()
-        current = conn.execute(
-            "SELECT started_at FROM pipeline_runs WHERE id = ?", (current_run_id,)
-        ).fetchone()
-        if current is None:
-            return None
-        row = conn.execute(
-            """SELECT * FROM pipeline_runs
-               WHERE status = 'completed' AND started_at < ? AND id != ?
-               ORDER BY started_at DESC LIMIT 1""",
-            (current["started_at"], current_run_id),
-        ).fetchone()
-        return _parse_run_row(dict(row)) if row else None
-
     # -- job_scores CRUD ------------------------------------------------------
 
     def store_job_scores(self, run_id: str, scores: list[dict[str, Any]]) -> None:
@@ -434,29 +409,6 @@ class RunStorage:
         d = dict(row)
         d["score_breakdown"] = json.loads(d.pop("score_breakdown_json", "{}"))
         return d
-
-    def get_scores_for_run(self, run_id: str, job_ids: list[str]) -> dict[str, dict[str, Any]]:
-        """Return score rows from a specific completed run for the given job IDs.
-
-        Unlike get_latest_scores_for_jobs(), this is scoped to one run — preventing
-        partial scores from a concurrent in-progress run from leaking in.
-        Returns a dict mapping job_id → score row.
-        """
-        if not job_ids:
-            return {}
-        conn = self._get_conn()
-        placeholders = ",".join("?" * len(job_ids))
-        rows = conn.execute(
-            f"""SELECT * FROM job_scores
-                WHERE run_id = ? AND job_id IN ({placeholders})""",
-            [run_id, *job_ids],
-        ).fetchall()
-        result: dict[str, dict[str, Any]] = {}
-        for row in rows:
-            d = dict(row)
-            d["score_breakdown"] = json.loads(d.pop("score_breakdown_json", "{}"))
-            result[d["job_id"]] = d
-        return result
 
     def get_scores_for_list(self, job_ids: list[str], run_id: str | None) -> dict[str, dict[str, Any]]:
         """The score row a list shows for each job (issue #253): the one of ``run_id`` (the visible

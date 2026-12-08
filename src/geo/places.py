@@ -293,11 +293,6 @@ def search_communes(query: str, limit: int = 10) -> list[Place]:
     return [_commune_place(c) for c in matches[:limit]]
 
 
-def commune_by_insee(insee: str) -> Place | None:
-    c = _idx().by_insee.get(insee)
-    return _commune_place(c) if c is not None else None
-
-
 def department_name(code: str) -> str | None:
     return _idx().dept_name.get(code)
 

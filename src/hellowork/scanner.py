@@ -85,10 +85,6 @@ class HelloWorkScanner:
         with self._scan_lock:
             return self._current_scan_id is not None
 
-    def current_scan_id(self) -> str | None:
-        with self._scan_lock:
-            return self._current_scan_id
-
     def last_scan_completed(self) -> bool:
         """Whether the most recently finished run_scan() genuinely completed.
 
@@ -154,9 +150,6 @@ class HelloWorkScanner:
         if self.is_scanning():
             return None
         return interrupted_checkpoint_id(self.staging.get_scan_checkpoint())
-
-    def has_interrupted_checkpoint(self) -> bool:
-        return self.interrupted_checkpoint_id() is not None
 
     def progress(self) -> dict[str, Any] | None:
         """Durable progress from the checkpoint, or None when there is none.

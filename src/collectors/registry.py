@@ -60,12 +60,6 @@ class CollectorRegistry:
         self._collectors[name] = collector_class
         logger.info("Registered collector '%s'", name)
 
-    def unregister(self, name: str) -> None:
-        """Unregister a collector by name."""
-        if name in self._collectors:
-            del self._collectors[name]
-            logger.info("Unregistered collector '%s'", name)
-
     def get_collector_class(self, name: str) -> type[BaseCollector]:
         """Get the collector class for a given source name."""
         if name not in self._collectors:

@@ -26,36 +26,11 @@ from src.models.job import Job
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class EmbeddingResult:
-    """Result of embedding a text string."""
-    id: str
-    text: str
-    vector: list[float]
-
-
 @dataclass
 class BatchEmbeddingResult:
     """Result of embedding multiple texts."""
     ids: list[str]
     vectors: list[list[float]]
-
-
-@dataclass(frozen=True)
-class SemanticMatchResult:
-    """Result of computing semantic similarity between two texts."""
-    query_id: str
-    candidate_id: str
-    similarity_score: float  # Cosine similarity, normalized to [0, 1]
-
-
-@dataclass
-class SemanticCandidateResult:
-    """Enriched job with semantic features for ranking."""
-    job: Job
-    job_embedding: list[float]
-    profile_embedding: list[float]
-    semantic_score: float  # Normalized cosine similarity
 
 
 class EmbeddingCache:
@@ -265,42 +240,6 @@ class EmbeddingService:
         # Clamp to [0, 1] due to floating-point imprecision
         return max(0.0, min(1.0, similarity))
 
-    def compute_similarity(
-        self,
-        query_embedding: list[float],
-        candidate_embeddings: list[list[float]],
-        query_id: str = "query",
-        candidate_ids: list[str] | None = None,
-    ) -> list[SemanticMatchResult]:
-        """Compute similarity between a query embedding and multiple candidate embeddings.
-
-        Args:
-            query_embedding: The query vector to compare against.
-            candidate_embeddings: List of candidate vectors to compare with.
-            query_id: Identifier for the query (constant across all results,
-                since there is only one query). Fix #4: previously this was
-                built as f"query_{i}" inside the candidate loop, so it
-                incorrectly changed per candidate instead of staying fixed.
-            candidate_ids: Optional identifiers for each candidate, same
-                length as candidate_embeddings. Defaults to positional indices.
-
-        Returns:
-            List of SemanticMatchResult objects, one per candidate.
-        """
-        if candidate_ids is not None and len(candidate_ids) != len(candidate_embeddings):
-            raise ValueError("candidate_ids must be the same length as candidate_embeddings")
-
-        results = []
-        for i, cand_vec in enumerate(candidate_embeddings):
-            sim = self.cosine_similarity(query_embedding, cand_vec)
-            cand_id = candidate_ids[i] if candidate_ids is not None else f"cand_{i}"
-            results.append(SemanticMatchResult(
-                query_id=query_id,
-                candidate_id=cand_id,
-                similarity_score=sim,
-            ))
-        return results
-
     def compute_semantic_score(
         self,
         job_text: str,
@@ -353,26 +292,6 @@ class EmbeddingService:
             return 0.0
 
         return self.compute_semantic_score(job_text, profile_embedding)
-
-    def compute_job_semantic_scores(
-        self,
-        jobs: list[Job],
-        profile_embedding: list[float],
-    ) -> list[tuple[Job, float]]:
-        """Compute semantic scores for a batch of jobs against a profile.
-
-        Args:
-            jobs: List of jobs to score.
-            profile_embedding: Pre-computed embedding for the candidate profile.
-
-        Returns:
-            List of (job, semantic_score) tuples.
-        """
-        results = []
-        for job in jobs:
-            score = self.compute_job_semantic_score(job, profile_embedding)
-            results.append((job, score))
-        return results
 
     # -- Helpers --------------------------------------------------------------
 

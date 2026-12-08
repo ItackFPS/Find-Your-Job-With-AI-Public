@@ -19,19 +19,3 @@ class ScheduleDefinition:
     created_at: str             # ISO UTC
     updated_at: str             # ISO UTC
 
-
-@dataclass
-class ScheduleExecution:
-    """What actually happened for one scheduled run."""
-
-    id: str                             # UUID
-    definition_id: str                  # FK → ScheduleDefinition.id
-    trigger: str                        # "manual" | "resume" | "after_scan" | "with_search"
-                                        # (older rows: "startup" | "scheduled")
-    status: str                         # "running" | "completed" | "failed"
-    attempt: int                        # 1-based retry counter
-    started_at: str                     # ISO UTC
-    finished_at: str | None = None      # ISO UTC
-    duration_seconds: float | None = None
-    error: str | None = None
-    run_ref: str | None = None          # scan_id or pipeline run_id

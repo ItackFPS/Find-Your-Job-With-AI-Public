@@ -93,9 +93,6 @@ class SourceRegistry:
     def get_source(self, name: str) -> dict | None:
         return self._sources.get(name)
 
-    def add_source(self, source: dict) -> None:
-        self._sources[source["name"]] = source
-
     @property
     def all_sources(self) -> list[dict]:
         return list(self._sources.values())
