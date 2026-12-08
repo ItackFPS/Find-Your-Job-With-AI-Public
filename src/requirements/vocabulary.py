@@ -17,7 +17,9 @@ from dataclasses import dataclass, field
 from typing import Any, Iterable
 
 def _norm(text: str) -> str:
-    """Lowercase + strip diacritics."""
+    """Lowercase + strip diacritics (ASCII text has none: same result as the full fold)."""
+    if text.isascii():
+        return text.lower()
     nfd = unicodedata.normalize("NFD", text)
     return "".join(c for c in nfd if unicodedata.category(c) != "Mn").lower()
 

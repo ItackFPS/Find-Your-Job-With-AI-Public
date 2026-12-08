@@ -357,6 +357,18 @@ def _build_description_pattern(keywords: list[str]) -> "re.Pattern[str] | None":
     """
     if not keywords:
         return None
+    return _compiled_description_pattern(tuple(keywords))
+
+
+@lru_cache(maxsize=16384)
+def _word_pattern(term: str) -> "re.Pattern[str]":
+    """``term`` guarded by non-alphanumeric neighbours, compiled once per term."""
+    return re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])")
+
+
+@lru_cache(maxsize=256)
+def _compiled_description_pattern(keywords: tuple[str, ...]) -> "re.Pattern[str] | None":
+    """The keyword lists are the same for every offer of a run: compile each list once."""
     parts = [r"(?<![a-z0-9])" + re.escape(kw) + r"(?![a-z0-9])" for kw in keywords]
     try:
         return re.compile("|".join(parts))
@@ -534,8 +546,7 @@ def matches_seniority(job: Job, config: dict[str, Any]) -> bool:
     # Exclusion check with word-boundary guards.
     for keyword in exclude:
         kw_norm = _normalize(keyword)
-        pattern = r"(?<![a-z0-9])" + re.escape(kw_norm) + r"(?![a-z0-9])"
-        if re.search(pattern, job_title_norm):
+        if _word_pattern(kw_norm).search(job_title_norm):
             return False
 
     # Inclusion check (backward-compatible: only applied when list is non-empty).

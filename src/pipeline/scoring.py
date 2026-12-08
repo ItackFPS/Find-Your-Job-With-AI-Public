@@ -359,8 +359,7 @@ def _domain_keyword_matches(kw_norm: str, text_norm: str) -> bool:
             start = idx + 1
 
     if kw_norm in _STRICT_BOUNDARY_DOMAIN_TERMS:
-        pattern = r"(?<![a-z0-9])" + re.escape(kw_norm) + r"(?![a-z0-9])"
-        return re.search(pattern, text_norm) is not None
+        return _word_pattern(kw_norm).search(text_norm) is not None
 
     return kw_norm in text_norm
 
@@ -374,9 +373,34 @@ _DESCRIPTION_WINDOW = 12_000
 
 
 def _norm_text(text: str) -> str:
-    """Lowercase and strip diacritical marks."""
+    """Lowercase and strip diacritical marks.
+
+    ASCII text has no mark to strip; short strings (keywords, titles, skills: the same few
+    hundred come back for every offer) are cached. Both give exactly the full fold's result."""
+    if text.isascii():
+        return text.lower()
+    if len(text) <= _CACHED_TEXT_MAX:
+        return _fold_cached(text)
+    return _fold(text)
+
+
+_CACHED_TEXT_MAX = 200
+
+
+def _fold(text: str) -> str:
     nfd = unicodedata.normalize("NFD", text)
     return "".join(c for c in nfd if unicodedata.category(c) != "Mn").lower()
+
+
+@lru_cache(maxsize=16384)
+def _fold_cached(text: str) -> str:
+    return _fold(text)
+
+
+@lru_cache(maxsize=16384)
+def _word_pattern(term: str) -> "re.Pattern[str]":
+    """``term`` guarded by non-alphanumeric neighbours, compiled once per term."""
+    return re.compile(r"(?<![a-z0-9])" + re.escape(term) + r"(?![a-z0-9])")
 
 
 # Word-boundary-guarded pattern per indicator, precompiled once. A bare
@@ -1192,7 +1216,7 @@ def _score_domain_relevance(
     if off_domain_kws and title_norm:
         for kw in off_domain_kws:
             kw_norm = _norm_text(kw)
-            if re.search(r"(?<![a-z0-9])" + re.escape(kw_norm) + r"(?![a-z0-9])", title_norm):
+            if _word_pattern(kw_norm).search(title_norm):
                 return 0.05
 
     domain_title_kws = _get_keywords(config, "scoring.domain_relevance.domain_title_keywords")
@@ -1675,16 +1699,14 @@ def _score_skills_match(
 
         # 1. Title: match raw form (word-boundary guard prevents substrings).
         if title_norm:
-            raw_pattern = r"(?<![a-z0-9])" + re.escape(skill_norm) + r"(?![a-z0-9])"
-            if re.search(raw_pattern, title_norm):
+            if _word_pattern(skill_norm).search(title_norm):
                 matched = True
 
         # 2. Description/skills list: match expanded canonical forms to avoid
         #    French prose false-positives ("j'ai" ≠ AI, "agit" ≠ git).
         if not matched and desc_norm:
             for form in _expand_skill(skill, config):
-                form_pattern = r"(?<![a-z0-9])" + re.escape(form) + r"(?![a-z0-9])"
-                if re.search(form_pattern, desc_norm):
+                if _word_pattern(form).search(desc_norm):
                     matched = True
                     break
 
@@ -1752,9 +1774,9 @@ def _has_domain_vocabulary_hit(
         term_norm = _norm_text(term.strip())
         if not term_norm:
             continue
-        pattern = r"(?<![a-z0-9])" + re.escape(term_norm) + r"(?![a-z0-9])"
-        if title_norm and re.search(pattern, title_norm):
+        pattern = _word_pattern(term_norm)
+        if title_norm and pattern.search(title_norm):
             return True
-        if desc_norm and re.search(pattern, desc_norm):
+        if desc_norm and pattern.search(desc_norm):
             return True
     return False
