@@ -195,16 +195,17 @@ def test_instance_lock_roundtrip_is_private(tmp_path):
     settings = Settings(root=tmp_path)
     inst = core.Instance(pid=1, created=2, port=51234, instance_token="secret-token",
                          install_path=str(tmp_path), version="1.0.0")
+    leftover = settings.state_dir / "api-port.json"        # written by older versions only
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_text('{"pid": 1, "port": 51234}', encoding="utf-8")
     inst.save(settings)
     assert core.Instance.load(settings.instance_file) == inst
-    assert json.loads(settings.port_file.read_text()) == {"pid": 1, "port": 51234}
-    assert "secret-token" not in settings.port_file.read_text()
     if IS_WINDOWS:
         assert _owner_only(settings.instance_file)
     else:
         assert settings.instance_file.stat().st_mode & 0o077 == 0
     core.Instance.remove(settings)
-    assert not settings.instance_file.exists() and not settings.port_file.exists()
+    assert not settings.instance_file.exists() and not leftover.exists()
 
 
 # -- prerequisites and commands ------------------------------------------------------------
@@ -445,7 +446,8 @@ def test_launcher_starts_owns_and_stops_backend(tmp_path, monkeypatch):
     assert not process_alive(int(seen["pid"]), None)          # stopped with the launcher
     assert core.probe_backend(port, timeout_s=0.5) is Backend.FREE
     assert not launcher.s.state_file.exists()
-    assert not launcher.s.instance_file.exists() and not launcher.s.port_file.exists()
+    assert not launcher.s.instance_file.exists()
+    assert not (launcher.s.state_dir / "api-port.json").exists()
 
 
 def _until_ready(launcher: run.Launcher, then=None) -> threading.Thread:
@@ -472,11 +474,11 @@ def test_launcher_picks_a_free_port_when_none_is_fixed(tmp_path, monkeypatch):
 
     def look() -> None:
         seen["url"] = launcher.backend_url
-        seen["port_file"] = json.loads(launcher.s.port_file.read_text())
+        seen["instance"] = core.Instance.load(launcher.s.instance_file)
 
     _until_ready(launcher, look)
     assert launcher.run() == 0
-    port = seen["port_file"]["port"]  # type: ignore[index]
+    port = seen["instance"].port  # type: ignore[union-attr]
     assert seen["url"] == f"http://127.0.0.1:{port}" and port != core.DEFAULT_BACKEND_PORT
 
 
