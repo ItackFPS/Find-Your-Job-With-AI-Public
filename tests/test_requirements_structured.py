@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from src.evaluation.extractor_agreement import extractor_agreement
-from src.models.job import Job
 from src.requirements.structured import (
     parse_education_level, parse_experience_years, parse_salary_label, structured_evidence,
 )
-from src.storage.sqlite import Storage
 
 
 def _ft(**fields) -> dict:
@@ -62,56 +59,15 @@ def test_other_sources_have_no_structured_evidence():
     assert structured_evidence("france-travail", None) is None
 
 
-def _db(tmp_path, jobs):
-    path = tmp_path / "jobs.db"
-    st = Storage(db_path=str(path))
-    st.init_db()
-    for job in jobs:
-        st.upsert_job(job)
-    return path
-
-
-def _job(i, desc, **ft):
-    return Job(id=f"j{i}", source="france-travail", source_job_id=str(i), title="Développeur", description=desc,
-               raw_payload=_ft(**ft))
-
-
-def test_agreement_report_against_structured_fields(tmp_path):
-    jobs = [
-        _job(1, "Expérience de 3 ans minimum exigée.", romeCode="M1805", experienceExige="E", experienceLibelle="3 An(s)"),
-        _job(2, "Vous avez au moins 5 ans d'expérience.", romeCode="M1805", experienceExige="E", experienceLibelle="2 An(s)"),
-        _job(3, "Rejoignez une équipe.", romeCode="M1805", experienceExige="E", experienceLibelle="2 An(s)"),
-        _job(4, "Rejoignez une équipe.", experienceExige="D", experienceLibelle="Débutant accepté",
-             formations=[{"niveauLibelle": "Bac+5 et plus ou équivalents", "exigence": "E"}]),
-        Job(id="other", source="linkedin", title="Dev", description="5 ans d'expérience"),
-    ]
-    r = extractor_agreement(_db(tmp_path, jobs))
-    assert r["status"] == "measured" and r["offers"] == 4
-    assert (r["rome_coverage"]["k"], r["rome_coverage"]["n"]) == (3, 4)
-    e = r["experience"]
-    assert (e["recall"]["k"], e["recall"]["n"]) == (2, 3)          # job 3 states 2 years, extractor silent
-    assert (e["precision"]["k"], e["precision"]["n"]) == (1, 2)    # 5 extracted vs 2 stated disagrees
-    assert e["disagreement"]["value"] == pytest.approx(0.5)
-    assert (r["education"]["recall"]["n"]) == 1
-
-
-def test_agreement_report_without_france_travail_offers(tmp_path):
-    r = extractor_agreement(_db(tmp_path, [Job(id="a", source="linkedin", title="t")]))
-    assert r["status"] == "no_france_travail_offers" and r["rome_coverage"]["value"] is None
-
-
-
-
 def test_the_constants_name_the_stored_france_travail_source():
     """P-019: offers are stored under the source NAME of sources.yaml ("france-travail"), not the
     collector type ("france_travail"); with the type, structured evidence and the API/web coverage
     found no offer at all."""
     import yaml
 
-    from src.evaluation.coverage import API_SOURCE
     from src.requirements.structured import FRANCE_TRAVAIL
 
     sources = yaml.safe_load(open("config/sources.yaml", encoding="utf-8"))["sources"]
     api = next(s for s in sources if s["type"] == "france_travail")
-    assert FRANCE_TRAVAIL == API_SOURCE == api["name"] == "france-travail"
+    assert FRANCE_TRAVAIL == api["name"] == "france-travail"
     assert structured_evidence("france-travail", _ft(experienceExige="E", experienceLibelle="3 An(s)")) is not None

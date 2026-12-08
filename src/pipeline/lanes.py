@@ -6,8 +6,7 @@ enters the main list. The best of them (final score >= ``score_floor``, ``domain
 never notifies. The others stay stored and journaled as ``below_threshold``: not shown, never
 discarded. Offers without a weak flag keep today's main list.
 
-The parameters are the pre-registered values (docs/lab/preregistered/2026-11-05-ad2-weak-evidence.json),
-read from ``scoring.yaml`` ``scoring.weak_evidence``; they are not approved values.
+The parameters are read from ``scoring.yaml`` ``scoring.weak_evidence``.
 """
 
 from __future__ import annotations

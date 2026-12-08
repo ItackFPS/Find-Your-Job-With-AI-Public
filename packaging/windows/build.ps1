@@ -6,8 +6,8 @@
     1. Exports the committed tree of -Revision (default HEAD) with "git archive": nothing
        untracked or ignored (data/, .env, *.local.yaml, logs/) can reach the package.
     2. Builds the dashboard (npm ci + npm run build) in that export.
-    3. Stages the application: code, default config, prebuilt dashboard, the synthetic
-       evaluation fixtures the self-check uses, docs, and a private Python runtime
+    3. Stages the application: code, default config, prebuilt dashboard, docs, and a private
+       Python runtime
        copied from a python.org CPython 3.12 x64 installation, with the pinned runtime
        dependencies (packaging/windows/requirements.txt) installed into it.
     4. Checks the stage (no secrets, databases or personal files; imports work from
@@ -132,12 +132,6 @@ foreach ($item in $Items) {
 Copy-Item -Recurse -Force (Join-Path $Export "config") (Join-Path $Stage "config_defaults")
 New-Item -ItemType Directory -Force (Join-Path $Stage "frontend") | Out-Null
 Copy-Item -Recurse -Force (Join-Path $Export "frontend\dist") (Join-Path $Stage "frontend\dist")
-# The self-check's committed benchmark and its recorded baseline (src/evaluation/__main__.py).
-$Fixtures = Join-Path $Export "tests\fixtures\evaluation"
-if (Test-Path $Fixtures) {
-    New-Item -ItemType Directory -Force (Join-Path $Stage "tests\fixtures") | Out-Null
-    Copy-Item -Recurse -Force $Fixtures (Join-Path $Stage "tests\fixtures\evaluation")
-}
 Copy-Item -Force (Join-Path $PSScriptRoot "FindYourJob.ico") (Join-Path $Stage "FindYourJob.ico")
 
 # -- private Python runtime ---------------------------------------------------------------------------

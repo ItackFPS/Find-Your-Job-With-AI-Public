@@ -162,12 +162,11 @@ def test_bytecode_does_not_record_the_build_checkout(tmp_path):
     assert find_build_path.main(["x", str(tmp_path), checkout, stage, profile]) == 1
 
 
-def test_build_ships_what_the_self_check_reads():
-    from src.evaluation.__main__ import DEFAULT_SELF_CHECK
-
-    for path in DEFAULT_SELF_CHECK:
-        assert path.relative_to(ROOT).parts[:3] == ("tests", "fixtures", "evaluation")
-    assert "tests\\fixtures\\evaluation" in BUILD
+def test_the_removed_self_check_is_not_shipped_and_its_shortcut_goes_on_upgrade():
+    assert "tests\\fixtures\\evaluation" not in BUILD
+    assert not [ln for ln in _section("Icons") if "self-check" in ln]
+    deleted = " ".join(_section("InstallDelete"))
+    assert "self-check.lnk" in deleted and '{app}\\tests"' in deleted
 
 
 def test_runtime_requirements_pin_every_declared_dependency():
@@ -274,9 +273,3 @@ def test_a_checkout_is_not_mistaken_for_an_installed_copy(tmp_path, monkeypatch)
     monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "python312"))
     assert not core.bundled_runtime(tmp_path)
     assert "venv" not in _checks(tmp_path)  # inside a venv: no warning either
-
-
-def test_self_check_shortcut_runs_the_bundled_python_in_a_window_that_stays_open():
-    (line,) = [ln for ln in _section("Icons") if "self-check" in ln]
-    assert 'Filename: "{cmd}"' in line and "/k " in line
-    assert r"{app}\runtime\python.exe" in line and "-m src.evaluation self-check" in line

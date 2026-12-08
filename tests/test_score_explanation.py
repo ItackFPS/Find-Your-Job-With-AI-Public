@@ -2,57 +2,16 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 import pytest
 
-from src.evaluation.dataset import load_dataset
-from src.evaluation.models import StrategyRef
-from src.evaluation.runner import frozen_clock, run_decisions
 from src.models.job import Job
-from src.pipeline.filter import load_filters, load_profile
 from src.pipeline.scoring import (
-    _apply_weights, _compute_factors, _is_top_preferred_location, _location_bonus, build_scoring_config, explain_score,
-    load_scoring_config, score_job, score_jobs_with_breakdown,
+    explain_score,
+    score_job,
 )
 from src.requirements.models import GateResult
 
-ROOT = Path(__file__).resolve().parents[1]
-DS = ROOT / "tests" / "fixtures" / "evaluation" / "datasets" / "synthetic-ai-filter-50"
-
-
-@pytest.fixture(scope="module")
-def world():
-    ds = load_dataset(DS)
-    profile = load_profile(str(DS / "profile.yaml"))
-    cfg = build_scoring_config(
-        load_scoring_config(str(ROOT / "config" / "scoring.yaml")), profile,
-        load_filters(str(ROOT / "config" / "filters.yaml")), esco_synonyms={})
-    import datetime as dt
-
-    with frozen_clock(dt.datetime.fromisoformat(ds.manifest.as_of)):
-        decisions, _t, extras = run_decisions(ds, StrategyRef(config_dir=str(ROOT / "config")), ds.build_jobs())
-    accepted = [j for j in extras["passing_jobs"] if extras["gate_results"][j.id].passes]
-    scored = {j.id: (s, f) for j, s, f in score_jobs_with_breakdown(accepted, cfg, gate_results=extras["gate_results"])}
-    return {"cfg": cfg, "jobs": accepted, "gate": extras["gate_results"], "scored": scored}
-
-
-def test_explanation_equals_the_production_score_for_every_accepted_job(world):
-    assert len(world["jobs"]) > 10
-    for job in world["jobs"]:
-        gate = world["gate"][job.id]
-        e = explain_score(job, world["cfg"], gate)
-        prod_score, prod_factors = world["scored"][job.id]
-        assert e.final == prod_score == score_job(job, world["cfg"], gate)
-        assert e.factors == prod_factors == _compute_factors(job, world["cfg"], gate)
-        bonus = _location_bonus(job, world["cfg"])   # v1 top-location or distance-model proximity bonus
-        assert e.composite == _apply_weights(e.factors, world["cfg"], location_bonus=bonus)
-        if world["cfg"]["scoring"]["location_fit"].get("distance") is None:
-            is_top = _is_top_preferred_location(
-                job.location, job.countries, job.work_mode, job.remote, job.department, world["cfg"])
-            assert e.composite == _apply_weights(e.factors, world["cfg"], is_top_preferred_location=is_top)
-        # passing precomputed factors changes nothing
-        assert explain_score(job, world["cfg"], gate, factors=prod_factors) == e
 
 
 def _cfg(**scoring):

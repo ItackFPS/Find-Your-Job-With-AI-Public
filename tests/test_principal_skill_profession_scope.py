@@ -9,16 +9,11 @@ principal technologies (owner decision on #266: "Everywhere").
 
 from __future__ import annotations
 
-import datetime as dt
-import shutil
 from pathlib import Path
 
 import pytest
 
 from src.discovery.presets import load_presets, technology_gate_applies
-from src.evaluation.dataset import load_dataset
-from src.evaluation.models import StrategyRef
-from src.evaluation.runner import frozen_clock, run_decisions
 from src.models.job import Job
 from src.pipeline.filter import load_profile
 from src.requirements.extractor import RequirementExtractor
@@ -117,33 +112,6 @@ def _dataset_job(dataset, base_id: str, *, job_id: str, title: str) -> Job:
     """A copy of a recorded offer (so the filter stage lets it through) under another title."""
     base = next(j for j in dataset.build_jobs() if j.id == base_id)
     return base.model_copy(update={"id": job_id, "title": title})
-
-
-def test_the_evaluation_runner_uses_the_profile_preset():
-    dataset = load_dataset(DATASETS / "g-mo-t-accountant")
-    jobs = [
-        _dataset_job(dataset, "accountant-01", job_id="scope-1", title="Comptable SAP"),
-        _dataset_job(dataset, "accountant-02", job_id="scope-2", title="Comptable général"),
-    ]
-    with frozen_clock(dt.datetime.fromisoformat(dataset.manifest.as_of)):
-        decisions, *_ = run_decisions(dataset, StrategyRef(config_dir=str(CONFIG)), jobs)
-    by_id = {d.job_id: d for d in decisions}
-    assert by_id["scope-1"].stage != "filter", by_id["scope-1"].reasons
-    assert not any("centers on" in r for r in by_id["scope-1"].reasons), by_id["scope-1"].reasons
-    assert by_id["scope-1"].verdict == "accept", by_id["scope-1"].reasons
-
-
-def test_a_bundle_strategy_keeps_it_technology_checks(tmp_path):
-    # A strategy bundle holds only filters.yaml and scoring.yaml — no presets folder.
-    for name in ("filters.yaml", "scoring.yaml"):
-        shutil.copyfile(CONFIG / name, tmp_path / name)
-    dataset = load_dataset(DATASETS / "g-mo-t-sysadmin")
-    jobs = [_dataset_job(dataset, "sysadmin-02", job_id="scope-rust", title="Ingénieur systèmes Rust")]
-    with frozen_clock(dt.datetime.fromisoformat(dataset.manifest.as_of)):
-        decisions, _t, extras = run_decisions(dataset, StrategyRef(config_dir=str(tmp_path)), jobs)
-    assert decisions[0].stage != "filter", decisions[0].reasons
-    result = extras["gate_results"]["scope-rust"]
-    assert any(r.type == "principal_skill" and r.requirement == "rust" for r in result.reasons), result.reasons
 
 
 def test_preset_flag_is_parsed(tmp_path):
