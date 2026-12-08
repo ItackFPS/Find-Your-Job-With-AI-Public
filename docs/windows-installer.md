@@ -156,6 +156,11 @@ version, commit and Python version.
 
 `-StageOnly` stops before Inno Setup (`build\windows\stage`).
 
+Without a build machine: on GitHub, **Actions › Windows installer › Run workflow** builds `main` on
+a GitHub Windows runner (`.github/workflows/windows-installer.yml`, about 5 minutes). The run's
+**Artifacts** section then offers `FindYourJobWithAI-Setup` (a zip of the `.exe` and its `.sha256`)
+for 14 days.
+
 ### Acceptance test
 
 ```bat
