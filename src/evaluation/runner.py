@@ -228,8 +228,7 @@ def _dataset_warnings(dataset: Dataset) -> list[str]:
         return ["real dataset with a pipeline-rejected sample: false negatives are measurable on that subsample "
                 "only, which excludes rejections older than the decision journal (see manifest notes)"]
     return ["real dataset: only jobs accepted at export time (survival bias); "
-            "false negatives are NOT measurable until rejected-job snapshots exist "
-            "(`export --rejected N` adds a sample from the decision journal)"]
+            "false negatives are NOT measurable"]
 
 
 def _coverage_by_domain(decisions: list[Decision], dataset: Dataset, profile_path: Any) -> dict[str, Any]:
@@ -252,35 +251,19 @@ def _coverage_by_domain(decisions: list[Decision], dataset: Dataset, profile_pat
             "domains": coverage_by_domain(decisions, expected, domains_of, domains)}
 
 
-def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, assess: bool = False,
-                   sampling: bool = False) -> RunResult:
+def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, sampling: bool = False) -> RunResult:
     """Run the dataset under ``strategy`` and return an immutable ``RunResult``.
 
     ``sampling=True`` reads the export's strata from its private sidecar (``src/evaluation/sampling.py``)
-    and adds ``metrics["sampling"]``: per-stratum counts and the uniform cohorts' metrics.
-
-    ``assess=True`` also runs the disagreement engine on the deterministic evidence (rules-only
-    signals: no semantic similarity, Phase 2 or LLM verdict in an offline run) and adds the review
-    metrics — a SHADOW evaluation that never changes a verdict."""
+    and adds ``metrics["sampling"]``: per-stratum counts and the uniform cohorts' metrics."""
     jobs = dataset.build_jobs()
     as_of = _parse_as_of(dataset.manifest.as_of)
     started = time.perf_counter()
     with frozen_clock(as_of):
         decisions, timings, extras = run_decisions(dataset, strategy, jobs)
-        if assess:
-            from src.evaluation.assessment import assess_decisions
-
-            # timed per outcome: an accepted job's evidence (filter pass + score) costs more than a rejected one's
-            for outcome in ("accepted", "rejected"):
-                part = [d for d in decisions if (d.verdict == "accept") == (outcome == "accepted")]
-                ta = time.perf_counter()
-                assess_decisions(part, jobs, extras, Path(strategy.config_dir))
-                timings[f"assessment_{outcome}"] = time.perf_counter() - ta
     timings["total"] = time.perf_counter() - started
     n_accepted = sum(1 for d in decisions if d.verdict == "accept")
     stage_jobs = {"filter": len(jobs), "requirements_gate": len(extras["passing_jobs"]), "scoring": n_accepted}
-    if assess:
-        stage_jobs.update(assessment_accepted=n_accepted, assessment_rejected=len(decisions) - n_accepted)
 
     config_dir = Path(strategy.config_dir)
     files: dict[str, str | Path] = {
@@ -307,10 +290,6 @@ def run_evaluation(dataset: Dataset, strategy: StrategyRef, *, assess: bool = Fa
     pairs = [(labels[d.job_id].expected, d.verdict) for d in decisions if d.job_id in labels]
     metrics["bootstrap_ci_95"] = bootstrap_ci(pairs)
     metrics["coverage_by_domain"] = _coverage_by_domain(decisions, dataset, extras["profile_path"])
-    if assess:
-        from src.evaluation.metrics import review_metrics
-
-        metrics["review"] = review_metrics(decisions, labels)
 
     ms = extras["per_job_extraction_ms"]
     n = max(1, len(jobs))

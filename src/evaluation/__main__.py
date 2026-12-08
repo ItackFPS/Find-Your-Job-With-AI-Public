@@ -47,8 +47,6 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", default=None, help=f"results dir (default {DEFAULT_RUNS_DIR}/<dataset_id>)")
     r.add_argument("--no-write", action="store_true")
     r.add_argument("--markdown", action="store_true")
-    r.add_argument("--assess", action="store_true",
-                   help="also run the disagreement engine on deterministic evidence (shadow review metrics)")
     r.add_argument("--split", choices=("all", "heldout", "tuning"), default=None,
                    help="labels to measure on (default: tuning for a real dataset, all for a synthetic one). "
                         "heldout / all read a real dataset's held-out labels and need --candidate "
@@ -85,8 +83,6 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--as-of", default=None)
     e.add_argument("--no-anonymize", action="store_true")
     e.add_argument("--salt", default=None, help="anonymisation salt (default: random, stored in the private sidecar)")
-    e.add_argument("--rejected", type=int, default=0,
-                   help="also add up to N jobs the pipeline rejected, from the decision journal (survival bias)")
     e.add_argument("--top-scored", type=int, default=0,
                    help="also add up to N of the highest-scored stored jobs (more accept labels per job labelled)")
 
@@ -137,9 +133,8 @@ def main(argv: list[str] | None = None) -> int:
 
             info = export_real_dataset(ns.db, ns.out, n=ns.n, seed=ns.seed, dataset_id=ns.dataset_id,
                                        as_of=ns.as_of, anonymize=not ns.no_anonymize, salt=ns.salt,
-                                       rejected=ns.rejected, top_scored=ns.top_scored)
-            print(json.dumps({"n_jobs": info["n_jobs"], "strata": info["strata_counts"],
-                              "rejected_pool": info["rejected_pool"]}, indent=2))
+                                       top_scored=ns.top_scored)
+            print(json.dumps({"n_jobs": info["n_jobs"], "strata": info["strata_counts"]}, indent=2))
             print(f"annotate: {ns.out}/annotations.csv (fill 'expected' = accept|reject|borderline)", file=sys.stderr)
             return 0
         if ns.cmd == "audit":
@@ -180,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
             reads_heldout = heldout_guard.reads_heldout(ds.manifest.kind, split)
             if reads_heldout:          # logged before the run: a crash still counts as a use
                 heldout_guard.log_use(ns.dataset, ds, split, ns.candidate, ns.caller, "evaluation run")
-            result = run_evaluation(ds, _strategy(ns), assess=ns.assess, sampling=ns.sampling)
+            result = run_evaluation(ds, _strategy(ns), sampling=ns.sampling)
             if reads_heldout:
                 result = heldout_guard.aggregates_only(result, ds)
             print(render_markdown(result) if ns.markdown else json.dumps(result.metrics["overall"], indent=2))

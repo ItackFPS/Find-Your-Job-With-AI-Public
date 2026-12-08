@@ -72,37 +72,27 @@ def test_only_strata_and_pool_sizes_are_read_from_the_private_sidecar(tmp_path):
 
 
 def test_run_with_sampling_reports_the_cohorts_end_to_end(tmp_path):
-    """export (enriched + rejected draw) -> blind labels -> run --sampling: aggregates only."""
-    import sqlite3
-
-    from src.decisions.storage import DecisionStorage
+    """export -> blind labels -> run --sampling: aggregates only."""
     from src.evaluation.dataset import load_dataset
     from src.evaluation.export import export_real_dataset, import_annotations
     from src.evaluation.models import StrategyRef
     from src.evaluation.report import render_markdown
     from src.evaluation.runner import run_evaluation
     from tests.test_evaluation_export import _build_db, _write_annotations
-    from tests.test_evaluation_export_rejected import _reject
     from pathlib import Path
 
     root_config = str(Path(__file__).resolve().parents[1] / "config")
 
     db = _build_db(tmp_path / "jobs.db")
-    store = DecisionStorage(str(db))
-    store.init_db()
-    store.close()
-    with sqlite3.connect(db) as conn:
-        for i in range(6):
-            _reject(conn, f"rj{i}", "filter", at="2026-10-01T00:00:00+00:00")
     out = tmp_path / "ds"
-    export_real_dataset(db, out, n=8, seed=1, rejected=4, salt="salt-7c1e9b", as_of="2026-10-02T00:00:00+00:00")
+    export_real_dataset(db, out, n=8, seed=1, salt="salt-7c1e9b", as_of="2026-10-02T00:00:00+00:00")
     ids = [j["id"] for j in load_dataset(out, require_complete_labels=False).job_dicts]
     import_annotations(out, _write_annotations(out, {j: ("accept" if k % 3 == 0 else "reject")
                                                      for k, j in enumerate(ids)}), labeler="t")
     ds = load_dataset(out, require_complete_labels=False)
     res = run_evaluation(ds, StrategyRef(config_dir=root_config), sampling=True)
     sm = res.metrics["sampling"]
-    assert sm["by_stratum"]["pipeline_rejected"]["n"] == 4 and sm["rejected_sample"]["pool"] == 6
+    assert sm["rejected_sample"] is None
     assert sm["representative"]["stratum"] == "random_control"
     dumped = json.dumps(res.model_dump())
     meta = json.loads((out / "PRIVATE_export_meta.json").read_text(encoding="utf-8"))

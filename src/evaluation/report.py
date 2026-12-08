@@ -182,15 +182,6 @@ def render_markdown(r: RunResult) -> str:
                       f"- independent labels only: {ind['n_labelled']} labelled; tp={d['tp']} tn={d['tn']} "
                       f"fp={d['fp']} fn={d['fn']} borderline={d['borderline']}; precision {_f(d['precision'])}, "
                       f"recall {_f(d['recall'])}, unsafe rejection rate {_f(d['unsafe_rejection_rate'])}"]
-    rv = m.get("review")
-    if rv:
-        lines += ["", "## Review (disagreement engine, shadow, rules-only signals)", "",
-                  f"status: **{rv['status']}**" + (f" — {rv['note']}" if rv.get("note") else ""), "",
-                  f"- review rate {_f(rv['review_rate'])} ({rv['n_review']}/{rv['n_labelled']} labelled)",
-                  f"- wrong decisions {rv['n_wrong']}, captured in review {rv['n_wrong_in_review']}"
-                  f" (capture rate {_f(rv['capture_rate'])}, lift {_f(rv['lift'])})",
-                  f"- accuracy of auto decisions {_f(rv['auto_accuracy'])} vs overall {_f(rv['overall_accuracy'])}",
-                  f"- good jobs rejected and NOT in review (unsafe): {rv['unsafe_rejections_not_in_review']}"]
     t = r.timings
     lines += ["", f"Timings (s): {t['stage_seconds']}; extraction mean {_f(t.get('extraction_ms_mean'))} ms, p95 {_f(t.get('extraction_ms_p95'))} ms"]
     if r.warnings:

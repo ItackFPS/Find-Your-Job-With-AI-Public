@@ -199,6 +199,9 @@ def audit_dataset(path: str | Path, *, db: str | Path | None = None) -> dict[str
                     if _is_feedback_dataset(meta):
                         # its builder (`feedback-dataset`) was removed with the feedback journal
                         raise ExportError("built by the removed feedback-dataset command")
+                    if int(meta.get("rejected_requested", 0)):
+                        # its pipeline-rejected sample came from the removed decision journal
+                        raise ExportError("built with the removed export --rejected option")
                     else:
                         # strata added beyond --n are replayed by their own flags, not counted in the sample
                         added = sum(1 for s in meta.get("strata", {}).values()
@@ -206,7 +209,6 @@ def audit_dataset(path: str | Path, *, db: str | Path | None = None) -> dict[str
                         export_real_dataset(db, Path(tmp) / "r", n=ds.manifest.job_count - added,
                                             seed=int(meta["seed"]), dataset_id=ds.manifest.dataset_id,
                                             as_of=ds.manifest.as_of, anonymize=anonymised, salt=meta["salt"],
-                                            rejected=int(meta.get("rejected_requested", 0)),
                                             top_scored=int(meta.get("top_scored_requested", 0)),
                                             first_seen=bool(meta.get("first_seen_at", False)))
                     again = load_dataset(Path(tmp) / "r", require_complete_labels=False)

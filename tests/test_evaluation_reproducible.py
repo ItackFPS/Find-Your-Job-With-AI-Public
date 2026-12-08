@@ -27,7 +27,7 @@ def _stable(result) -> str:
 def test_an_evaluation_run_twice_gives_identical_output() -> None:
     ds = load_dataset(DS)
     strategy = StrategyRef(config_dir=str(ROOT / "config"))
-    first, second = run_evaluation(ds, strategy, assess=True), run_evaluation(ds, strategy, assess=True)
+    first, second = run_evaluation(ds, strategy), run_evaluation(ds, strategy)
     assert first.run_id != second.run_id
     assert _stable(first) == _stable(second)
     assert first.decisions and first.metrics["overall"]["scored"] > 0

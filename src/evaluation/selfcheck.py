@@ -9,7 +9,7 @@ quality loop and hands steps 7-10 to the experiment lab (ADR 0011):
 4. compare with the recorded baseline — the dataset's golden decisions, the same file the golden
    change detector uses, so there is one source of truth for "what the system decided before";
 5. group the current errors into failure patterns (first failing check for false negatives, label
-   category for false positives, borderline jobs rejected without a review flag);
+   category for false positives, borderline jobs rejected);
 6. write a report saying what was measured, on what evidence (dataset kind, size, label provenance)
    and what limits it; then 7. point each actionable pattern at the lab, which proposes a bounded
    candidate, tests it in isolation and leaves approval to a human.
@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from src.evaluation.dataset import Dataset, load_dataset
-from src.evaluation.metrics import evaluate, rejection_reason, review_metrics
+from src.evaluation.metrics import evaluate, rejection_reason
 from src.evaluation.models import Decision, GoldenDecisions, RunResult, StrategyRef
 from src.evaluation.runner import run_evaluation
 from src.evaluation.store import diff_golden, read_golden, to_golden
@@ -47,11 +47,6 @@ _COUNTS = ("tp", "tn", "fp", "fn", "borderline", "scored")
 
 def _worst(statuses: list[str]) -> str:
     return min(statuses, key=STATUS_ORDER.index) if statuses else "pass"
-
-
-def _without_assessment(decisions: list[Decision]) -> list[Decision]:
-    """Golden decisions are recorded without the (shadow) assessment: compare like with like."""
-    return [d.model_copy(update={"assessment": None}) for d in decisions]
 
 
 def _quality(decisions: list[Decision], dataset: Dataset) -> dict[str, Any]:
@@ -90,9 +85,8 @@ def _patterns(decisions: list[Decision], dataset: Dataset) -> list[dict[str, Any
             key = ("unsafe_rejection", rejection_reason(d) or d.stage)
         elif lab.expected == "reject" and d.verdict == "accept":
             key = ("false_positive", lab.category or "uncategorised")
-        elif (lab.expected == "borderline" and d.verdict == "reject"
-              and (d.assessment or {}).get("state") != "review"):
-            key = ("borderline_rejected_without_review", rejection_reason(d) or d.stage)
+        elif lab.expected == "borderline" and d.verdict == "reject":
+            key = ("borderline_rejected", rejection_reason(d) or d.stage)
         else:
             continue
         groups.setdefault(key, []).append(d)
@@ -133,7 +127,7 @@ def _flips(baseline: list[Decision], current: list[Decision], dataset: Dataset) 
 
 def check_dataset(dataset: Dataset, strategy: StrategyRef, golden: GoldenDecisions | None) -> dict[str, Any]:
     """Self-check one dataset; ``golden`` is its recorded baseline (``None``: no baseline recorded)."""
-    result: RunResult = run_evaluation(dataset, strategy, assess=True)
+    result: RunResult = run_evaluation(dataset, strategy)
     current = result.decisions
     provenance = Counter(lab.label_source for lab in dataset.labels.values())
     accepts = sum(1 for lab in dataset.labels.values() if lab.expected == "accept")
@@ -141,7 +135,6 @@ def check_dataset(dataset: Dataset, strategy: StrategyRef, golden: GoldenDecisio
                     if d.verdict == "reject" and (lab := dataset.labels.get(d.job_id)) and lab.expected == "accept")
     silent = sorted(d.job_id for d in current if d.verdict == "reject" and not d.reasons)
     n_reject = sum(1 for d in current if d.verdict == "reject")
-    review = review_metrics(current, dataset.labels)
     limitations = []
     if dataset.manifest.kind == "synthetic":
         limitations.append("synthetic, author-written postings: says nothing about accuracy on real offers")
@@ -163,9 +156,6 @@ def check_dataset(dataset: Dataset, strategy: StrategyRef, golden: GoldenDecisio
                                          for j in unsafe],
                    "rejections_without_reason": silent},
         "eligibility": _quality(current, dataset),
-        "uncertainty": {"review_rate": review.get("review_rate"), "n_review": review.get("n_review"),
-                        "unsafe_rejections_not_in_review": review.get("unsafe_rejections_not_in_review"),
-                        "review_usefulness": review.get("status")},
         "explanations": {"rejections": n_reject, "with_reason": n_reject - len(silent),
                          "coverage": (n_reject - len(silent)) / n_reject if n_reject else None},
         "ranking": {"status": "not_measured",
@@ -184,7 +174,7 @@ def check_dataset(dataset: Dataset, strategy: StrategyRef, golden: GoldenDecisio
             entry["baseline"] = {"status": "mismatch", "recorded": golden.dataset, "current": ident}
             statuses.append("baseline_mismatch")
         else:
-            diffs = diff_golden(golden, to_golden(result.model_copy(update={"decisions": _without_assessment(current)})))
+            diffs = diff_golden(golden, to_golden(result))
             flips = _flips(golden.decisions, current, dataset)
             b_q, c_q = _quality(golden.decisions, dataset), entry["eligibility"]
             entry["baseline"] = {

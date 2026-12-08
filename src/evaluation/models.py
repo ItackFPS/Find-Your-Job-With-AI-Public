@@ -70,7 +70,7 @@ class Decision(_Strict):
     extraction_method: str | None = None
     score: float | None = None
     factors: dict[str, float] | None = None
-    # Disagreement-engine assessment (rules-only signals; set when the run was started with --assess).
+    # Disagreement-engine assessment: set by the removed --assess option; kept so older run files load.
     assessment: dict[str, Any] | None = None
 
 

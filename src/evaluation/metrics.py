@@ -308,50 +308,6 @@ def percentile(values: list[float], q: float) -> float | None:
     return float(vs[int(round(q * (len(vs) - 1)))])
 
 
-def review_metrics(decisions: list[Decision], labels: dict[str, LabelRecord]) -> dict:
-    """How useful is the ``review`` flag? Computed on labelled, non-borderline decisions.
-
-    A decision is *wrong* when a good job is rejected or a bad job accepted. ``lift`` = share of wrong
-    decisions captured in review / share of all decisions flagged (>1 means review concentrates the
-    errors). ``status`` is ``insufficient_evidence`` below 30 labelled decisions or 5 wrong ones — no
-    conclusion is drawn from fewer.
-    """
-    rows = []
-    for d in decisions:
-        lab = labels.get(d.job_id)
-        if lab is None or lab.expected == "borderline" or not d.assessment:
-            continue
-        wrong = (d.verdict == "accept") != (lab.expected == "accept")
-        rows.append((wrong, d.assessment["state"] == "review", d.verdict, lab.expected))
-    n = len(rows)
-    n_review = sum(1 for _, r, _, _ in rows if r)
-    n_wrong = sum(1 for w, _, _, _ in rows if w)
-    captured = sum(1 for w, r, _, _ in rows if w and r)
-    auto = [(w, r) for w, r, _, _ in rows if not r]
-    review_rate = n_review / n if n else None
-    capture_rate = captured / n_wrong if n_wrong else None
-    lift = capture_rate / review_rate if capture_rate is not None and review_rate else None
-    insufficient = n < 30 or n_wrong < 5
-    if insufficient:
-        status = "insufficient_evidence"
-    elif lift is None or lift <= 1.0:
-        status = "not_useful"
-    else:
-        status = "promising"
-    return {
-        "n_labelled": n, "n_review": n_review, "review_rate": review_rate,
-        "n_wrong": n_wrong, "n_wrong_in_review": captured, "capture_rate": capture_rate, "lift": lift,
-        "overall_accuracy": (n - n_wrong) / n if n else None,
-        "auto_accuracy": (sum(1 for w, _ in auto if not w) / len(auto)) if auto else None,
-        "unsafe_rejections_not_in_review": sum(
-            1 for _, r, v, e in rows if v == "reject" and e == "accept" and not r),
-        "status": status,
-        "note": ("fewer than 30 labelled decisions or 5 wrong ones: no conclusion about usefulness can be drawn"
-                 if insufficient else "")
-                + " Offline runs use rules only: a rejected job cannot be flagged for review without LLM/semantic signals.",
-    }
-
-
 # --- ranking: how the score orders what the gates let through ------------------------------------------
 #
 # The gates only reject; a job outside the profile's preferred locations, say, passes them and is ranked

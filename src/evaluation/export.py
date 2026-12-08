@@ -26,7 +26,6 @@ import secrets
 import shutil
 import sqlite3
 import subprocess
-import zlib
 from collections.abc import Collection
 from datetime import UTC, datetime
 from pathlib import Path
@@ -39,7 +38,9 @@ from src.evaluation.dataset import (
 )
 from src.evaluation.models import LabelRecord
 
-PIPELINE_REJECTED_NOTE = "pipeline-rejected sample"   # manifest-notes marker read by the runner's warnings
+# Manifest-notes marker of a dataset exported with the removed ``--rejected`` option (read by the runner's
+# warnings for datasets made before the decision journal was removed).
+PIPELINE_REJECTED_NOTE = "pipeline-rejected sample"
 TIER_THRESHOLDS = (60, 65, 72, 80)
 NEAR_THRESHOLD_POINTS = 2.0
 ANNOTATIONS = "annotations.csv"
@@ -394,68 +395,10 @@ def _stratify(
     return chosen
 
 
-# Journal stages whose rejection can hide a wanted job (validation/dedup drops are not opportunities).
-_OPPORTUNITY_STAGES = ("filter", "requirements_gate", "llm_eligibility", "score", "ranking")
+# Stratum of the pipeline-rejected sample the removed ``--rejected`` option drew from the decision
+# journal; older datasets still carry it.
 REJECTED_STRATUM = "pipeline_rejected"
 TOP_SCORED_STRATUM = "top_scored"
-
-
-def _read_snapshot(conn: sqlite3.Connection, h: str | None) -> dict[str, Any] | None:
-    if not h:
-        return None
-    row = conn.execute("SELECT text_blob, compression FROM job_snapshots WHERE snapshot_hash = ?", (h,)).fetchone()
-    if row is None or row["text_blob"] is None:
-        return None
-    raw = zlib.decompress(row["text_blob"]) if row["compression"] == "zlib" else bytes(row["text_blob"])
-    return dict(json.loads(raw.decode("utf-8")))
-
-
-def _rejected_candidates(
-    conn: sqlite3.Connection, stored: set[str], stored_hashes: Collection[str] = (),
-) -> list[dict[str, Any]]:
-    """Jobs whose LATEST journal decision is a rejection at an opportunity stage, never stored in ``jobs``,
-    with snapshot text still available → export rows (same columns as ``jobs``) + ``_stage``.
-
-    Duplicates are not missed opportunities: a rejected copy whose ``content_hash`` (the deduplication
-    key: title + description) equals a stored job's was surfaced under that other id, and several rejected
-    copies of one listing count once (the smallest job id is kept)."""
-    # NOT INDEXED + only the needed columns: walking idx_decisions_job fetches every journal row at a random
-    # position of a multi-GB file (measured: 517 s cold, 1.6 s warm, on a 3.3 GB jobs.db); a scan in file order
-    # reads it sequentially and the window sorts narrow rows in memory
-    sql = f"""SELECT job_id, deciding_stage, snapshot_hash, content_hash FROM (
-                  SELECT job_id, deciding_stage, snapshot_hash, {{h}} AS content_hash, outcome,
-                         ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY decided_at DESC, rowid DESC) AS rn
-                  FROM job_decisions NOT INDEXED)
-                WHERE rn = 1 AND outcome = 'rejected'
-                  AND deciding_stage IN ({",".join("?" * len(_OPPORTUNITY_STAGES))})
-                ORDER BY job_id"""
-    try:
-        try:
-            rows = conn.execute(sql.format(h="content_hash"), _OPPORTUNITY_STAGES).fetchall()
-        except sqlite3.OperationalError as exc:
-            if "content_hash" not in str(exc):
-                raise
-            rows = conn.execute(sql.format(h="NULL"), _OPPORTUNITY_STAGES).fetchall()   # journal predating the key
-    except sqlite3.OperationalError as exc:
-        if "no such table" in str(exc):
-            return []                           # no decision journal yet
-        raise
-    out = []
-    seen_hashes: set[str] = set()
-    for r in rows:
-        if r["job_id"] in stored:
-            continue
-        h = r["content_hash"] or None
-        if h is not None and (h in stored_hashes or h in seen_hashes):
-            continue                            # a duplicate of a stored listing, or of one already in the pool
-        payload = _read_snapshot(conn, r["snapshot_hash"])
-        if payload is None or len(payload.get("description") or "") <= 200:
-            continue                            # text purged by retention, or too short (same rule as jobs)
-        if h is not None:
-            seen_hashes.add(h)
-        rec = {k: payload.get(k) for k in _EXPORT_COLUMNS if k != "id"}
-        out.append({**rec, "id": r["job_id"], "status": "active", "_stage": r["deciding_stage"]})
-    return out
 
 
 def _first_seen_before(raw: str | None, as_of: datetime) -> str | None:
@@ -474,16 +417,11 @@ def _first_seen_before(raw: str | None, as_of: datetime) -> str | None:
 def export_real_dataset(
     db_path: str | Path, out_dir: str | Path, *, n: int = 200, seed: int = 20260917,
     dataset_id: str = "real-v1", as_of: str | None = None, anonymize: bool = True,
-    salt: str | None = None, rejected: int = 0, first_seen: bool = True, top_scored: int = 0,
+    salt: str | None = None, first_seen: bool = True, top_scored: int = 0,
 ) -> dict[str, Any]:
     """Export ``n`` jobs. ``seed`` drives the sample; ``salt`` drives the anonymised ids/aliases
     (random by default and stored only in the private sidecar; pass one to reproduce an export
     byte for byte together with a fixed ``as_of``).
-
-    ``rejected`` adds up to that many jobs the pipeline REJECTED (latest journal decision; never stored
-    in ``jobs``), drawn uniformly with ``seed`` and rebuilt from their journal snapshot. They go through
-    the same anonymisation and leak check; their stratum and stage stay in the private sidecar only, so
-    the annotation sheet remains blind. Without a journal the pool is empty and nothing is added.
 
     ``top_scored`` adds up to that many stored jobs with the highest latest production score that the
     sample did not already pick (score, then id). Accept labels concentrate there; a uniform sample
@@ -491,13 +429,10 @@ def export_real_dataset(
     and the manifest notes say the absolute rates over-represent high scorers.
 
     ``first_seen``: stored jobs carry ``first_seen_at`` (when not after ``as_of``) so a replay ages an
-    undated listing from its first sighting, as production does (ADR 0012); pipeline-rejected jobs were
-    never stored and carry none, as in production. ``False`` reproduces exports made before this field
+    undated listing from its first sighting, as production does (ADR 0012). ``False`` reproduces exports made before this field
     existed (``audit`` passes the value recorded in the sidecar)."""
     if n < 1:
         raise ExportError("--n must be >= 1")
-    if rejected < 0:
-        raise ExportError("--rejected must be >= 0")
     if top_scored < 0:
         raise ExportError("--top-scored must be >= 0")
     out = Path(out_dir)
@@ -520,11 +455,6 @@ def export_real_dataset(
         if first_seen:
             first_seen_at = {r[0]: r[1] for r in conn.execute(
                 "SELECT id, first_seen_at FROM jobs WHERE first_seen_at IS NOT NULL").fetchall()}
-        rejected_pool: list[dict[str, Any]] = []
-        if rejected:
-            stored_rows = conn.execute("SELECT id, content_hash FROM jobs").fetchall()
-            rejected_pool = _rejected_candidates(conn, {r[0] for r in stored_rows},
-                                                 {r[1] for r in stored_rows if r[1]})
     finally:
         conn.close()
     candidates = [dict(r) for r in rows]
@@ -536,12 +466,6 @@ def export_real_dataset(
     for c in top:
         strata[c["id"]] = TOP_SCORED_STRATUM
     by_id = {c["id"]: c for c in candidates}
-    picked = random.Random(f"{seed}:{REJECTED_STRATUM}").sample(rejected_pool, min(rejected, len(rejected_pool)))
-    rejected_stage: dict[str, str] = {}
-    for c in picked:
-        by_id[c["id"]] = c
-        strata[c["id"]] = REJECTED_STRATUM
-        rejected_stage[c["id"]] = c["_stage"]
 
     def digest(label: str, value: str, size: int) -> str:
         return hashlib.sha256(f"{salt}:{label}:{value}".encode()).hexdigest()[:size]
@@ -582,15 +506,8 @@ def export_real_dataset(
                 "nothing was written. Run `python -m src.evaluation audit --explain` on a previous export "
                 "or report the field/kind/shape summary above."
             )
-    if picked:
-        notes = (f"Exported read-only from jobs.db: {len(jobs) - len(picked)} jobs stored as accepted plus a "
-                 f"{len(picked)}-job {PIPELINE_REJECTED_NOTE} (uniform draw from {len(rejected_pool)} jobs whose "
-                 "latest journal decision was a rejection at an opportunity stage). False negatives are measurable "
-                 "on that subsample only; rejections made before the decision journal existed, or whose text "
-                 "retention purged, are not represented. Anonymised: %s." % anonymize)
-    else:
-        notes = ("Exported read-only from jobs.db. SURVIVAL BIAS: accepted-at-the-time jobs only; "
-                 "false negatives are not measurable. Anonymised: %s." % anonymize)
+    notes = ("Exported read-only from jobs.db. SURVIVAL BIAS: accepted-at-the-time jobs only; "
+             "false negatives are not measurable. Anonymised: %s." % anonymize)
     if top:
         notes += (f" {len(top)} of the stored jobs were added from the highest production scores to enrich accept "
                   "labels: absolute rates over-represent high scorers.")
@@ -604,14 +521,9 @@ def export_real_dataset(
         "strata": {new: strata[old] for new, old in id_map.items()}, "id_map": id_map}
     if top_scored:
         sidecar["top_scored_requested"] = top_scored
-    if rejected:
-        sidecar["rejected_requested"] = rejected
-        sidecar["rejected_pool"] = len(rejected_pool)
-        sidecar["rejected_stage"] = {new: rejected_stage[old] for new, old in id_map.items() if old in rejected_stage}
     (out / EXPORT_META).write_text(json.dumps(sidecar, indent=1, sort_keys=True), encoding="utf-8")
     write_annotation_template(out, jobs)
-    return {"manifest": manifest.model_dump(), "n_jobs": len(jobs), "strata_counts": _count(strata.values()),
-            "rejected_pool": len(rejected_pool)}
+    return {"manifest": manifest.model_dump(), "n_jobs": len(jobs), "strata_counts": _count(strata.values())}
 
 
 def _count(values: Any) -> dict[str, int]:
