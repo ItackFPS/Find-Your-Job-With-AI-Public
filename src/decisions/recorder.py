@@ -25,7 +25,7 @@ from src.decisions.active_strategy import ActiveStrategy
 from src.decisions.config import DecisionConfig, load_decision_config
 from src.decisions.disagreement import DisagreementConfig, Signals, assess, evidence_stats, load_disagreement_config
 from src.decisions import evidence as ev
-from src.decisions.labels import filter_label
+from src.pipeline.labels import filter_label
 from src.decisions.models import (
     ConflictItem, DecisionRecord, EvidenceItem, Exposure, JobMeta, SourceRef, StageName, StageTraceEntry,
 )

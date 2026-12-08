@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
-from src.decisions.labels import OUTCOME_LABELS, stage_label
+from src.pipeline.labels import OUTCOME_LABELS, stage_label
 from src.decisions.models import DecisionRecord, EvidenceItem
 from src.decisions.storage import DecisionStorage
 

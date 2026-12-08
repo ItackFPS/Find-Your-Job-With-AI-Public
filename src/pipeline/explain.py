@@ -18,7 +18,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.decisions.labels import factor_label, filter_label, stage_label
+from src.pipeline.labels import factor_label, filter_label, stage_label
 from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline.domain_vocabulary import resolve_domains, title_has_stem_set

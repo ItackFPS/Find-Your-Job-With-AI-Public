@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.decisions.labels import DIMENSION_LABELS, STATE_LABELS, factor_label, filter_label, of
+from src.pipeline.labels import DIMENSION_LABELS, STATE_LABELS, factor_label, filter_label, of
 from src.decisions.models import ConflictItem, Dimension, EvidenceItem, SourceRef, SpanRef
 from src.pipeline.filter import (
     FilterCheckOutcome,
