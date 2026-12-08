@@ -554,8 +554,7 @@
           "7": "Bac+5 (Master, diplôme d'ingénieur)",
           "8": "Doctorat"
         }
-      },
-      "hint": "Les offres sont comparées par niveau uniquement (niveaux nationaux français = niveaux européens CEC 3 à 8) : l'application n'affirme jamais que deux diplômes sont équivalents."
+      }
     }
   },
   "settings": {

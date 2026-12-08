@@ -52,7 +52,6 @@ export function HighestDiplomaSelect({ entries, onChange }: {
           <option key={level} value={String(level)}>{t(`profile.education.highest.options.${level}`)}</option>
         ))}
       </select>
-      <span style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>{t('profile.education.hint')}</span>
     </label>
   )
 }
