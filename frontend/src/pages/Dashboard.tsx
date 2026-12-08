@@ -3,7 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { countJobs, getDashboard, startRun } from '../api/client'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
-import { LoadingState, GettingStarted, TodayCard } from '../components'
+import { EraseActivityButton, LoadingState, GettingStarted, TodayCard } from '../components'
 import { usePipelineEvents, stageLabel } from '../hooks/usePipelineEvents'
 
 export default function Dashboard() {
@@ -112,6 +112,10 @@ export default function Dashboard() {
           </Link>
         </div>
       )}
+
+      <div style={{ marginTop: 'var(--space-6)', display: 'flex', justifyContent: 'flex-end' }}>
+        <EraseActivityButton />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,8 @@
 """Dashboard API route.
 
 GET /api/dashboard — aggregated stats for the latest pipeline run.
+POST /api/dashboard/erase-activity — clear every application status and reopen every offer the
+    user reported as no longer available: {"application_statuses": 3, "reports": 1}
 """
 
 from __future__ import annotations
@@ -51,3 +53,17 @@ def get_dashboard(request: Request) -> DashboardOut:
         is_running=is_running,
         current_run_id=current_run_id,
     )
+
+
+@router.post("/erase-activity")
+def erase_activity(request: Request) -> dict[str, int]:
+    """"Effacer mon activité" (owner decision 2026-12-08). 409 while a cleanup rewrites the database."""
+    from src.api.routes.settings import refuse_while_cleaning
+
+    refuse_while_cleaning()
+    s = Storage(db_path=request.app.state.db_path)
+    s.init_db()
+    try:
+        return s.erase_activity()
+    finally:
+        s.close()

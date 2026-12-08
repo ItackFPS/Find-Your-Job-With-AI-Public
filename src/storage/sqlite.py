@@ -906,6 +906,19 @@ class Storage:
         conn.execute("UPDATE jobs SET application_status = ? WHERE id = ?", (status, job_id))
         conn.commit()
 
+    def erase_activity(self) -> dict[str, int]:
+        """"Effacer mon activité" (owner decision 2026-12-08): every application status is
+        cleared, and every offer the user reported as no longer available is open again (the
+        next search says whether it still exists). Collected offers stay. One transaction."""
+        conn = self._get_conn()
+        with conn:
+            statuses = conn.execute(
+                "UPDATE jobs SET application_status = NULL WHERE application_status IS NOT NULL").rowcount
+            reports = conn.execute(
+                "UPDATE jobs SET status = 'active', expired_at = NULL, expiry_reason = NULL, missed_runs = 0 "
+                "WHERE expiry_reason = 'user_report'").rowcount
+        return {"application_statuses": statuses, "reports": reports}
+
     # -- full-text search ----------------------------------------------------
 
     def search_jobs(self, query: str, limit: int = 50) -> list[Job]:

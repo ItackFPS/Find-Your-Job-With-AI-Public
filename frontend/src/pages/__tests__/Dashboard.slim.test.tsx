@@ -3,10 +3,12 @@
 // runs, the Dashboard shows one line that links there.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PipelineEvent, RunStats } from '../../api/client'
 import { jobs, pipelineRun, runStats } from '../../test/apiFixtures'
+import { ToastProvider } from '../../components'
 import Dashboard from '../Dashboard'
 
 let routes: Record<string, unknown> = {}
@@ -36,7 +38,7 @@ const event = (over: Partial<PipelineEvent>): PipelineEvent => ({
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter><Dashboard /></MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter><Dashboard /></MemoryRouter></ToastProvider></QueryClientProvider>)
 }
 
 describe('Dashboard — one screen (#345 F1b)', () => {
@@ -62,6 +64,17 @@ describe('Dashboard — one screen (#345 F1b)', () => {
     expect(text).not.toContain('HTTP 429 on page 3')
     expect(text).not.toContain('PAR PAYS')
     expect(text).not.toContain('● En direct')
+  })
+
+  it('erases my activity from the bottom right, after a confirmation', async () => {
+    routes['/dashboard/erase-activity'] = { application_statuses: 2, reports: 1 }
+    show()
+    await userEvent.click(await screen.findByRole('button', { name: 'Effacer mon activité' }))
+    const dialog = screen.getByRole('alertdialog', { name: 'Confirmer l’effacement' })
+    expect(dialog).toHaveTextContent('Les offres collectées et votre profil restent.')
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer' }))
+    expect(await screen.findByText('Activité effacée : 2 statuts de candidature, 1 offre signalée rouverte.')).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('a running search is one line linking to Recherches', async () => {

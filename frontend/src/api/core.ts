@@ -162,6 +162,10 @@ export const getHealth = (): Promise<Health> =>
 
 export const getDashboard = () => api.get<Dashboard>('/dashboard').then(r => r.data)
 
+// "Effacer mon activité": clears every application status, reopens every reported offer.
+export const eraseActivity = () =>
+  api.post<{ application_statuses: number; reports: number }>('/dashboard/erase-activity').then(r => r.data)
+
 export const startRun = () =>
   api.post<{ run_id: string; status: string }>('/pipeline/run').then(r => r.data)
 

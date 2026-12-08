@@ -134,6 +134,16 @@
       "running": "En cours…"
     },
     "browseMatched": "Parcourir les {count, number} offres pertinentes →",
+    "erase": {
+      "action": "Effacer mon activité",
+      "confirmTitle": "Confirmer l’effacement",
+      "confirm": "Effacer tous vos statuts de candidature et rouvrir les offres que vous avez signalées comme plus disponibles ? Les offres collectées et votre profil restent. C’est irréversible.",
+      "confirmYes": "Effacer",
+      "cancel": "Annuler",
+      "done": "Activité effacée : {statuses, plural, =0 {aucun statut} one {# statut de candidature} other {# statuts de candidature}}, {reports, plural, =0 {aucune offre signalée} one {# offre signalée rouverte} other {# offres signalées rouvertes}}.",
+      "busy": "Un nettoyage de la base est en cours : réessayez dans quelques minutes.",
+      "failed": "L’effacement n’a pas pu se faire."
+    },
     "backendError": "Impossible de joindre le serveur local. Relancez l’application avec son raccourci <app>Find Your Job With AI</app> (ou <cmd/>) ; si elle ne démarre pas, sa fenêtre en indique la raison, et le détail se trouve dans <log/> dans le dossier de l’application.",
     "liveRun": "Exécution en direct",
     "latestRun": "Dernière exécution",

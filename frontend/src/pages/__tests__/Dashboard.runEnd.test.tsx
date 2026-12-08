@@ -9,6 +9,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import type { PipelineEvent, RunStats } from '../../api/client'
+import { ToastProvider } from '../../components'
 import Dashboard from '../Dashboard'
 
 const calls: string[] = []
@@ -56,7 +57,7 @@ describe('Dashboard — end of a run (#283)', () => {
   let client: QueryClient
   const page = (): ReactElement => (
     <QueryClientProvider client={client}>
-      <MemoryRouter><Dashboard /></MemoryRouter>
+      <ToastProvider><MemoryRouter><Dashboard /></MemoryRouter></ToastProvider>
     </QueryClientProvider>
   )
 
