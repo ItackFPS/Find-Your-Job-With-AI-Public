@@ -27,16 +27,16 @@ DataClass = Literal["personal", "derived", "control", "public", "operational"]
 # Tables of jobs.db (the application database).
 JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- personal: the user's own actions and answers
-    # Left by the removed feedback, outcome and personalization features: no longer written; an older
-    # database may still hold them; nothing clears them.
+    # Tables of removed features are no longer written, and the data migration
+    # ``drop_removed_feature_tables`` (src/storage/migrations.py) drops them from an older database.
+    # Left by the removed feedback, outcome and personalization features.
     "feedback_events": "personal",          # explicit, behaviour, outcome journal (ADR 0009)
     "outcome_events": "personal",           # outcome tracking (viewed, apply link, status)
     "job_feedback": "personal",             # personalization feedback (and its bridge rows)
     "exposure_log": "personal",             # visible exposures (ADR 0016)
     # -- derived from personal data
     "personalization_score_cache": "derived",  # left by the removed personalization; no longer written
-    # Tables of the removed personal learning module (#250). No longer created or written; an older
-    # database may still hold them; nothing clears them.
+    # Tables of the removed personal learning module (#250).
     "personal_model_state": "derived",      # personal model summary (ADR 0018)
     "ranking_shadow": "derived",            # production vs challenger positions per run (ADR 0019)
     "shadow_positive": "derived",           # one anchored positive per offer (ADR 0019)

@@ -221,3 +221,67 @@ def test_an_old_job_provenance_gains_the_scopes_column(tmp_path: Path) -> None:
     conn = _init(db)                                     # idempotent: nothing added again
     assert _columns(conn, "job_provenance") == columns
     conn.close()
+
+
+# ---- tables of removed features are dropped, after a copy (2026-12 cleanup) ---------------------
+
+
+def _db_with_removed_feature_tables(path: Path) -> None:
+    """An up-to-date jobs.db that still holds tables an older version wrote, and a tracked offer."""
+    conn = _init(path)
+    conn.execute("DELETE FROM db_migrations WHERE name = 'drop_removed_feature_tables'")
+    conn.execute("CREATE TABLE feedback_events (id TEXT PRIMARY KEY, job_id TEXT, type TEXT)")
+    conn.execute("INSERT INTO feedback_events VALUES ('f1', 'j1', 'interested')")
+    conn.execute("CREATE TABLE job_snapshots (id TEXT PRIMARY KEY, payload TEXT)")
+    conn.execute("INSERT INTO job_snapshots VALUES ('s1', 'x')")
+    conn.execute("CREATE TABLE ai_analysis (job_id TEXT PRIMARY KEY)")
+    conn.execute("CREATE INDEX idx_ai ON ai_analysis(job_id)")
+    conn.execute(
+        "INSERT INTO jobs (id, source, title, countries, content_hash, discovered_at, canonical_url, "
+        "application_status) VALUES ('j1', 'indeed', 'Dev', '[]', '', '2026-10-01', 'https://x/1', 'applied')"
+    )
+    conn.commit()
+    conn.close()
+
+
+def _tables(conn: sqlite3.Connection) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+
+
+def test_tables_of_removed_features_are_dropped_after_a_copy(tmp_path: Path, monkeypatch) -> None:
+    from src.storage.migrations import REMOVED_FEATURE_TABLES
+
+    db = tmp_path / "jobs.db"
+    _db_with_removed_feature_tables(db)
+    monkeypatch.setattr("src.storage.migrations.BACKUP_MIN_BYTES", 0)   # copied whatever its size
+    conn = _init(db)
+    assert not _tables(conn) & set(REMOVED_FEATURE_TABLES)
+    assert conn.execute("SELECT name FROM sqlite_master WHERE name = 'idx_ai'").fetchone() is None
+    # offers and the application tracker are untouched
+    assert conn.execute("SELECT id, application_status FROM jobs").fetchall() == [("j1", "applied")]
+    conn.close()
+    (copy,) = sorted((tmp_path / "backups").glob("jobs-2*.db"))
+    old = sqlite3.connect(str(copy))
+    assert {"feedback_events", "job_snapshots", "ai_analysis"} <= _tables(old)   # the history stays in the copy
+    assert old.execute("SELECT type FROM feedback_events").fetchall() == [("interested",)]
+    old.close()
+
+
+def test_without_a_copy_the_tables_of_removed_features_stay(tmp_path: Path, monkeypatch) -> None:
+    db = tmp_path / "jobs.db"
+    _db_with_removed_feature_tables(db)
+    monkeypatch.setattr("src.storage.migrations.BACKUP_MIN_BYTES", 0)
+    monkeypatch.setattr("src.storage.migrations.backup_database", lambda *a, **k: None)
+    conn = _init(db)
+    assert {"feedback_events", "job_snapshots", "ai_analysis"} <= _tables(conn)
+    conn.close()
+
+
+def test_no_table_the_application_creates_is_dropped(tmp_path: Path) -> None:
+    from src.storage.data_classes import JOBS_DB_TABLES
+    from src.storage.migrations import REMOVED_FEATURE_TABLES
+
+    assert set(REMOVED_FEATURE_TABLES) <= set(JOBS_DB_TABLES)
+    conn = _init(tmp_path / "jobs.db")
+    assert not _tables(conn) & set(REMOVED_FEATURE_TABLES)
+    conn.close()

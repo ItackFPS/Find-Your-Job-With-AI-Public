@@ -217,6 +217,21 @@ JOB_PROVENANCE_COLUMNS: dict[str, str] = {
     "scopes": "TEXT",
 }
 
+# Tables of removed features (feedback, outcomes, personalization and the personal learning module,
+# erasure, the decision journal, the local AI, LinkedIn, self-monitoring, the Quality page). Nothing
+# reads or writes them; an older database may still hold them, often most of its size. The space
+# they free is given back to the disk by the next compaction (Settings › Data, src/storage/cleanup.py).
+REMOVED_FEATURE_TABLES: tuple[str, ...] = (
+    "feedback_events", "outcome_events", "job_feedback", "exposure_log", "personalization_score_cache",
+    "personal_model_state", "ranking_shadow", "shadow_positive", "personal_health", "s4_draw",
+    "app_state", "erasure_jobs",
+    "job_snapshots", "job_decisions", "strategy_versions",
+    "ai_analysis",
+    "linkedin_staging", "linkedin_scan_runs", "linkedin_scan_checkpoint",
+    "ops_metrics_daily", "ops_alerts",
+    "quality_jobs",
+)
+
 JOBS_DATA_MIGRATIONS: tuple[DataMigration, ...] = (
     # Purge stale rows that have no canonical_url from sources that always provide one.
     # These rows were stored before the canonical_url column existed. EURES is excluded —
@@ -241,5 +256,11 @@ JOBS_DATA_MIGRATIONS: tuple[DataMigration, ...] = (
         ("INSERT OR IGNORE INTO job_provenance (job_id, source, source_job_id, url, first_seen_at, last_seen_at) "
          "SELECT id, source, source_job_id, canonical_url, COALESCE(first_seen_at, discovered_at), "
          "COALESCE(last_seen_at, discovered_at) FROM jobs",),
+    ),
+    # Drop the tables of removed features (2026-12 cleanup). A large database is copied first
+    # (``backup_before_migrating``); without that copy the migration waits for a later start.
+    DataMigration(
+        "drop_removed_feature_tables",
+        tuple(f"DROP TABLE IF EXISTS {table}" for table in REMOVED_FEATURE_TABLES),
     ),
 )
