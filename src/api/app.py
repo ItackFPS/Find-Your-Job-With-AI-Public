@@ -34,7 +34,7 @@ from typing import Any
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -62,7 +62,6 @@ from src.api.routes import (
     hellowork,
     jobs,
     pipeline,
-    privacy,
     profile,
     scheduler as scheduler_routes,
     settings as settings_routes,
@@ -81,7 +80,6 @@ from src.scheduler.service import (
     SchedulerService,
     SourceHandler,
 )
-from src.storage import app_state
 from src.storage.runs import RunStorage
 from src.storage.sqlite import Storage
 from src.upgrade.config_migration import migrate_config
@@ -94,30 +92,38 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 PENDING_DELETE_ALL = "DELETE_ALL_PENDING.json"
+PENDING_ERASURE = "ERASURE_PENDING"
 
 
 def _set_aside_pending_delete_all(db_path: Path) -> None:
     """Issue #344 removed "Delete all" (owner Q7). A procedure an older version left pending sits in
-    the data folder's parent; it is not finished (owner, F4: "Log + document"). Logged once, the lab
-    markers it wrote are lifted (unless an erasure still needs them), and the file is renamed
-    ``.abandoned.json`` as evidence (paths, no content). Never blocks the start."""
-    data_dir = db_path.parent
-    state = data_dir.resolve().parent / PENDING_DELETE_ALL
+    the data folder's parent; it is not finished (owner, F4: "Log + document"). Logged once and the
+    file is renamed ``.abandoned.json`` as evidence (paths, no content). Never blocks the start."""
+    state = db_path.parent.resolve().parent / PENDING_DELETE_ALL
     if not state.exists():
         return
     logger.warning("An earlier 'Delete all' did not finish; this version no longer finishes it. Nothing "
                    "more is deleted. To remove the remaining data, uninstall and choose to delete the "
                    "data, or delete the data folder.")
-    from src.privacy import erasure, lab_suspension
-    try:
-        if not erasure.pending(db_path):
-            lab_suspension.resume(data_dir)
-    except OSError as exc:
-        logger.warning("could not set aside %s: %s", PENDING_DELETE_ALL, exc)
     try:
         state.rename(state.with_name("DELETE_ALL_PENDING.abandoned.json"))
     except OSError as exc:
         logger.warning("could not set aside %s: %s", PENDING_DELETE_ALL, exc)
+
+
+def _set_aside_pending_erasure(db_path: Path) -> None:
+    """The removed "Erase my activity": an erasure an older version left unfinished (its
+    ``ERASURE_PENDING`` marker beside the database) is not finished either: logged once and the
+    marker renamed ``ERASURE_PENDING.abandoned`` (ids and paths, no content). Never blocks the start."""
+    marker = db_path.parent / PENDING_ERASURE
+    if not marker.exists():
+        return
+    logger.warning("An earlier 'Erase my activity' did not finish; this version no longer finishes it. "
+                   "Nothing more is erased. To remove the remaining data, delete the data folder.")
+    try:
+        marker.rename(marker.with_name(PENDING_ERASURE + ".abandoned"))
+    except OSError as exc:
+        logger.warning("could not set aside %s: %s", PENDING_ERASURE, exc)
 
 
 @asynccontextmanager
@@ -131,6 +137,7 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
 
     # -- A "Delete all" an older version left pending: set aside, never finished (issue #344) --
     _set_aside_pending_delete_all(Path(db_path))
+    _set_aside_pending_erasure(Path(db_path))
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
     # -- First start of a new version: bring config/ up to it, before anything reads it --
@@ -140,12 +147,6 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     # thread) can publish SSE progress events thread-safely. Purely
     # observational — see src/api/progress_stream.py.
     application.state.progress_bus.bind_loop(asyncio.get_running_loop())
-
-    # -- Pending erasure: resumed before migrations and the scheduler (ADR 0015) --
-    from src.privacy import erasure
-    if erasure.pending(db_path):
-        st = erasure.run(db_path)
-        logger.warning("Pending erasure resumed at startup: %s", (st or {}).get("state"))
 
     # -- Core database init --------------------------------------------------
     s = Storage(db_path=db_path)
@@ -241,8 +242,6 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
 
     scheduler.start()
     application.state.scheduler = scheduler
-    if erasure.pending(db_path):  # BLOCKED erasure: no scan starts until it completes
-        scheduler.pause_all()
 
     # -- Embedding model: downloaded at start when missing (issue #344, owner Q10) --
     # The same downloader serves GET /api/embedding-model; start() does nothing when the model is here.
@@ -346,34 +345,6 @@ def dev_server_from_env(environ: Mapping[str, str] = os.environ) -> bool:
 
 ALLOWED_WEB_ORIGINS: tuple[str, ...] = allowed_web_origins(same_user_only(), dev_server_from_env())
 
-async def erasure_generation_header(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """Every API response carries ``X-Erasure-Generation: <data_epoch>:<generation>`` (ADR 0015), so
-    the client stamps each action with the generation it held when the user acted."""
-    response = await call_next(request)
-    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
-        try:
-            response.headers[app_state.HEADER] = app_state.current(request.app.state.db_path).token
-        except Exception:  # noqa: BLE001 — a header must never break a response
-            pass
-    return response
-
-
-async def erasure_write_lock(request: Request, call_next):  # type: ignore[no-untyped-def]
-    """While an erasure is pending, API writes get 423 ``erasure_running`` (ADR 0015, owner decision:
-    no queuing; the client outbox keeps them). The privacy routes stay open to follow and retry it."""
-    path = request.url.path
-    if (request.method in ("POST", "PUT", "PATCH", "DELETE") and path.startswith("/api/")
-            and not path.startswith("/api/privacy/")):
-        from src.privacy import erasure
-        if erasure.pending(request.app.state.db_path):
-            return JSONResponse(status_code=423, content={"detail": "erasure_running"})
-    return await call_next(request)
-
-
-# Innermost (registered first): the security guards below stay outermost.
-app.middleware("http")(erasure_write_lock)
-app.middleware("http")(erasure_generation_header)
-
 # CORS: allow the Vite dev server to reach the API in dev mode.
 app.add_middleware(
     CORSMiddleware,
@@ -444,7 +415,6 @@ app.include_router(scheduler_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(skills.router)
 app.include_router(sources.router)
-app.include_router(privacy.router)
 app.include_router(embedding_model.router)
 
 # Must match src/launcher/core.py APP_ID: the launcher recognises this backend by it.
@@ -454,14 +424,6 @@ APP_ID = "find-your-job-with-ai"
 # The launcher's instance token (src/launcher/core.py). Taken out of the environment at import so
 # nothing this process starts inherits it; never logged.
 _INSTANCE_TOKEN = os.environ.pop(INSTANCE_TOKEN_ENV, "")
-
-
-@app.get("/api/session")
-def session_state(request: Request) -> dict[str, str | int | bool | None]:
-    """What the frontend reads at load: the data epoch and erasure generation it stamps on personal
-    writes (ADR 0015)."""
-    st = app_state.current(request.app.state.db_path)
-    return {"data_epoch": st.data_epoch, "erasure_generation": st.erasure_generation, "token": st.token}
 
 
 @app.get("/api/health")

@@ -1,23 +1,21 @@
 """Where personal data lives: every SQLite table the application creates, classified (ADR 0015).
 
-The in-app privacy action (Effacer mon activité) decides what to keep or delete from this
-registry, and ``tests/test_data_classification.py`` fails on any table created in
-``src/`` that is not listed here. Adding a table therefore means classifying it.
+The in-app privacy action that used this registry ("Erase my activity") was removed; the
+registry stays as the map of where personal data lives, and ``tests/test_data_classification.py``
+fails on any table created in ``src/`` that is not listed here. Adding a table therefore means
+classifying it.
 
 Classes (ADR 0014 planes, ADR 0015):
 
-* ``personal``    — what the user did or said (plane P). Deleted by "Erase my activity".
-* ``derived``     — computed from personal data (plane P). Deleted by "Erase my activity".
-* ``control``     — erasure bookkeeping and application state; counts and opaque ids only. Never in
-  an erasure's scope.
-* ``public``      — collected offers and what the engine computed from them (planes E, M). Kept by
-  "Erase my activity".
-* ``operational`` — runs, schedules, sources, jobs of the application itself (plane O). Kept by
-  "Erase my activity".
+* ``personal``    — what the user did or said (plane P).
+* ``derived``     — computed from personal data (plane P).
+* ``control``     — migrations and application state; counts and opaque ids only.
+* ``public``      — collected offers and what the engine computed from them (planes E, M).
+* ``operational`` — runs, schedules, sources, jobs of the application itself (plane O).
 
 A table of class ``public`` or ``operational`` may still hold personal **columns** (the application
 tracker in ``jobs.application_status``, a user stance copied into a decision). They are listed in
-``PERSONAL_COLUMNS`` and are set to NULL, never deleted with their row.
+``PERSONAL_COLUMNS``.
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ DataClass = Literal["personal", "derived", "control", "public", "operational"]
 JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- personal: the user's own actions and answers
     # Left by the removed feedback, outcome and personalization features: no longer written; an older
-    # database may still hold them, so erasure keeps clearing them.
+    # database may still hold them; nothing clears them.
     "feedback_events": "personal",          # explicit, behaviour, outcome journal (ADR 0009)
     "outcome_events": "personal",           # outcome tracking (viewed, apply link, status)
     "job_feedback": "personal",             # personalization feedback (and its bridge rows)
@@ -38,7 +36,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- derived from personal data
     "personalization_score_cache": "derived",  # left by the removed personalization; no longer written
     # Tables of the removed personal learning module (#250). No longer created or written; an older
-    # database may still hold them, so erasure keeps clearing them.
+    # database may still hold them; nothing clears them.
     "personal_model_state": "derived",      # personal model summary (ADR 0018)
     "ranking_shadow": "derived",            # production vs challenger positions per run (ADR 0019)
     "shadow_positive": "derived",           # one anchored positive per offer (ADR 0019)
@@ -47,8 +45,8 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     # -- control
     "db_migrations": "control",
     "app_versions": "control",
-    "app_state": "control",                # data epoch, erasure generation, learning switches
-    "erasure_jobs": "control",             # erasure state machine: counts, paths, checks (ADR 0015)
+    "app_state": "control",                # left by the removed erasure; no longer written
+    "erasure_jobs": "control",             # left by the removed erasure; no longer written
     # -- public: offers and what the engine computed from them
     "jobs": "public",
     "job_fts": "public",                    # FTS5 index over jobs (and its shadow tables below)
@@ -83,8 +81,7 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "quality_jobs": "operational",         # left by the removed Quality page; no longer written
 }
 
-# Personal columns inside non-personal tables: set to NULL by "Erase my activity".
-# ``jobs.application_status`` is the application tracker; the user may choose to keep it.
+# Personal columns inside non-personal tables. ``jobs.application_status`` is the application tracker.
 PERSONAL_COLUMNS: dict[str, tuple[str, ...]] = {
     "jobs": ("application_status",),
     # left by the removed personal learning module (#250); no longer written
@@ -92,7 +89,8 @@ PERSONAL_COLUMNS: dict[str, tuple[str, ...]] = {
 }
 
 # Separate read-only or developer databases. They never hold application-user activity, except the
-# lab, whose results may hold per-offer content derived from labels (ADR 0015, lab purge rules).
+# lab (removed; an older data folder may still hold its database), whose results may hold per-offer
+# content derived from labels.
 OTHER_DB_TABLES: dict[str, dict[str, DataClass]] = {
     "esco": {
         "esco_concepts": "public",
