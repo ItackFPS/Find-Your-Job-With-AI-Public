@@ -9,6 +9,8 @@ import type { ReactElement } from 'react'
 import { pipelineRun, runStats } from '../../test/apiFixtures'
 import type { PipelineEvent, PipelineRun } from '../../api/client'
 import Pipeline from '../Pipeline'
+import Dashboard from '../Dashboard'
+import { ToastProvider } from '../../components'
 
 const run: PipelineRun = {
   ...pipelineRun,
@@ -52,7 +54,7 @@ beforeAll(() => {
 
 function show(page: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={client}><MemoryRouter>{page}</MemoryRouter></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter>{page}</MemoryRouter></ToastProvider></QueryClientProvider>)
 }
 
 const rowOf = (name: string) => screen.getAllByRole('row').find(r => within(r).queryByText(name) !== null)!
@@ -61,9 +63,9 @@ const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map(c => c.
 describe('run counts with carried offers', () => {
   beforeEach(() => { liveEvent = null })
 
-  it('Recherches live view: a source never shows a negative rejected count', async () => {
+  it('Dashboard live view: a source never shows a negative rejected count', async () => {
     liveEvent = watching
-    show(<Pipeline />)
+    show(<Dashboard />)
     await screen.findAllByText('france-travail-web')
     // Source, Collectées, Acceptées, Rejetées, Erreurs, ...
     expect(cells(rowOf('france-travail-web')).slice(1, 4)).toEqual(['0', '810', '0'])
@@ -72,9 +74,9 @@ describe('run counts with carried offers', () => {
     expect(document.body.textContent).not.toContain('-810')
   })
 
-  it('Recherches live view: validation reads 15,931 / 15,931, not 15,931 / 11,561', async () => {
+  it('Dashboard live view: validation reads 15,931 / 15,931, not 15,931 / 11,561', async () => {
     liveEvent = watching
-    show(<Pipeline />)
+    show(<Dashboard />)
     await screen.findAllByText('france-travail-web')
     expect(document.body.textContent).toContain(`${(15931).toLocaleString()} / ${(15931).toLocaleString()}`)
     expect(document.body.textContent).not.toContain(`${(15931).toLocaleString()} / ${(11561).toLocaleString()}`)

@@ -1,4 +1,4 @@
-// Issue #345 F1b: Recherches shows the detailed live run view (moved from the Dashboard) through one
+// The Dashboard shows the detailed live run view (back from Recherches, owner 2026-12-08) through one
 // live-events subscription, hides the AI stages that did not run, and reads run errors in French.
 import { beforeAll, beforeEach, describe, it, expect, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
@@ -6,7 +6,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { PipelineEvent, RunStats } from '../../api/client'
 import { helloWorkStatus, pipelineRun, runStats } from '../../test/apiFixtures'
-import Pipeline from '../Pipeline'
+import { ToastProvider } from '../../components'
+import Dashboard from '../Dashboard'
 
 const calls: string[] = []
 
@@ -15,6 +16,8 @@ vi.mock('axios', () => {
     const p = url.replace(/^\/api/, '').split('?')[0]
     calls.push(`GET ${p}`)
     if (p === '/pipeline/runs') return { data: [pipelineRun] }
+    if (p === '/dashboard') return { data: { latest_run: pipelineRun, total_jobs_in_db: 10, is_running: false, current_run_id: null } }
+    if (p === '/jobs/count') return { data: { count: 0 } }
     if (p === '/hellowork/status') return { data: { ...helloWorkStatus, enabled: false } }
     return Promise.reject(Object.assign(new Error('not found'), { response: { status: 404 } }))
   }
@@ -54,8 +57,8 @@ const event = (over: Partial<PipelineEvent>, stats: Partial<RunStats> = {}): Pip
 
 async function showAndEmit(...events: PipelineEvent[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><MemoryRouter><Pipeline /></MemoryRouter></QueryClientProvider>)
-  await screen.findByText('HISTORIQUE')
+  render(<QueryClientProvider client={client}><ToastProvider><MemoryRouter><Dashboard /></MemoryRouter></ToastProvider></QueryClientProvider>)
+  await screen.findByText('Tableau de bord')
   const source = FakeEventSource.instances[0]
   await act(async () => { events.forEach(ev => source.emit(ev)) })
   return source
@@ -64,7 +67,7 @@ async function showAndEmit(...events: PipelineEvent[]) {
 // The right-hand count of a stage row, found by its label.
 const rowCount = (label: string) => screen.getByText(label).nextElementSibling?.textContent
 
-describe('Recherches live run view', () => {
+describe('Dashboard live run view', () => {
   it('opens exactly one live-events subscription and polls no single run', async () => {
     await showAndEmit(event({ stage: 'score' }))
     expect(await screen.findByText('Exécution en direct')).toBeInTheDocument()
@@ -105,7 +108,7 @@ describe('Recherches live run view', () => {
 
   it('shows no live card when the page opens idle', async () => {
     await showAndEmit(event({ type: 'pipeline.snapshot', run_id: pipelineRun.id, status: 'completed', stage: '' }))
-    expect(screen.getByText('HISTORIQUE')).toBeInTheDocument()
+    expect(screen.getByText('Tableau de bord')).toBeInTheDocument()
     expect(screen.queryByText('Exécution en direct')).toBeNull()
     expect(screen.queryByText('Dernière exécution')).toBeNull()
   })

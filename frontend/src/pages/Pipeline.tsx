@@ -6,12 +6,13 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import i18n from '../i18n'
 import {
-  Card, StatusBadge, SourceStatus, FunnelChart, DataTable, EmptyState, LoadingState, CurrentRunCard, ConnectionBadge,
-  type CurrentRun, type DataTableColumn, type FunnelRow,
+  Card, StatusBadge, SourceStatus, FunnelChart, DataTable, EmptyState, LoadingState,
+  type DataTableColumn, type FunnelRow,
 } from '../components'
 import { usePipelineEvents } from '../hooks/usePipelineEvents'
 import { findPipelineStage } from '../config/pipelineStages'
 import { formatDuration, formatElapsedBetween, formatDateTime, runWallSeconds } from '../utils'
+import { isInterruptedRun, runErrorText } from '../utils/runErrors'
 
 // Percentage drop from one funnel stage to the next, rendered as a small
 // callout under the row it dropped INTO. Display-only — recomputes nothing,
@@ -30,24 +31,12 @@ function dropNote(from: number | undefined, to: number | undefined, label: strin
 const HARD_FILTER_STAGE = findPipelineStage('filter')!
 const REQUIREMENTS_GATE_STAGE = findPipelineStage('requirements_gate')!
 
-// A run left "running" by a process that died is closed as failed by the backend on the next start
-// (src/storage/runs.py, recover_stale_runs) with this fixed English reason (issue #345 F4).
-const INTERRUPTED_RUN_ERROR = 'Run interrupted:'
-
-function isInterruptedRun(run: Pick<PipelineRun, 'status' | 'error'>): boolean {
-  return run.status === 'failed' && (run.error ?? '').startsWith(INTERRUPTED_RUN_ERROR)
-}
-
 // A failed run's wall clock means something only when the pipeline itself measured a duration: a
 // run recovered after its process died ends when it was found, possibly days later (owner
 // 2026-12-07: "'Interrompue' (Recommended)").
 function runDurationSeconds(run: PipelineRun): number | null {
   if (run.status === 'failed' && !(run.stats.duration_seconds > 0)) return null
   return runWallSeconds(run)
-}
-
-function runErrorText(run: Pick<PipelineRun, 'status' | 'error'>, t: TFunction): string | null {
-  return isInterruptedRun(run) ? t('pipeline.interruptedError') : run.error
 }
 
 function pipelineFunnelRows(s: RunStats, t: TFunction): FunnelRow[] {
@@ -372,8 +361,8 @@ export default function Pipeline() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null)
-  // Runs are started from the Dashboard; this page watches them live (issue #345 F1b).
-  const { connection, liveEvent, activity } = usePipelineEvents()
+  // Runs are started and watched live on the Dashboard (owner 2026-12-08); this page lists them.
+  const { liveEvent } = usePipelineEvents()
 
   const { data: runs, isLoading: runsLoading } = useQuery({
     queryKey: ['runs'],
@@ -394,33 +383,11 @@ export default function Pipeline() {
     }
   }, [liveRunId, liveStatus, queryClient])
 
-  // The live event when a run is running or ended while watched; the snapshot of the latest
-  // completed run sent on connect is history, not a live run. Without live events (offline),
-  // the polled running row still feeds the card.
-  const runningRow = runs?.find(r => r.status === 'running')
-  const watched = liveEvent && (liveEvent.status === 'running' || liveEvent.type !== 'pipeline.snapshot') ? liveEvent : null
-  const row = runs?.find(r => r.id === (watched?.run_id ?? runningRow?.id))
-  const currentRun: CurrentRun | null = watched
-    ? {
-        status: watched.status, stage: watched.stage, stats: watched.stats,
-        error: runErrorText({ status: watched.status, error: watched.error }, t),
-        startedAt: row?.started_at ?? null, completedAt: row?.completed_at,
-      }
-    : runningRow
-      ? {
-          status: 'running', stage: runningRow.stats.current_stage || '', stats: runningRow.stats,
-          error: null, startedAt: runningRow.started_at, completedAt: null,
-        }
-      : null
-
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
         <h1 style={{ margin: 0, fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('pipeline.title')}</h1>
-        <ConnectionBadge connection={connection} />
       </div>
-
-      {currentRun && <CurrentRunCard run={currentRun} activity={activity} isLive={currentRun.status === 'running'} />}
 
       <h2 style={{ fontSize: '1rem', fontWeight: 'var(--font-weight-semibold)', margin: '1.5rem 0 0.5rem', color: 'var(--color-muted)' }}>
         {t('pipeline.history')}

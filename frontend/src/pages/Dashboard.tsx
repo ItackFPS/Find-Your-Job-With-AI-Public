@@ -3,14 +3,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { countJobs, getDashboard, startRun } from '../api/client'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
-import { EraseActivityButton, LoadingState, GettingStarted, TodayCard } from '../components'
-import { usePipelineEvents, stageLabel } from '../hooks/usePipelineEvents'
+import { EraseActivityButton, LiveRunCard, LoadingState, GettingStarted, ScannerStatusRow, TodayCard } from '../components'
+import { usePipelineEvents } from '../hooks/usePipelineEvents'
 
 export default function Dashboard() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   // Live events: the stage of a running search, and the end of a run (#283).
-  const { liveEvent } = usePipelineEvents()
+  const { liveEvent, activity, connection } = usePipelineEvents()
   // Issue #283: the end event arrives before the runner frees its slot, so the server may still
   // report this run as running for a moment. Check every 0.5 s in that window only, else every 5 s.
   const { data, isLoading, error } = useQuery({
@@ -29,8 +29,7 @@ export default function Dashboard() {
     }
   }, [liveRunId, liveStatus, queryClient])
 
-  // Starts a search from the Dashboard; the live view is on Recherches (/pipeline), linked from the
-  // running line (issue #345 F1b).
+  // Starts a search from the Dashboard and shows it live here (owner 2026-12-08).
   const { mutate: triggerRun, isPending: runPending, error: runError } = useMutation({
     mutationFn: () => startRun(),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
@@ -57,7 +56,6 @@ export default function Dashboard() {
   // The latest run in the payload is always a completed one, so only the live event or the server's
   // run slot says a search is running.
   const isAlreadyRunning = liveRunning || d.is_running
-  const runningStage = liveRunning && liveEvent.stage ? stageLabel(liveEvent.stage) : null
   // The backend refuses a run while another run holds the slot (issue #279).
   const runBlocked = runPending || isAlreadyRunning
 
@@ -95,15 +93,13 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {isAlreadyRunning && (
-        <p role="status" style={{ margin: '0 0 var(--space-4)', fontSize: 'var(--font-size-sm)', fontWeight: 'var(--font-weight-semibold)' }}>
-          <Link to="/pipeline" style={{ color: 'var(--color-warning)' }}>
-            {runningStage ? t('dashboard.runningStage', { stage: runningStage }) : t('dashboard.pipelineRunning')}
-          </Link>
-        </p>
-      )}
-
       {!liveEvent && !d.latest_run && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TodayCard dashboard={d} />}
+
+      <div style={{ marginTop: 'var(--space-4)' }}>
+        <ScannerStatusRow />
+      </div>
+
+      <LiveRunCard liveEvent={liveEvent} activity={activity} connection={connection} />
 
       {matchedCount > 0 && (
         <div style={{ marginTop: 'var(--space-4)', textAlign: 'center' }}>

@@ -104,8 +104,33 @@
       "failed": "Impossible de lancer. Réessayez."
     }
   },
+  "scanner": {
+    "starting": "Démarrage…",
+    "pause": "Pause",
+    "pausing": "Mise en pause…",
+    "resume": "Reprendre",
+    "resuming": "Reprise…",
+    "scanNow": "Lancer la collecte",
+    "progress": {
+      "metierPages": "{count, plural, one {# page métier traitée} other {# pages métier traitées}}"
+    }
+  },
   "dashboard": {
     "title": "Tableau de bord",
+    "scanner": {
+      "hellowork": "Collecte HelloWork",
+      "searching": "Recherche en cours…",
+      "etaRemaining": "environ {eta} restantes (estimation)",
+      "finishing": "Finalisation…",
+      "slow": "Plus long que d’habitude…",
+      "paused": "En pause",
+      "interrupted": "Interrompu — reprendra au dernier point de sauvegarde",
+      "foundNew": "{found, number} trouvées · {new, number} nouvelles",
+      "lastAttempt": "Dernière tentative le {date}",
+      "noScans": "Aucune collecte pour l’instant.",
+      "rateLimited": "Limité par le site — reprend seul après une pause",
+      "rateLimitedUntil": "Limité par le site — reprend seul après {time}"
+    },
     "jobsInDb": "{count, number} offres en base",
     "listedTotal": "{count, plural, one {# offre listée} other {# offres listées}}",
     "pipelineRunning": "⟳ Recherche en cours…",

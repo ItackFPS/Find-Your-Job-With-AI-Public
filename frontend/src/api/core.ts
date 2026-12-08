@@ -213,3 +213,8 @@ export const updateJobApplicationStatus = (id: string, status: string | null) =>
 
 // 'rate_limited': stopped on the source's 429 (F6.4); a search after its cooldown continues it.
 export type ScanState = 'idle' | 'running' | 'pausing' | 'paused' | 'interrupted' | 'rate_limited'
+
+export interface ScanResumed {
+  scan_id: string | null
+  exec_id: string | null
+}

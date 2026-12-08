@@ -102,7 +102,7 @@ describe('Dashboard — end of a run (#283)', () => {
     expect(dashboardCalls()).toBe(1)
     await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
     expect(dashboardCalls()).toBe(2)
-    expect(calls).not.toContain('GET /hellowork/status')     // #345: no HelloWork card to poll
+    expect(calls).toContain('GET /hellowork/status')         // the HelloWork card is back (2026-12-08)
   })
 
   it('keeps the 5 s poll while another run holds the slot', async () => {

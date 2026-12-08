@@ -1,5 +1,5 @@
 import { api } from './http'
-import type { ScanState } from './core'
+import type { ScanResumed, ScanState } from './core'
 
 // ---- HelloWork -------------------------------------------------------------
 // Runs decoupled from the main pipeline because a full
@@ -44,6 +44,15 @@ export interface HelloWorkStatus {
 
 export const getHelloWorkStatus = () =>
   api.get<HelloWorkStatus>('/hellowork/status').then(r => r.data)
+
+export const triggerHelloWorkScan = () =>
+  api.post<{ scan_id: string }>('/hellowork/scan').then(r => r.data)
+
+export const pauseHelloWorkScan = () =>
+  api.post<HelloWorkStatus>('/hellowork/pause').then(r => r.data)
+
+export const resumeHelloWorkScan = () =>
+  api.post<ScanResumed>('/hellowork/resume').then(r => r.data)
 
 export const listHelloWorkScans = (limit = 10) =>
   api.get<HelloWorkScanRun[]>(`/hellowork/scans?limit=${limit}`).then(r => r.data)

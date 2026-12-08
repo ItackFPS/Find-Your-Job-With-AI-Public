@@ -75,8 +75,8 @@ describe('Recherches history', () => {
     try {
       const { container } = renderPage()
       await screen.findByText('2 h 19 min')
-      // The run in progress is shown by the live run view (#345 F1b).
-      await screen.findByText('Exécution en direct')
+      // The run in progress is in the history list; its live view is on the Dashboard (2026-12-08).
+      expect(screen.queryByText('Exécution en direct')).toBeNull()
       expect(container.textContent).not.toContain(RUNNING_ID)
     } finally {
       live.running = false

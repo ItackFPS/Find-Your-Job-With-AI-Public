@@ -77,19 +77,12 @@ describe('Dashboard — one screen (#345 F1b)', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
-  it('a running search is one line linking to Recherches', async () => {
+  it('a running search shows its live view here, not a link to Historique (owner 2026-12-08)', async () => {
     routes['/dashboard'] = { latest_run: latest, total_jobs_in_db: 5321, is_running: true, current_run_id: 'run-2' }
+    routes['/pipeline/runs'] = []
     liveEvent = event({ stage: 'requirements_gate' })
     show()
-    const line = await screen.findByRole('link', { name: '⟳ Recherche en cours — Vérification des exigences' })
-    expect(line).toHaveAttribute('href', '/pipeline')
-    expect(screen.queryByText('ÉTAPES DE LA RECHERCHE')).toBeNull()
-  })
-
-  it('without a live event the line has no stage', async () => {
-    routes['/dashboard'] = { latest_run: latest, total_jobs_in_db: 5321, is_running: true, current_run_id: 'run-2' }
-    show()
-    const line = await screen.findByRole('link', { name: '⟳ Recherche en cours…' })
-    expect(line).toHaveAttribute('href', '/pipeline')
+    expect(await screen.findByText('Exécution en direct')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Recherche en cours/ })).toBeNull()
   })
 })
