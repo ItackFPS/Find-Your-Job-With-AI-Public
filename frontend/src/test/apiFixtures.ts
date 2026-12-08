@@ -1,9 +1,9 @@
 // Deterministic API payloads for page-level tests (and for a local mock API when checking
 // pages by eye). Shapes follow src/api/client.ts; every value is made up.
 import type {
-  Dashboard, DecisionRecord, FrenchDepartment,
+  Dashboard, FrenchDepartment,
   HelloWorkScanRun, HelloWorkStatus, Job, JobExplanation, JobStats,
-  PipelineRun, Profile, ReviewQueuePage, RunStats, SkillGraph, CountriesResponse,
+  PipelineRun, Profile, RunStats, SkillGraph, CountriesResponse,
 } from '../api/client'
 
 const NOW = '2026-10-20T09:30:00+00:00'
@@ -59,23 +59,7 @@ export const explanation: JobExplanation = {
   job_id: 'job-1', overall_score: 76, score: job.score, filter_result: 'passed', rejection_reason: null,
   positive_reasons: [{ emoji: '✅', text: 'Python matches your skills', kind: 'positive' }],
   concerns: [{ emoji: '⚠️', text: 'Salary not stated', kind: 'concern' }],
-  rejection_reasons: [], explanation_source: 'decision', decision_id: 'dec-1',
-}
-
-export const decision: DecisionRecord = {
-  decision_id: 'dec-1', run_id: 'run-1', job_id: 'job-1', decided_at: NOW, outcome: 'accepted',
-  deciding_stage: 'scoring', strategy_version: 'sv-1', fit_score: 0.76, decision_confidence: 0.8,
-  confidence_calibrated: false,
-  signals: { assessment: { state: 'review', confidence: 0.55, reasons: ['skills_conflict'], unknowns: ['salary'], mode: 'shadow', calibrated: false } },
-  evidence: [
-    { dimension: 'skills', polarity: 'positive', state: 'satisfied', message: 'Python found', observed: 'Python',
-      expected: 'Python', weight: 0.3, source: { stage: 'scoring', rule_id: 'skills', rule_version: '1', evidence_source: 'description' },
-      span: { field: 'description', start: 22, end: 28, text: 'Python', extractor_id: 'kw' } },
-  ],
-  conflicts: [], stage_trace: [{ stage: 'hard_filter', result: 'passed', detail: null }],
-  exposure: { rank: 3, tier: 'excellent', final_score: 0.76 },
-  summary: { supporting: 1, against: 0, unknown: 1, conflicts: 0, headline: 'Good match' },
-  job: { title: 'Développeur Python', company: 'Acme', source: 'indeed', location: 'Toulon' },
+  rejection_reasons: [],
 }
 
 
@@ -107,10 +91,6 @@ export const jobStats: JobStats = {
   score_tiers: [{ tier: 'excellent', count: 20 }, { tier: 'strong', count: 50 }, { tier: 'low_priority', count: 300 }],
   rejections: [{ stage: 'hard_filter', detail: 'location', count: 200 }, { stage: 'requirements', detail: 'experience', count: 40 }],
   title_categories: [{ name: 'Backend', count: 80 }],
-}
-
-export const reviewQueue: ReviewQueuePage = {
-  total: 1, limit: 50, offset: 0, items: [{ decision, job_stored: true, has_snapshot: true }],
 }
 
 export const skillGraph: SkillGraph = {
@@ -147,13 +127,10 @@ export function resolveFixture(path: string): unknown {
     [/^\/jobs\/countries$/, countries],
     [/^\/jobs\/stats$/, jobStats],
     [/^\/jobs\/[^/]+\/explanation$/, explanation],
-    [/^\/jobs\/[^/]+\/decision$/, decision],
     [/^\/jobs\/[^/]+$/, job],
     [/^\/profile$/, profile],
     [/^\/departments(\/all)?$/, departments],
     [/^\/esco\/(skills|occupations)$/, []],
-    [/^\/decisions\/review-queue$/, reviewQueue],
-    [/^\/decisions\/[^/]+\/snapshot$/, { title: 'Développeur Python', company: 'Acme', location: 'Toulon', description: 'Texte' }],
     [/^\/skills\/graph$/, skillGraph],
     [/^\/hellowork\/status$/, helloWorkStatus],
     [/^\/hellowork\/scans$/, [helloWorkScan]],

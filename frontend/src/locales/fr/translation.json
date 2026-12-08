@@ -180,7 +180,6 @@
       "advanced": "Avancé",
       "dashboard": "Tableau de bord",
       "jobs": "Offres",
-      "review": "À vérifier",
       "profile": "Profil",
       "skills": "Compétences",
       "pipeline": "Recherches",
@@ -307,40 +306,6 @@
       "denied": "Déclinée",
       "withdrawn": "Retirée"
     },
-    "decision": {
-      "dimensions": {
-        "location": "lieu",
-        "domain": "domaine",
-        "skills": "compétences",
-        "seniority": "niveau",
-        "experience": "expérience",
-        "education": "diplôme",
-        "work_mode": "mode de travail",
-        "contract": "contrat",
-        "salary": "salaire",
-        "freshness": "ancienneté",
-        "language": "langue",
-        "data_quality": "qualité des données",
-        "other": "autre"
-      },
-      "title": "Dossier de décision",
-      "confidence": "Confiance de la décision {value}",
-      "notCalibrated": " (fondée sur l’accord des signaux, non calibrée)",
-      "flagged": "Signalée pour vérification",
-      "wouldFlag": "Serait signalée pour vérification (mode observation)",
-      "staysVisible": "L’offre reste classée et visible.",
-      "staysRejected": "L’offre reste écartée ; elle est seulement mise en file pour un examen humain.",
-      "supporting": "EN FAVEUR ({count, number})",
-      "against": "EN DÉFAVEUR ({count, number})",
-      "unknown": "INCONNU ({count, number})",
-      "conflicts": "CONFLITS ({count, number})",
-      "ids": "Décision {decision} · exécution {run}",
-      "provenance": {
-        "structured": "d’après un champ de la source",
-        "text": "lu dans le texte de l’offre",
-        "unknown": "non indiqué dans l’offre"
-      }
-    },
     "header": {
       "noTitle": "(sans titre)",
       "daysAgo": " · il y a {days, number} j",
@@ -391,28 +356,6 @@
     "mandatory_secondary_skill": "Compétence secondaire obligatoire",
     "llm_eligibility": "Jugée non éligible par l’IA locale",
     "other": "Autre motif"
-  },
-  "review": {
-    "title": "À vérifier",
-    "intro": "Les décisions dont le système n’était pas sûr — signaux contradictoires ou éléments manquants — ainsi que quelques exclusions par règle tirées au sort pour audit, afin qu’une règle erronée ne puisse pas cacher de bonnes offres sans bruit.",
-    "filters": {
-      "all": "Toutes",
-      "rejected": "Écartées",
-      "accepted": "Retenues"
-    },
-    "toReview": "{count, plural, one {# à vérifier} other {# à vérifier}}",
-    "unavailable": "La file de vérification est indisponible.",
-    "empty": "Rien à vérifier.",
-    "postingUnavailable": "Le texte de l’annonce n’est plus disponible.",
-    "rejectedAt": "Écartée à l’étape {stage}",
-    "accepted": "Retenue",
-    "auditSample": "Échantillon d’audit",
-    "auditSampleTitle": "Tirée parmi les exclusions par règle, pour qu’une règle erronée ne puisse pas cacher de bonnes offres sans bruit",
-    "confidence": "confiance {value}",
-    "confidenceTitle": "Accord entre les signaux — non calibré",
-    "auditExplanation": "Écartée par la règle <b>{rule}</b> ({count, plural, one {# offre écartée} other {# offres écartées}} par cette règle lors de cette exécution).",
-    "why": "Pourquoi ?",
-    "posting": "Annonce"
   },
   "skills": {
     "title": "Compétences",

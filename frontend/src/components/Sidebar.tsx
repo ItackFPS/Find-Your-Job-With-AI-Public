@@ -30,16 +30,6 @@ const NAV_ITEMS: { to: string; label: string; icon: React.ReactNode; end?: boole
     ),
   },
   {
-    to: '/review', label: 'review',
-    icon: (
-      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">
-        <path d="M3 4.5h12M3 9h7M3 13.5h5" strokeLinecap="round" />
-        <circle cx="13.5" cy="12.5" r="2.5" />
-        <path d="m15.3 14.3 1.4 1.4" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-  {
     to: '/profile', label: 'profile',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6">

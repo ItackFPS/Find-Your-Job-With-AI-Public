@@ -20,7 +20,6 @@ const EMPTY: Record<string, unknown> = {
   '/jobs': [],
   '/pipeline/runs': [],
   '/jobs/stats': { total_jobs: 0, skills: [], tools: [], score_tiers: [], rejections: [], title_categories: [] },
-  '/decisions/review-queue': { total: 0, limit: 50, offset: 0, items: [] },
   '/skills/graph': { ...fixtures.skillGraph, nodes: [], edges: [], gaps: [] },
   '/hellowork/status': { ...fixtures.helloWorkStatus, last_scan: null },
   '/hellowork/scans': [],
@@ -84,7 +83,7 @@ function untranslated(root: HTMLElement): string[] {
   )
 }
 
-const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/review', '/skills', '/pipeline']
+const PAGES = ['/', '/jobs', '/jobs/job-1', '/profile', '/skills', '/pipeline']
 
 async function renderPage(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

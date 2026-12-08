@@ -2,12 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus, getJobDecision,
-  type Job, type JobExplanation, type ExplanationReason, type DecisionRecord, type DecisionEvidence,
+  getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus,
+  type Job, type JobExplanation, type ExplanationReason,
 } from '../api/client'
 import { Button, Card, Chip, LoadingState, useToast } from '../components'
 import { daysAgo, formatDateTime, httpUrl } from '../utils'
-import { provenanceOf, type Provenance } from './decisionProvenance'
 
 function OverallScore({ score }: { score: number }) {
   const { t } = useTranslation()
@@ -71,9 +70,6 @@ export function MatchFactorsSection({ factors }: { factors: Record<string, numbe
 
 // Canonical Job.employment_type values (src/pipeline/normalize.py), shown in French.
 const EMPLOYMENT_TYPES = new Set(['full-time', 'part-time', 'contract', 'internship'])
-// Evidence dimensions of the decision journal (src/decisions/models.py Dimension).
-const DIMENSIONS = new Set(['location', 'domain', 'skills', 'seniority', 'experience', 'education', 'work_mode',
-  'contract', 'salary', 'freshness', 'language', 'data_quality', 'other'])
 
 function ExplanationSection({ expl }: { expl: JobExplanation }) {
   const { t } = useTranslation()
@@ -184,81 +180,6 @@ function ApplicationStatusSection({ job }: { job: Job }) {
           {t('jobDetail.applicationStatus.current', { status: statusLabel(current.value) })}
         </div>
       )}
-    </Card>
-  )
-}
-
-// Presentational: the decision record for a job — what supports it, what argues against it, what is
-// UNKNOWN, what conflicts — straight from the journal (nothing recomputed in the browser).
-// Literal keys keep the catalogue check able to see them.
-function provenanceLabel(t: (key: string) => string, p: Provenance): string {
-  switch (p) {
-    case 'structured': return t('jobDetail.decision.provenance.structured')
-    case 'text': return t('jobDetail.decision.provenance.text')
-    default: return t('jobDetail.decision.provenance.unknown')
-  }
-}
-
-export function DecisionPanel({ decision }: { decision: DecisionRecord }) {
-  const { t } = useTranslation()
-  const assessment = decision.signals?.assessment
-  const by = (p: DecisionEvidence['polarity']) => decision.evidence.filter(e => e.polarity === p)
-  // `title` is the already translated heading, with the count in it.
-  const group = (title: string, items: DecisionEvidence[]) =>
-    items.length === 0 ? null : (
-      <div style={{ marginBottom: '0.7rem' }}>
-        <div style={{ fontSize: '0.75rem', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-muted)', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
-          {title}
-        </div>
-        <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-          {items.map((e, i) => (
-            <li key={`${e.source.rule_id}-${i}`} style={{ fontSize: '0.82rem', padding: '0.15rem 0' }}>
-              <span style={{ color: 'var(--color-muted)' }}>[{DIMENSIONS.has(e.dimension) ? t(`jobDetail.decision.dimensions.${e.dimension}`) : e.dimension}]</span> {e.message}
-              {e.span && e.span.text && <span style={{ color: 'var(--color-muted)' }}> — “{e.span.text}”</span>}
-              {provenanceOf(e) && (
-                <span data-testid="evidence-provenance" style={{ color: 'var(--color-muted)', fontSize: '0.75rem' }}>
-                  {' '}({provenanceLabel(t, provenanceOf(e) as Provenance)})
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    )
-  return (
-    <Card title={t('jobDetail.decision.title')} style={{ marginBottom: 'var(--space-4)' }}>
-      <div style={{ fontSize: '0.85rem', marginBottom: '0.7rem' }}>{decision.summary.headline}</div>
-      {decision.decision_confidence != null && (
-        <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '0.5rem' }}>
-          {t('jobDetail.decision.confidence', { value: decision.decision_confidence.toFixed(2) })}
-          {decision.confidence_calibrated ? '' : t('jobDetail.decision.notCalibrated')}
-        </div>
-      )}
-      {assessment && assessment.state === 'review' && (
-        <div role="note" style={{ fontSize: '0.82rem', color: 'var(--color-warning)', marginBottom: '0.7rem' }}>
-          {decision.outcome === 'review' ? t('jobDetail.decision.flagged') : t('jobDetail.decision.wouldFlag')}:{' '}
-          {assessment.reasons.join('; ')}.{' '}
-          {decision.outcome === 'accepted' || decision.outcome === 'review'
-            ? t('jobDetail.decision.staysVisible')
-            : t('jobDetail.decision.staysRejected')}
-        </div>
-      )}
-      {group(t('jobDetail.decision.supporting', { count: by('positive').length }), by('positive'))}
-      {group(t('jobDetail.decision.against', { count: by('negative').length }), by('negative'))}
-      {group(t('jobDetail.decision.unknown', { count: by('unknown').length }), by('unknown'))}
-      {decision.conflicts.length > 0 && (
-        <div style={{ marginBottom: '0.5rem' }}>
-          <div style={{ fontSize: '0.75rem', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-warning)', letterSpacing: '0.06em', marginBottom: '0.3rem' }}>
-            {t('jobDetail.decision.conflicts', { count: decision.conflicts.length })}
-          </div>
-          <ul style={{ margin: 0, padding: 0, listStyle: 'none' }}>
-            {decision.conflicts.map((c, i) => <li key={i} style={{ fontSize: '0.82rem' }}>{c.description}</li>)}
-          </ul>
-        </div>
-      )}
-      <div style={{ fontSize: '0.72rem', color: 'var(--color-muted)' }}>
-        {t('jobDetail.decision.ids', { decision: decision.decision_id.slice(0, 8), run: decision.run_id.slice(0, 8) })}
-      </div>
     </Card>
   )
 }
@@ -418,12 +339,6 @@ export default function JobDetail() {
     enabled: !!id,
   })
 
-  const { data: decision } = useQuery({
-    queryKey: ['job-decision', id],
-    queryFn: () => getJobDecision(id!),
-    enabled: !!id,
-  })
-
   const { data: expl, isLoading: explLoading } = useQuery({
     queryKey: ['job-explanation', id],
     queryFn: () => getJobExplanation(id!),
@@ -457,8 +372,6 @@ export default function JobDetail() {
 
       <ApplicationStatusSection job={job} />
 
-
-      {decision && <DecisionPanel decision={decision} />}
 
       {!explLoading && expl && <ExplanationSection expl={expl} />}
 

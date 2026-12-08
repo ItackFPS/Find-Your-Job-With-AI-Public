@@ -34,9 +34,6 @@ export interface JobExplanation {
   positive_reasons: ExplanationReason[]
   concerns: ExplanationReason[]
   rejection_reasons: ExplanationReason[]
-  // 'decision' = rendered from the decision journal; 'heuristic' = legacy analysis (job predates the journal)
-  explanation_source?: 'decision' | 'heuristic'
-  decision_id?: string | null
 }
 
 // ---- API calls ------------------------------------------------------------
