@@ -1,0 +1,51 @@
+name: Windows installer
+
+# Builds the Windows installer (packaging/windows/build.ps1) on a GitHub Windows machine, so it can
+# be downloaded without a build machine: Actions › Windows installer › the run › Artifacts.
+# Started by hand only (Actions › Windows installer › Run workflow); it never runs on push.
+# The artifact is kept 14 days. See docs/windows-installer.md, "Building the installer".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install Inno Setup 6 when missing
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $pythonHome = (python -c "import sys; print(sys.base_prefix)").Trim()
+          powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -PythonHome $pythonHome
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: FindYourJobWithAI-Setup
+          path: dist/windows/
+          if-no-files-found: error
+          retention-days: 14
