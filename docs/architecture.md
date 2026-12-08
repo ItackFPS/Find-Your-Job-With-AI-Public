@@ -61,6 +61,14 @@ tables (`feedback_events`, `exposure_log`, `outcome_events`, `job_feedback`) are
 written; an older database keeps them untouched.
 [ADR 0009](adr/0009-feedback-journal.md) is kept for history.
 
+## Removed: evaluation harness
+
+The offline evaluation harness (`src/evaluation/`: labelled datasets, runner, metrics, golden
+files, real-data export and audit, held-out and pre-registered checks, the self-check and its
+Start Menu shortcut) and `docs/lab/` were removed. The synthetic offer files under
+`tests/fixtures/evaluation/datasets/` stay as test fixtures (`tests/dataset_fixture.py`).
+[ADR 0007](adr/0007-evaluation-harness-outside-production-path.md) is kept for history.
+
 ## Removed: Erase my activity
 
 The in-app erasure (`src/privacy/`: Paramètres › Effacer mon activité, `/api/privacy/erase`, the

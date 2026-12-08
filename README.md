@@ -55,7 +55,6 @@ features) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) ·
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
 | Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
-| Evaluation harness (labelled datasets, metrics, comparisons; [ADR 0007](docs/adr/0007-evaluation-harness-outside-production-path.md)) | 🧪 developer tooling, outside the production path |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
 | First-run setup: your search | ✅ no terminal, resumable |
@@ -300,9 +299,8 @@ Profile page writes it for you.
 | `config/schedules.yaml` | the two manual schedules (search, HelloWork scan) that record executions; nothing runs on its own |
 | `config/retention.yaml` | history retention |
 
-`scoring.yaml`, `filters.yaml` and `semantic_config.yaml` feed
-the strategy fingerprint used by the evaluation harness; changes to them are strategy
-changes ([ADR 0011](docs/adr/0011-experiment-lab.md)).
+`scoring.yaml`, `filters.yaml` and `semantic_config.yaml` decide which offers pass and how
+they rank: a change to them changes the results.
 
 ### Lines of work and presets
 

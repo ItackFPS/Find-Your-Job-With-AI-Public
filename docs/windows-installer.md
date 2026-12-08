@@ -21,7 +21,7 @@ Running from a source checkout (`FindYourJob.cmd` in a clone, see the
 | What | Where |
 |---|---|
 | Application and your data | `%LOCALAPPDATA%\Programs\Find Your Job With AI` (one folder, see below) |
-| Start Menu | **Find Your Job With AI**, **Stop Find Your Job With AI**, **… logs**, **… self-check**, **Uninstall …** |
+| Start Menu | **Find Your Job With AI**, **Stop Find Your Job With AI**, **… logs**, **Uninstall …** |
 | Desktop | **Find Your Job With AI** (optional) |
 | Disk | about 300 MB installed (62 MB download), plus ~470 MB for the embedding model on the first run |
 
@@ -80,14 +80,6 @@ The app never sends job data to a cloud AI service; see the README's
   waits until it has stopped, then starts it.
 - The backend listens on `127.0.0.1` at a free port chosen at each start, so another program on
   port 8000 no longer matters. `FYJ_PORT=8010` in `.env` fixes a port instead.
-
-## Self-check and the Lab
-
-Start Menu → **Find Your Job With AI self-check** replays the current strategy on the
-bundled synthetic benchmark (50 labelled jobs), compares it with its recorded baseline and
-prints the result. It reports safety
-(unsafe rejections) and eligibility quality separately; ranking quality is `not_measured`
-until reviewed relevance labels exist. Nothing it finds changes your strategy.
 
 ## Logs
 

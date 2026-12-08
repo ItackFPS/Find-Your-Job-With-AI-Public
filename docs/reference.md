@@ -2,8 +2,8 @@
 
 The detailed companion to the [README](../README.md): pipeline stages, scoring,
 collectors, caches, the web API and the database. Durable decisions
-and their reasons are in the [ADRs](adr/README.md); stage internals (evaluation harness,
-removed features) are in [architecture.md](architecture.md).
+and their reasons are in the [ADRs](adr/README.md); stage internals (removed
+features) are in [architecture.md](architecture.md).
 Source code is the source of truth: when this page and the code disagree, the code wins.
 
 ## Pipeline Stages
