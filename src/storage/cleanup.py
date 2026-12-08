@@ -27,6 +27,8 @@ DERIVED_TABLES: tuple[tuple[str, str], ...] = (
     ("job_provenance", "job_id"),
 )
 AGE_CHOICES: tuple[int, ...] = (30, 90, 180)
+# Removed at every start of the application (owner decision 2026-12-08: no setting for now).
+AUTO_CLEANUP_DAYS = 90
 
 
 class CleanupRefused(RuntimeError):
@@ -49,6 +51,18 @@ def database_bytes(db_path: Path) -> int:
         if f.exists():
             total += f.stat().st_size
     return total
+
+
+def count_removable(db_path: Path, older_than_days: int, now: datetime | None = None) -> int:
+    """How many expired offers ``remove_expired`` would remove for this age."""
+    cutoff = ((now or datetime.now(UTC)) - timedelta(days=older_than_days)).isoformat()
+    conn = sqlite3.connect(str(db_path))
+    try:
+        if "jobs" not in _tables(conn):
+            return 0
+        return conn.execute(f"SELECT COUNT(*) FROM jobs WHERE {REMOVABLE_WHERE}", (cutoff,)).fetchone()[0]
+    finally:
+        conn.close()
 
 
 def data_summary(db_path: Path, now: datetime | None = None) -> dict[str, Any]:

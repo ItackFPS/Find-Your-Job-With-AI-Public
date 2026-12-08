@@ -186,3 +186,40 @@ def test_removed_scan_routes_are_gone(client) -> None:
     assert client.post("/api/hellowork/pause").status_code in (404, 405)
     assert client.post("/api/hellowork/resume").status_code in (404, 405)
     assert client.get("/api/embedding-model").status_code == 404
+
+
+def test_count_removable_matches_what_would_be_removed(tmp_path: Path) -> None:
+    from src.storage.cleanup import count_removable
+
+    db = tmp_path / "jobs.db"
+    _seed(db)
+    assert count_removable(db, 90, now=NOW) == 1          # "old" only
+    assert count_removable(db, 5, now=NOW) == 2           # "recent" too, never "applied"
+
+
+def _wait_cleanup() -> dict:
+    from src.api.routes import settings as settings_routes
+
+    deadline = time.time() + 10
+    while settings_routes._cleanup.lock.locked() and time.time() < deadline:
+        time.sleep(0.05)
+    return dict(settings_routes._cleanup.state)
+
+
+def test_startup_removes_offers_expired_for_more_than_90_days(tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from src.api.routes.settings import start_startup_cleanup
+
+    db = tmp_path / "jobs.db"
+    _seed(db, now=datetime.now(UTC))
+    app = SimpleNamespace(state=SimpleNamespace(db_path=str(db), scheduler=None))
+    assert start_startup_cleanup(app) is True
+    state = _wait_cleanup()
+    assert state["state"] == "done" and state["older_than_days"] == 90 and state["removed"] == 1
+    assert _ids(db) == {"recent", "applied", "active"}
+    # Nothing left to remove: the next start makes no copy and no compaction.
+    backups = set((tmp_path / "backups").iterdir())
+    assert start_startup_cleanup(app) is False
+    assert set((tmp_path / "backups").iterdir()) == backups
+

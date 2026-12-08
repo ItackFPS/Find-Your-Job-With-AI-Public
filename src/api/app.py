@@ -241,6 +241,9 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     scheduler.start()
     application.state.scheduler = scheduler
 
+    # -- Expired offers older than 90 days: removed at every start (no setting for now) --
+    settings_routes.start_startup_cleanup(application)
+
     # -- Embedding model: downloaded at start when missing (issue #344, owner Q10) --
     # start() does nothing when the model is here.
     from src.embeddings import model_download
