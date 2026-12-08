@@ -45,20 +45,17 @@ beforeEach(() => {
       removable_expired: { '30': 300, '90': 120, '180': 40 }, backups: [], cleanup: { state: 'idle' },
     },
     'POST /settings/data/cleanup': { state: 'running' },
-    'GET /privacy/erase': { state: null, pending: false, running: false },
-    'POST /privacy/erase': { state: 'COMPLETE', pending: false, running: false, completed_at: '2026-11-05T11:00:00+00:00' },
-    'POST /privacy/erase/retry': { state: 'COMPLETE', pending: false, running: false, completed_at: '2026-11-05T11:00:00+00:00' },
   }
 })
 
 describe('Settings', () => {
-  it('Paramètres shows only Données and Effacer mon activité (issue #344, owner Q9)', async () => {
+  it('Paramètres shows only Données', async () => {
     const { container } = renderPage()
     expect(await screen.findByText('Données')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Effacer mon activité' })).toBeInTheDocument()
-    // exactly two cards: the page's own heading block, then Données and Effacer mon activité
+    // exactly one card after the page's own heading block: Données
     const cards = Array.from(container.querySelector('h1')!.parentElement!.parentElement!.children).slice(1)
-    expect(cards.map(c => c.textContent?.startsWith('Données') || c.textContent?.startsWith('Effacer mon activité'))).toEqual([true, true])
+    expect(cards.map(c => c.textContent?.startsWith('Données'))).toEqual([true])
+    expect(screen.queryByRole('button', { name: 'Effacer mon activité' })).not.toBeInTheDocument()
     expect(screen.queryByText('Supprimer toutes les données de l’application')).not.toBeInTheDocument()   // owner Q7
     expect(screen.getByText('Vos données sur cet ordinateur.')).toBeInTheDocument()
     expect(screen.queryByText('Collecte en arrière-plan')).not.toBeInTheDocument()
@@ -67,7 +64,7 @@ describe('Settings', () => {
     expect(screen.queryByRole('switch', { name: /Démarrer avec Windows|Collecter en arrière-plan/i })).not.toBeInTheDocument()
     expect(calls.some(c => ['/settings/background', '/settings/autostart', '/scheduler/status'].includes(c.url))).toBe(false)
     expect(calls.some(c => c.url.startsWith('/privacy/learning') || c.url === '/privacy/recorded')).toBe(false)
-    expect(calls.some(c => c.url.startsWith('/privacy/delete-all'))).toBe(false)
+    expect(calls.some(c => c.url.startsWith('/privacy/'))).toBe(false)
   })
 
   it('shows no Sources section and no collection-paused notice', async () => {
@@ -99,66 +96,6 @@ describe('Settings', () => {
     expect(dialog).toHaveTextContent(/irréversible/i)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }))
     expect(calls).toContainEqual({ method: 'POST', url: '/settings/data/cleanup', body: { older_than_days: 90 } })
-  })
-
-  it('lists what is erased and kept, naming the database backups', async () => {
-    // Issue #344, owner Q6 ("Delete, but say it"): the backups made before the erasure are deleted, and said so.
-    renderPage()
-    const erased = await screen.findByRole('list', { name: 'Ce qui est effacé' })
-    expect(within(erased).getAllByRole('listitem').map(li => li.textContent)).toEqual([
-      'vos offres enregistrées, masquées et consultées',
-      'vos réponses sur les offres',
-      'ce que l’application en a déduit',
-      'les sauvegardes de la base de données faites avant l’effacement (dossier data/backups)',
-    ])
-    const kept = screen.getByRole('list', { name: 'Ce qui est conservé' })
-    expect(within(kept).getAllByRole('listitem').map(li => li.textContent)).toEqual([
-      'les offres collectées',
-      'votre profil et vos réglages',
-      'votre suivi de candidatures, si la case est cochée',
-    ])
-  })
-
-  it('has only the tracker option, on by default, and no calibration or lab option', async () => {
-    // Issue #344, owner Q5: "Tracker checkbox only"; the lab purge is never offered, even with a lab.
-    routes['GET /privacy/erase'] = { state: null, pending: false, running: false, lab_present: true }
-    renderPage()
-    expect(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' })).toBeChecked()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1)
-    expect(screen.queryByRole('checkbox', { name: /calibration|laboratoire/i })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
-    expect(screen.getByRole('alertdialog', { name: 'Effacer mon activité' })).not.toHaveTextContent(/laboratoire/i)
-  })
-
-  it('erases after one confirmation that names the backups and sends keep_tracker only', async () => {
-    renderPage()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Conserver mon suivi de candidatures' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Effacer mon activité' }))
-    expect(calls.some(c => c.method === 'POST' && c.url === '/privacy/erase')).toBe(false)
-    const dialog = screen.getByRole('alertdialog', { name: 'Effacer mon activité' })
-    expect(dialog).toHaveTextContent('Effacer votre activité et les sauvegardes de la base faites avant ? C’est irréversible.')
-    routes['GET /privacy/erase'] = routes['POST /privacy/erase']
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Effacer' }))
-    expect(calls).toContainEqual({ method: 'POST', url: '/privacy/erase', body: { confirm: true, keep_tracker: false } })
-    expect(await screen.findByText(/\) : toutes les vérifications sont passées\./)).toBeInTheDocument()
-  })
-
-  it('shows a blocked erasure and retries it', async () => {
-    routes['GET /privacy/erase'] = {
-      state: 'BLOCKED', pending: true, running: false, last_state: 'WAL_TRUNCATED', last_error: 'file_locked: jobs-1.db',
-    }
-    renderPage()
-    expect(await screen.findByText(/file_locked: jobs-1.db/)).toBeInTheDocument()
-    expect(screen.queryByText(/\) : toutes les vérifications sont passées\./)).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reprendre l’effacement' }))
-    expect(calls).toContainEqual({ method: 'POST', url: '/privacy/erase/retry', body: undefined })
-  })
-
-  it('shows a running erasure without its step code', async () => {
-    routes['GET /privacy/erase'] = { state: 'DB_ERASED', pending: true, running: true }
-    renderPage()
-    expect(await screen.findByText('Effacement en cours…')).toBeInTheDocument()
-    expect(screen.queryByText(/DB_ERASED/)).not.toBeInTheDocument()
   })
 
   it('reports a section that cannot load', async () => {

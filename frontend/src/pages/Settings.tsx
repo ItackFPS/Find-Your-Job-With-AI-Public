@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { DataCard, EraseCard } from '../components/settings'
+import { DataCard } from '../components/settings'
 
-// Settings: the user's data (issue #82). Issue #344 left only Données and Effacer mon activité
-// (owner Q9): Sources, background collection, daily runs, Apprentissage and Delete all are gone.
+// Settings: the user's data (issue #82). Only Données is left: Sources, background collection,
+// daily runs, Apprentissage and Delete all (issue #344) and Effacer mon activité are gone.
 export default function Settings() {
   const { t } = useTranslation()
   return (
@@ -12,7 +12,6 @@ export default function Settings() {
         <p style={{ margin: 0, color: 'var(--color-muted)' }}>{t('settings.subtitle')}</p>
       </div>
       <DataCard />
-      <EraseCard />
     </div>
   )
 }

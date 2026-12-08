@@ -607,28 +607,6 @@
         "scan_running": "Une analyse est en cours. Réessayez quand elle sera terminée.",
         "cleanup_running": "Un nettoyage est déjà en cours."
       }
-    },
-    "erase": {
-      "title": "Effacer mon activité",
-      "subtitle": "Supprimer ce que vous avez fait dans l’application. Les offres collectées restent.",
-      "erasedTitle": "Ce qui est effacé",
-      "erasedOffers": "vos offres enregistrées, masquées et consultées",
-      "erasedAnswers": "vos réponses sur les offres",
-      "erasedDerived": "ce que l’application en a déduit",
-      "erasedBackups": "les sauvegardes de la base de données faites avant l’effacement (dossier data/backups)",
-      "keptTitle": "Ce qui est conservé",
-      "keptOffers": "les offres collectées",
-      "keptProfile": "votre profil et vos réglages",
-      "keptTracker": "votre suivi de candidatures, si la case est cochée",
-      "keepTracker": "Conserver mon suivi de candidatures",
-      "action": "Effacer mon activité",
-      "confirm": "Effacer votre activité et les sauvegardes de la base faites avant ? C’est irréversible.",
-      "confirmYes": "Effacer",
-      "running": "Effacement en cours…",
-      "blocked": "L’effacement est en pause : {reason}. Fermez tout autre programme qui utilise le dossier de données, puis réessayez.",
-      "retry": "Reprendre l’effacement",
-      "complete": "Effacement terminé ({date}) : toutes les vérifications sont passées.",
-      "failed": "L’effacement n’a pas pu démarrer."
     }
   },
   "outsideCriteria": {

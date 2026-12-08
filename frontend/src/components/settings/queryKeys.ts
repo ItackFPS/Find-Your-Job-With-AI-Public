@@ -2,4 +2,3 @@
 // exports components only (fast refresh).
 export const ONBOARDING_QUERY_KEY = ['onboarding']
 export const DATA_QUERY_KEY = ['data-settings']
-export const ERASURE_QUERY_KEY = ['erasure-status']
