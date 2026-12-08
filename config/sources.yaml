@@ -39,32 +39,6 @@ sources:
       max_pages: 60
       rate_limit_delay: 1.0
 
-  - name: bundesagentur
-    type: bundesagentur
-    domain: "arbeitsagentur.de"
-    careers_url: "https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v6/jobs"
-    ats: null
-    board_identifier: null
-    active: false
-    # Audited 2026-08-27: Germany-only on-site jobs. 200 collected / 0 accepted
-    # in every test run — all jobs fail the location filter (Germany ≠ France,
-    # no European remote scope). Expected filtering, not a bug. Disabled to
-    # avoid wasting ~20-30 s of collection time per run.
-    config: {}
-
-  - name: arbetsformedlingen
-    type: arbetsformedlingen
-    domain: "jobsearch.api.jobtechdev.se"
-    careers_url: "https://jobsearch.api.jobtechdev.se/search"
-    ats: null
-    board_identifier: null
-    active: false
-    # Audited 2026-08-27: Sweden-only on-site jobs. 200 collected / 0 accepted
-    # in every test run — all jobs fail the location filter (Sweden ≠ France,
-    # no European remote scope). Expected filtering, not a bug. Disabled to
-    # avoid wasting collection time per run.
-    config: {}
-
   - name: indeed
     type: indeed
     domain: "indeed.com"

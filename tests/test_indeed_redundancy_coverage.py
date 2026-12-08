@@ -104,10 +104,7 @@ class TestNoRedundantCollectorWasAdded:
         # france_travail_web (2.0 plan F6.2): France Travail without credentials,
         # since its API no longer accepts new subscribers. apec and wttj were
         # removed in 2.0 (plan F1.4): blocked by a CAPTCHA and a firewall. eures was
-        # removed on 2026-11-24 (owner decision).
-        expected_types = {
-            "france_travail", "france_travail_web", "bundesagentur",
-            "arbetsformedlingen", "hellowork",
-            "indeed", 
-        }
+        # removed on 2026-11-24 (owner decision). bundesagentur and arbetsformedlingen,
+        # never turned on, were removed in the 2026-12 cleanup.
+        expected_types = {"france_travail", "france_travail_web", "hellowork", "indeed"}
         assert source_types == expected_types

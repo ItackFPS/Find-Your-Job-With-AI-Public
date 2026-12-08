@@ -26,13 +26,6 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 
-from src.collectors.arbetsformedlingen import ArbetsformedlingenCollector
-from src.collectors.bundesagentur import BundesagenturCollector
-from src.collectors.greenhouse import GreenhouseCollector
-from src.collectors.lever import LeverCollector
-from src.collectors.remote import RemoteCollector
-from src.collectors.smartrecruiters import SmartRecruitersCollector
-from src.collectors.workingnomads import WorkingNomadsCollector
 
 
 def _malformed_json_response(status_code: int = 200) -> MagicMock:
@@ -46,94 +39,6 @@ def _malformed_json_response(status_code: int = 200) -> MagicMock:
     resp.raise_for_status = MagicMock()
     resp.json.side_effect = json.JSONDecodeError("Expecting value", resp.text, 0)
     return resp
-
-
-class TestGreenhouseJsonSafety:
-    @patch("src.collectors.greenhouse.GreenhouseCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = GreenhouseCollector(config={"board_identifier": "acme"})
-        with patch.object(
-            GreenhouseCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-        assert "acme" in result.errors[0]
-
-
-class TestWorkingNomadsJsonSafety:
-    @patch("src.collectors.workingnomads.WorkingNomadsCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = WorkingNomadsCollector()
-        with patch.object(
-            WorkingNomadsCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-
-
-class TestLeverJsonSafety:
-    @patch("src.collectors.lever.LeverCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = LeverCollector(config={"sites": ["acme"]})
-        with patch.object(
-            LeverCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-        assert "acme" in result.errors[0]
-
-
-class TestSmartRecruitersJsonSafety:
-    @patch("src.collectors.smartrecruiters.SmartRecruitersCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = SmartRecruitersCollector(config={"board_identifier": "acme"})
-        with patch.object(
-            SmartRecruitersCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-
-
-class TestBundesagenturJsonSafety:
-    @patch("src.collectors.bundesagentur.BundesagenturCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = BundesagenturCollector(config={"search_terms": ["python"]})
-        with patch.object(
-            BundesagenturCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-
-
-class TestArbetsformedlingenJsonSafety:
-    @patch("src.collectors.arbetsformedlingen.ArbetsformedlingenCollector._enforce_rate_limit")
-    def test_malformed_response_is_captured_not_raised(self, _rl: MagicMock) -> None:
-        collector = ArbetsformedlingenCollector(config={"search_terms": ["python"]})
-        with patch.object(
-            ArbetsformedlingenCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
-
-
-class TestRemoteApiJsonSafety:
-    """RemoteCollector's JSON-API path (type != 'rss'). Its RSS path
-    (feedparser-based, no .json() call) is unaffected and not covered here."""
-
-    def test_malformed_response_is_captured_not_raised(self) -> None:
-        collector = RemoteCollector(config={"careers_url": "https://example.com/jobs.json"})
-        with patch.object(
-            RemoteCollector, "_fetch_with_retry", return_value=_malformed_json_response()
-        ):
-            result = collector.collect()
-        assert result.jobs == []
-        assert len(result.errors) == 1
 
 
 class TestFranceTravailTokenJsonSafety:

@@ -17,12 +17,12 @@ from src.pipeline.circuit_breaker import (
 from src.pipeline.source_selection import NETWORK_OUTAGE_ERROR, select_sources, settle_breakers
 
 SOURCES: list[dict[str, Any]] = [
-    {"name": "ok", "type": "bundesagentur"},
-    {"name": "ok2", "type": "bundesagentur"},
+    {"name": "ok", "type": "france_travail_web"},
+    {"name": "ok2", "type": "france_travail_web"},
     {"name": "old", "type": "apec"},
     {"name": "nocred", "type": "france_travail"},
-    {"name": "tripped", "type": "bundesagentur"},
-    {"name": "off", "type": "bundesagentur", "active": False},
+    {"name": "tripped", "type": "france_travail_web"},
+    {"name": "off", "type": "france_travail_web", "active": False},
 ]
 
 

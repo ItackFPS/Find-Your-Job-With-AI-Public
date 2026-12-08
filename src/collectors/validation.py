@@ -88,7 +88,6 @@ FTW = "tests/test_france_travail_web_collector.py::test_"
 IN = "tests/test_indeed_collector.py::test_"
 HW = "tests/test_hellowork_collector.py::test_"
 SC = "tests/test_source_contract.py::test_"
-X2 = "tests/test_second_expansion_collectors.py::test_"
 JS = "tests/test_collector_json_safety.py::test_"
 
 COLLECTORS: dict[str, CollectorValidation] = {
@@ -199,36 +198,7 @@ COLLECTORS: dict[str, CollectorValidation] = {
         "access_rules": Criterion(evidence=(SC + "every_public_page_collector_is_covered_here",
                                             SC + "no_public_page_collector_requests_a_url_robots_txt_disallows")),
     }, note="Public pages; staged source (scanned outside the pipeline)."),
-    "bundesagentur": CollectorValidation("bundesagentur", True, {
-        "coverage": Criterion(evidence=(X2 + "successful_collection",), supervised=(_YIELD_LIVE,)),
-        "reliability": Criterion(evidence=(X2 + "normalize_fields_missing_optional",
-                                           JS + "malformed_response_is_captured_not_raised")),
-        "latency": Criterion(supervised=(_LATENCY_LIVE,)),
-        "deduplication": Criterion(evidence=(X2 + "deduplication_across_search_terms",)),
-        "pagination": Criterion(open=("One page per search term; no test of what lies beyond it.",)),
-        "error_handling": Criterion(evidence=(X2 + "network_error_per_term", X2 + "empty_response", *_ISOLATION)),
-        "source_enablement": _ENABLEMENT,
-        "access_rules": Criterion(evidence=(SC + "every_registered_collector_declares_a_valid_access_class",),
-                                  open=("Unofficial API key documented by a third-party project; opt-in only.",)),
-    }, note="Inactive in the shipped configuration."),
-    "arbetsformedlingen": CollectorValidation("arbetsformedlingen", True, {
-        "coverage": Criterion(evidence=(X2 + "successful_collection",), supervised=(_YIELD_LIVE,)),
-        "reliability": Criterion(evidence=(X2 + "normalize_fields_missing_optional",
-                                           JS + "malformed_response_is_captured_not_raised")),
-        "latency": Criterion(supervised=(_LATENCY_LIVE,)),
-        "deduplication": Criterion(evidence=(X2 + "deduplication_across_search_terms",)),
-        "pagination": Criterion(open=("Bounded page size per search term; no test of what lies beyond it.",)),
-        "error_handling": Criterion(evidence=(X2 + "network_error_per_term", X2 + "empty_response", *_ISOLATION)),
-        "source_enablement": _ENABLEMENT,
-        "access_rules": Criterion(evidence=(SC + "every_registered_collector_declares_a_valid_access_class",)),
-    }, note="Inactive in the shipped configuration."),
 }
-
-# Registered collector types no shipped configuration uses: validation not started.
-
-for _type in ("greenhouse", "lever", "smartrecruiters", "workingnomads", "remote", "rss"):
-    COLLECTORS[_type] = CollectorValidation(_type, False, note="Not configured; validation not started.")
-
 
 def report() -> list[dict[str, str]]:
     """One row per collector and criterion."""

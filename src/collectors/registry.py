@@ -23,6 +23,12 @@ REMOVED_SOURCE_TYPES: dict[str, str] = {
     f"every request); {_REMOVE_HINT}",
     "eures": f"EURES was removed (owner decision, 2026-11-24); {_REMOVE_HINT}",
 }
+# Collectors no shipped config ever turned on, removed in the 2026-12 cleanup.
+for _type, _label in (("bundesagentur", "Bundesagentur"), ("arbetsformedlingen", "Arbetsförmedlingen"),
+                      ("greenhouse", "Greenhouse"), ("lever", "Lever"), ("smartrecruiters", "SmartRecruiters"),
+                      ("workingnomads", "Working Nomads"), ("remote", "The remote/RSS collector"),
+                      ("rss", "The remote/RSS collector")):
+    REMOVED_SOURCE_TYPES[_type] = f"{_label} was removed (never turned on); {_REMOVE_HINT}"
 
 
 class CollectorRegistry:
@@ -34,37 +40,12 @@ class CollectorRegistry:
 
     def _register_default_collectors(self) -> None:
         """Register built-in collector implementations."""
-        from src.collectors.arbetsformedlingen import ArbetsformedlingenCollector
-        from src.collectors.bundesagentur import BundesagenturCollector
         from src.collectors.france_travail import FranceTravailCollector
         from src.collectors.france_travail_web import FranceTravailWebCollector
-        from src.collectors.greenhouse import GreenhouseCollector
         from src.collectors.hellowork import HelloWorkCollector
-        from src.collectors.lever import LeverCollector
-        from src.collectors.remote import RemoteCollector
-        from src.collectors.smartrecruiters import SmartRecruitersCollector
-        from src.collectors.workingnomads import WorkingNomadsCollector
 
-        # greenhouse/lever/smartrecruiters/workingnomads below are real,
-        # working, verified collectors kept registered even though no
-        # config/sources.yaml entry currently references any of them —
-        # they're dormant/experimental (a source config just hasn't been
-        # written yet), not broken. The one broken collector (an old
-        # LinkedIn endpoint) was taken out of this registry in the Phase NOW
-        # / I4 audit (2026-09-13) and deleted on 2026-11-24.
-        self._collectors["greenhouse"] = GreenhouseCollector
-        self._collectors["lever"] = LeverCollector
-        self._collectors["remote"] = RemoteCollector
-        # 'rss' is an alias for RemoteCollector, which handles RSS internally
-        # when the source config contains type='rss' in its config sub-dict.
-        # Registering 'rss' here allows sources.yaml to use type: rss directly.
-        self._collectors["rss"] = RemoteCollector
         self._collectors["france_travail"] = FranceTravailCollector
         self._collectors["france_travail_web"] = FranceTravailWebCollector
-        self._collectors["workingnomads"] = WorkingNomadsCollector
-        self._collectors["bundesagentur"] = BundesagenturCollector
-        self._collectors["arbetsformedlingen"] = ArbetsformedlingenCollector
-        self._collectors["smartrecruiters"] = SmartRecruitersCollector
         # Indeed: httpx-based GraphQL API (no browser needed).
         from src.collectors.indeed import IndeedCollector
         self._collectors["indeed"] = IndeedCollector

@@ -233,13 +233,9 @@ _FT_OCCUPATIONS = _IT["france_travail_web"]["occupations"]
 
 # -- no public_page collector requests a disallowed URL (fake transport) -----------------
 
-_FEED_URL = "https://jobs.example.org/feed.rss"
 PUBLIC_PAGE_CONFIGS: dict[str, dict[str, Any]] = {
     "france_travail_web": {"occupations": _FT_OCCUPATIONS, "target_domains": ["web_development"], "departments": ["83"]},
     "hellowork": {"metier_slugs": ["developpeur"]},
-    "remote": {"type": "rss", "careers_url": _FEED_URL},
-    "rss": {"type": "rss", "careers_url": _FEED_URL},
-    "workingnomads": {},
 }
 _FT_SITEMAP = ("<urlset><url><loc>https://candidat.francetravail.fr/offres/emploi/developpeur-web/var/s28m7d83"
                "</loc></url></urlset>")
@@ -333,7 +329,7 @@ def test_unreadable_robots_txt_means_nothing_is_requested(monkeypatch) -> None: 
     web = _FakeWeb("", lambda url: "")
     web.install(monkeypatch)
     monkeypatch.setattr(robots, "fetch_robots_txt", fetch)
-    result = _make("rss", PUBLIC_PAGE_CONFIGS["rss"]).collect()
+    result = _make("hellowork", PUBLIC_PAGE_CONFIGS["hellowork"]).collect()
     assert web.urls == []
     assert result.jobs == [] and "robots.txt unavailable (HTTP 503)" in result.errors[0]
 
@@ -378,17 +374,6 @@ def test_a_listing_that_genuinely_lists_no_offer_is_not_flagged(monkeypatch) -> 
     assert parser_canary(collector, 0) is None
 
 
-@pytest.mark.parametrize("name,body", [
-    ("workingnomads", "[]" + " " * 5000),
-])
-def test_well_formed_empty_answers_are_not_parser_changes(name: str, body: str, monkeypatch) -> None:  # noqa: ANN001
-    web = _FakeWeb("User-agent: *\nAllow: /\n", lambda url: body)
-    web.install(monkeypatch)
-    collector = _make(name, PUBLIC_PAGE_CONFIGS[name])
-    assert collector.collect().jobs == []
-    assert parser_canary(collector, 0) is None
-
-
 def test_no_http_answer_at_all_is_reported_as_unreachable(monkeypatch) -> None:  # noqa: ANN001
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("Name or service not known", request=request)
@@ -396,7 +381,7 @@ def test_no_http_answer_at_all_is_reported_as_unreachable(monkeypatch) -> None: 
     web = _FakeWeb("", lambda url: "")
     web.handler = refuse  # type: ignore[method-assign]
     web.install(monkeypatch)
-    collector = _make("rss", PUBLIC_PAGE_CONFIGS["rss"])
+    collector = _make("hellowork", PUBLIC_PAGE_CONFIGS["hellowork"])
     assert collector.collect().jobs == []
     health = collector.health()
     assert health["network_errors"] >= 1 and health["responses"] == 0

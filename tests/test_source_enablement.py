@@ -25,10 +25,10 @@ from tests.test_hellowork_persistence import _insert_job, _make_job_row
 # sources.yaml alone.
 SOURCES_YAML = """sources:
   - name: board
-    type: greenhouse
+    type: france_travail_web
     active: true
-  - name: bundesagentur
-    type: bundesagentur
+  - name: off-board
+    type: france_travail
     active: false
   - name: indeed
     type: indeed
@@ -99,7 +99,7 @@ def test_removing_the_hellowork_entry_still_hides_its_stored_offers(tmp_path: Pa
 def test_official_sources_follow_sources_yaml(tmp_path: Path) -> None:
     cfg = _config(tmp_path)
     assert source_enabled("board", cfg, None) is True
-    assert source_enabled("bundesagentur", cfg, None) is False
+    assert source_enabled("off-board", cfg, None) is False
     assert source_enabled("not-listed", cfg, None) is False
 
 

@@ -1,17 +1,12 @@
 """Phase NOW / I4 regression tests: the collector registry must never
-misleadingly imply a dead/broken collector is available, while genuinely
-working-but-unconfigured collectors stay registered exactly as before.
+misleadingly imply a dead/broken collector is available.
 
 Background: src/collectors/registry.py registered 5 collector types with no
-corresponding entry anywhere in config/sources.yaml. Four of them
-(greenhouse, lever, smartrecruiters, workingnomads) are real, verified,
-contract-compliant implementations — just not configured with a
-board/company identifier yet. The fifth, "linkedin", targeted a LinkedIn
-endpoint that doesn't exist and violated the collector base contract by
-constructing Job instances directly — genuinely broken, unlike the other
-four. It was first quarantined in src/collectors/experimental/, then deleted
-with the rest of the LinkedIn integration (owner decision, 2026-11-24); the
-other four are untouched.
+corresponding entry anywhere in config/sources.yaml. "linkedin" targeted a
+LinkedIn endpoint that doesn't exist; it was quarantined, then deleted with the
+rest of the LinkedIn integration (owner decision, 2026-11-24). The other four
+(greenhouse, lever, smartrecruiters, workingnomads) were never configured and
+were removed in the 2026-12 cleanup.
 """
 
 from __future__ import annotations
@@ -32,34 +27,16 @@ class TestDeadCollectorQuarantine:
             reg.get_collector_class("linkedin")
 
 
-class TestDormantButWorkingCollectorsUnaffected:
-    """These four are legitimate, working, just unconfigured — I4 must not
-    remove or otherwise change their availability."""
+class TestNeverConfiguredCollectorsRemoved:
+    """greenhouse, lever, smartrecruiters and workingnomads were registered but never configured;
+    they were removed in the 2026-12 cleanup. A config listing them is skipped, not failed."""
 
-    @pytest.mark.parametrize(
-        "collector_type",
-        ["greenhouse", "lever", "smartrecruiters", "workingnomads"],
-    )
-    def test_still_registered(self, collector_type: str) -> None:
-        reg = CollectorRegistry()
-        assert collector_type in reg.list_collectors()
-        # Must resolve to an actual class, not raise.
-        cls = reg.get_collector_class(collector_type)
-        assert cls is not None
+    @pytest.mark.parametrize("collector_type", ["greenhouse", "lever", "smartrecruiters", "workingnomads"])
+    def test_not_registered_and_skipped(self, collector_type: str) -> None:
+        from src.collectors.registry import REMOVED_SOURCE_TYPES
 
-    def test_none_of_the_dormant_four_have_a_sources_yaml_entry(self) -> None:
-        """Confirms the premise of this whole item: these are dormant
-        because nothing configures them, not because they were disabled —
-        distinguishing 'unconfigured' from 'active: false'."""
-        from pathlib import Path
-
-        from src.discovery.registry import SourceRegistry
-
-        config_path = Path(__file__).resolve().parents[1] / "config" / "sources.yaml"
-        registry = SourceRegistry(config_path=str(config_path))
-        configured_types = {s.get("type") for s in registry.all_sources}
-        for dormant_type in ("greenhouse", "lever", "smartrecruiters", "workingnomads", "linkedin"):
-            assert dormant_type not in configured_types
+        assert collector_type not in CollectorRegistry().list_collectors()
+        assert "removed" in REMOVED_SOURCE_TYPES[collector_type]
 
 
 class TestRemovedSourceTypes:

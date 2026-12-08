@@ -181,46 +181,6 @@ def _response(body: object, headers: dict[str, str] | None = None):
     return resp
 
 
-def _greenhouse(listing: dict[str, list[int]], scopes: list[str], monkeypatch):
-    from src.collectors.greenhouse import GreenhouseCollector
-
-    def fetch(self, url, **_kw):
-        token = url.rstrip("/").split("/")[-2]
-        return _response({"jobs": [{"id": n, "title": _title(n), "content": _description(n),
-                                    "absolute_url": f"https://gh.example/{n}", "company_name": "Acme",
-                                    "location": {"name": "Lyon, France"}} for n in listing[token]]})
-
-    monkeypatch.setattr(GreenhouseCollector, "_fetch_with_retry", fetch)
-    return GreenhouseCollector({"board_identifiers": scopes, "rate_limit_delay": 0}).collect()
-
-
-def _lever(listing: dict[str, list[int]], scopes: list[str], monkeypatch):
-    from src.collectors.lever import LeverCollector
-
-    def fetch(self, url, **_kw):
-        site = url.rstrip("/").split("/")[-1]
-        return _response([{"id": f"lv-{n}", "text": _title(n), "descriptionPlain": _description(n),
-                           "categories": {"location": "Lyon"}, "country": "France",
-                           "hostedUrl": f"https://lever.example/{n}"} for n in listing[site]])
-
-    monkeypatch.setattr(LeverCollector, "_fetch_with_retry", fetch)
-    return LeverCollector({"sites": scopes, "rate_limit_delay": 0}).collect()
-
-
-def _smartrecruiters(listing: dict[str, list[int]], scopes: list[str], monkeypatch):
-    from src.collectors.smartrecruiters import SmartRecruitersCollector
-
-    def fetch(self, url, headers=None, params=None):
-        content = [{"id": f"sr-{n}", "name": _title(n), "company": {"name": "Acme"},
-                    "location": {"city": "Lyon", "country": "fr"}} for n in listing[params["country"]]]
-        return _response({"content": content, "totalFound": len(content)})
-
-    monkeypatch.setattr(SmartRecruitersCollector, "_fetch_with_retry", fetch)
-    names = {"fr": "France", "de": "Germany"}
-    return SmartRecruitersCollector({"board_identifier": "Acme",
-                                     "countries": [names[s] for s in scopes]}).collect()
-
-
 def _france_travail(listing: dict[str, list[int]], scopes: list[str], monkeypatch):
     import httpx
 
@@ -242,9 +202,6 @@ def _france_travail(listing: dict[str, list[int]], scopes: list[str], monkeypatc
 
 # collector, source name, scope A, scope B (removed after the first run)
 _CASES = {
-    "greenhouse": (_greenhouse, "greenhouse", "alpha", "beta"),
-    "lever": (_lever, "lever", "alpha", "beta"),
-    "smartrecruiters": (_smartrecruiters, "smartrecruiters", "fr", "de"),
     "france_travail": (_france_travail, "france-travail", "data", "python"),
 }
 
@@ -289,81 +246,4 @@ def test_an_offer_of_a_removed_scope_does_not_expire(case: str, tmp_path: Path, 
     dropped = s.get_job_by_id(ids[_title(2)])
     assert dropped is not None
     assert (dropped.status, dropped.expiry_reason) == ("expired", "not_seen")
-    s.close()
-
-
-# ---------------------------------------------------------------------------
-# End to end: removing a Greenhouse board from sources.yaml
-# ---------------------------------------------------------------------------
-
-def _pipeline_config(tmp: Path, boards: list[str]) -> Path:
-    import shutil
-
-    from tests.fixtures.profiles import TEST_PROFILE_PATH
-
-    root = Path(__file__).resolve().parents[1]
-    cfg = tmp / "config"
-    cfg.mkdir(exist_ok=True)
-    shutil.copy(TEST_PROFILE_PATH, cfg / "profile.yaml")
-    for name in ("filters.yaml", "scoring.yaml", "semantic_config.yaml"):
-        shutil.copy(root / "config" / name, cfg / name)
-    (cfg / "sources.yaml").write_text(
-        "sources:\n  - name: greenhouse\n    type: greenhouse\n    domain: greenhouse.io\n"
-        "    careers_url: https://boards.greenhouse.io\n    active: true\n    config:\n"
-        f"      board_identifiers: [{', '.join(boards)}]\n      rate_limit_delay: 0\n",
-        encoding="utf-8")
-    return cfg
-
-
-def test_removing_a_greenhouse_board_does_not_expire_its_offers(tmp_path: Path, monkeypatch) -> None:
-    from unittest.mock import patch
-
-    from src.collectors.greenhouse import GreenhouseCollector
-    from src.embeddings.embedding import EmbeddingService
-    from src.pipeline.orchestrator import run_pipeline
-
-    listing = {"alpha": [1, 2, 3], "beta": [4]}
-
-    def fetch(self, url, **_kw):
-        token = url.rstrip("/").split("/")[-2]
-        return _response({"jobs": [{"id": n, "title": _title(n), "content": _description(n),
-                                    "absolute_url": f"https://gh.example/{n}", "company_name": "Acme",
-                                    "location": {"name": "Lyon"}} for n in listing[token]]})
-
-    class FakeEmbeddings(EmbeddingService):
-        def __init__(self, *a, **k) -> None:
-            super().__init__(model_name="fake")
-
-        def embed(self, text):                       # type: ignore[override]
-            return [0.5] * 8
-
-        def embed_batch(self, texts, ids=None):      # type: ignore[override]
-            from src.embeddings.embedding import BatchEmbeddingResult
-            return BatchEmbeddingResult(ids=list(ids or range(len(texts))), vectors=[[0.5] * 8 for _ in texts])
-
-    monkeypatch.setattr(GreenhouseCollector, "_fetch_with_retry", fetch)
-    db = tmp_path / "jobs.db"
-    cfg = _pipeline_config(tmp_path, ["alpha", "beta"])
-    with patch("src.embeddings.embedding.EmbeddingService", FakeEmbeddings):
-        result = run_pipeline(db_path=str(db), config_dir=str(cfg))
-    assert result.status == "completed", result.error
-
-    s = _storage(db)
-    rows = dict(s._get_conn().execute("SELECT title, id FROM jobs").fetchall())
-    assert set(rows) == {_title(n) for n in (1, 2, 3, 4)}                    # every offer stored
-    beta_id = rows[_title(4)]
-    assert _scopes(s, beta_id) == '["beta"]'
-    s.close()
-
-    _pipeline_config(tmp_path, ["alpha"])
-    for _ in range(3):
-        with patch("src.embeddings.embedding.EmbeddingService", FakeEmbeddings):
-            result = run_pipeline(db_path=str(db), config_dir=str(cfg))
-        assert result.status == "completed", result.error
-        assert result.stats.by_source["greenhouse"]["complete_scopes"] == ["alpha"]
-
-    s = _storage(db)
-    job = s.get_job_by_id(beta_id)
-    assert job is not None
-    assert (job.status, _missed(s, beta_id)) == ("active", 0)
     s.close()
