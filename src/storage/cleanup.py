@@ -1,10 +1,9 @@
 """Settings › Data: how big the database is, and removing old expired offers (issue #86).
 
 Only offers marked expired (src/storage/sqlite.py ``apply_expiry`` / a user report) for
-longer than the chosen age are removed, never an offer the user acted on: one with
-feedback, an outcome event (applied, viewed…) or an application status is kept, so labels
-and the history built from them stay whole. Data derived from a removed offer goes with it
-(search index, embedding, provenance, AI analysis, personalization cache). Pipeline-run
+longer than the chosen age are removed, never an offer the user acted on (one with an
+application status). Data derived from a removed offer goes with it (search index,
+embedding, provenance). Pipeline-run
 history has its own retention (config/retention.yaml). Before anything is removed the
 database is copied to ``backups/`` (src/storage/migrations.py ``backup_database``); without
 that copy (not enough free disk space) nothing is removed. The file is then compacted
@@ -21,15 +20,11 @@ from typing import Any
 
 from src.storage.migrations import backup_database
 
-# An offer referenced here is the user's record and is never removed.
-PROTECTING_TABLES: tuple[str, ...] = ("job_feedback", "feedback_events", "outcome_events")
 # Rows derived from an offer, removed with it: (table, column holding the offer id).
 DERIVED_TABLES: tuple[tuple[str, str], ...] = (
     ("job_fts", "id"),
     ("job_embeddings", "job_id"),
     ("job_provenance", "job_id"),
-    ("ai_analysis", "job_id"),
-    ("personalization_score_cache", "job_id"),
 )
 AGE_CHOICES: tuple[int, ...] = (30, 90, 180)
 
@@ -42,13 +37,8 @@ def _tables(conn: sqlite3.Connection) -> set[str]:
     return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')")}
 
 
-def _removable_where(conn: sqlite3.Connection) -> str:
-    """SQL condition (one ``?``: the cutoff) for the expired offers that may be removed."""
-    tables = _tables(conn)
-    keep = [f"id NOT IN (SELECT job_id FROM {t})" for t in PROTECTING_TABLES if t in tables]
-    return " AND ".join([
-        "status = 'expired'", "expired_at IS NOT NULL", "expired_at < ?", "application_status IS NULL", *keep,
-    ])
+# SQL condition (one ``?``: the cutoff) for the expired offers that may be removed.
+REMOVABLE_WHERE = "status = 'expired' AND expired_at IS NOT NULL AND expired_at < ? AND application_status IS NULL"
 
 
 def database_bytes(db_path: Path) -> int:
@@ -67,9 +57,8 @@ def data_summary(db_path: Path, now: datetime | None = None) -> dict[str, Any]:
     conn = sqlite3.connect(str(db_path))
     try:
         by_status = dict(conn.execute("SELECT status, COUNT(*) FROM jobs GROUP BY status").fetchall())
-        where = _removable_where(conn)
         removable = {
-            str(days): conn.execute(f"SELECT COUNT(*) FROM jobs WHERE {where}",
+            str(days): conn.execute(f"SELECT COUNT(*) FROM jobs WHERE {REMOVABLE_WHERE}",
                                     ((now - timedelta(days=days)).isoformat(),)).fetchone()[0]
             for days in AGE_CHOICES
         }
@@ -97,7 +86,7 @@ def remove_expired(db_path: Path, older_than_days: int, now: datetime | None = N
     conn = sqlite3.connect(str(db_path), timeout=30)
     try:
         tables = _tables(conn)
-        conn.execute("CREATE TEMP TABLE removed_offers AS SELECT id FROM jobs WHERE " + _removable_where(conn),
+        conn.execute("CREATE TEMP TABLE removed_offers AS SELECT id FROM jobs WHERE " + REMOVABLE_WHERE,
                      (cutoff,))
         removed = conn.execute("SELECT COUNT(*) FROM removed_offers").fetchone()[0]
         backup = None

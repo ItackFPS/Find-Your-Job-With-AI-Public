@@ -5,7 +5,7 @@
   otherwise any value that is not sentence-like (Phase B B10, P-018), so source noise such as task
   descriptions never becomes a "skill". Each node counts its demand among all jobs in the window
   and among **relevant** jobs: a latest final score at or above ``relevant_score``, or a job the user
-  marked ``interested`` / acted on (application status other than ``withdrawn``).
+  acted on (application status other than ``withdrawn``).
 * **Edges** — co-occurrence: two skills tagged on the same job; weight = number of such jobs (only pairs
   seen on at least ``min_support`` jobs).
 * **Gaps** — skills the profile does not list, ranked by relevant demand, each with its evidence (how
@@ -67,7 +67,7 @@ def build_skill_graph(
     owned = {s.strip().lower() for s in target_skills if s.strip()}
     graph: dict[str, Any] = {
         "window_days": days, "relevant_score": relevant_score, "relevant_definition": (
-            f"latest final score >= {relevant_score:.2f}, or marked interested / acted on (not withdrawn)"),
+            f"latest final score >= {relevant_score:.2f}, or acted on (not withdrawn)"),
         "n_jobs": 0, "n_relevant": 0, "nodes": [], "edges": [], "gaps": [], "owned": sorted(owned),
         "limitations": [
             "skills come from the skill tags of stored postings; requirements written only in free text are missed",
@@ -86,8 +86,6 @@ def build_skill_graph(
             SELECT js.job_id AS job_id, js.final_score AS s FROM job_scores js
             JOIN pipeline_runs pr ON js.run_id = pr.id
             WHERE js.final_score IS NOT NULL ORDER BY pr.started_at, pr.id, js.rowid""")}
-        interested = {r["job_id"] for r in _rows(conn, """
-            SELECT job_id FROM feedback_events WHERE signal_class = 'explicit' AND type = 'interested'""")}
     finally:
         conn.close()
 
@@ -95,7 +93,7 @@ def build_skill_graph(
     tagged = [t for t in tagged if t[2]]
     acted = {j["id"] for j in jobs if (j["application_status"] or "") in ACTED_STATUSES}
     relevant = {jid for jid, _, _ in tagged
-                if (scores.get(jid) or 0.0) >= relevant_score or jid in interested or jid in acted}
+                if (scores.get(jid) or 0.0) >= relevant_score or jid in acted}
     demand: Counter[str] = Counter()
     rel_demand: Counter[str] = Counter()
     pairs: Counter[tuple[str, str]] = Counter()

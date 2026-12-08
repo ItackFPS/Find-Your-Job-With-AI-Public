@@ -1,7 +1,7 @@
 """Issue #86, slice 3: Settings › Data removes old expired offers, then compacts.
 
 * Only offers expired for longer than the chosen age go, never one the user acted on
-  (feedback, an outcome event, an application status); their derived rows go with them.
+  (an application status); their derived rows go with them.
 * The summary counts what each age choice would remove.
 * The API runs the cleanup in the background, once at a time, and refuses while a
   search runs.
@@ -30,21 +30,17 @@ def _seed(db: Path, now: datetime = NOW) -> None:
     s = Storage(db_path=str(db))
     s.init_db()
     jobs = [Job(id=i, source="france-travail", title=f"Offre {i}", sources=["france-travail"])
-            for i in ("old", "recent", "liked", "applied", "outcome", "active")]
+            for i in ("old", "recent", "applied", "active")]
     for job in jobs:
         s.upsert_job(job)
     s.record_provenance(jobs, now - timedelta(days=400))
     s.close()
     conn = sqlite3.connect(str(db))
     old, recent = (now - timedelta(days=200)).isoformat(), (now - timedelta(days=10)).isoformat()
-    for job_id, when in (("old", old), ("recent", recent), ("liked", old), ("applied", old), ("outcome", old)):
+    for job_id, when in (("old", old), ("recent", recent), ("applied", old)):
         conn.execute("UPDATE jobs SET status = 'expired', expired_at = ?, expiry_reason = 'not_seen' WHERE id = ?",
                      (when, job_id))
     conn.execute("UPDATE jobs SET application_status = 'applied' WHERE id = 'applied'")
-    conn.execute("CREATE TABLE IF NOT EXISTS job_feedback (id TEXT PRIMARY KEY, job_id TEXT NOT NULL)")
-    conn.execute("INSERT INTO job_feedback VALUES ('f1', 'liked')")
-    conn.execute("CREATE TABLE IF NOT EXISTS outcome_events (id TEXT PRIMARY KEY, job_id TEXT NOT NULL)")
-    conn.execute("INSERT INTO outcome_events VALUES ('o1', 'outcome')")
     conn.commit()
     conn.close()
 
@@ -62,7 +58,7 @@ def test_only_old_expired_offers_nobody_acted_on_are_removed(tmp_path: Path) -> 
     _seed(db)
     result = remove_expired(db, older_than_days=90, now=NOW)
     assert result["removed"] == 1
-    assert _ids(db) == {"recent", "liked", "applied", "outcome", "active"}
+    assert _ids(db) == {"recent", "applied", "active"}
     assert "old" not in _ids(db, "job_provenance", "job_id")
     assert "old" not in _ids(db, "job_fts", "id")
     assert result["bytes_after"] > 0
@@ -95,7 +91,7 @@ def test_the_summary_counts_what_each_age_would_remove(tmp_path: Path) -> None:
     db = tmp_path / "jobs.db"
     _seed(db)
     summary = data_summary(db, now=NOW)
-    assert summary["offers"] == {"active": 1, "expired": 5}
+    assert summary["offers"] == {"active": 1, "expired": 3}
     assert summary["removable_expired"] == {"30": 1, "90": 1, "180": 1}
     assert summary["database_bytes"] > 0
     with pytest.raises(ValueError):
@@ -127,7 +123,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 def test_the_cleanup_runs_in_the_background(client) -> None:
     body = client.get("/api/settings/data").json()
-    assert body["offers"]["expired"] == 5
+    assert body["offers"]["expired"] == 3
     assert body["cleanup"]["state"] in ("idle", "done", "failed")
 
     r = client.post("/api/settings/data/cleanup", json={"older_than_days": 30})
@@ -140,7 +136,7 @@ def test_the_cleanup_runs_in_the_background(client) -> None:
         time.sleep(0.05)
     assert state["state"] == "done"
     assert state["removed"] == 1                    # "old" only: "recent" expired 10 days ago
-    assert client.get("/api/settings/data").json()["offers"]["expired"] == 4
+    assert client.get("/api/settings/data").json()["offers"]["expired"] == 2
 
 
 def test_the_cleanup_waits_for_a_running_search(client, monkeypatch: pytest.MonkeyPatch) -> None:
