@@ -11,8 +11,7 @@ A run counts as failed when its collection status is ``failed`` (errors and noth
 collected; the parser canary's ``parser_changed`` is one). ``partial`` and
 ``completed`` are successes; ``skipped`` and ``paused`` runs change nothing. A run where
 (nearly) every source got no HTTP answer at all (``is_network_outage``: the machine is
-offline, DNS is down) changes nothing either. ``reset`` closes a breaker by hand (the
-``POST /api/sources/{name}/breaker/reset`` route).
+offline, DNS is down) changes nothing either. A paused source runs again once its pause ends.
 
 State lives in the ``source_breakers`` table (src/storage/runs.py). Reading or writing
 it never breaks a run: on any storage error the run proceeds as if no source were paused.
@@ -134,20 +133,3 @@ def save_states(db_path: str, states: list[BreakerState]) -> None:
             storage.close()
     except Exception as exc:  # noqa: BLE001
         logger.warning("Circuit breaker state not saved: %s", exc)
-
-
-def reset(db_path: str, source: str) -> BreakerState | None:
-    """Close ``source``'s breaker by hand (counters cleared, pause lifted): the next run
-    tries it. ``None`` when the source has no breaker row. Raises on storage errors."""
-    from src.storage.runs import RunStorage
-
-    storage = RunStorage(db_path=db_path)
-    storage.init_db()
-    try:
-        if not any(row["source"] == source for row in storage.list_source_breakers()):
-            return None
-        state = BreakerState(source=source)
-        storage.save_source_breakers([state.to_row()])
-        return state
-    finally:
-        storage.close()

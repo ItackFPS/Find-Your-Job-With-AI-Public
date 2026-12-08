@@ -3,7 +3,7 @@
 Before this, the first pipeline run downloaded about 470 MB with no sign of it. The pipeline still
 fetches the model if it has to, and fails open to the deterministic ranking if it cannot. Since issue
 #344 the backend starts this download at start when the model is missing (``AUTO_DOWNLOAD``); its
-progress is in the backend log and in ``GET /api/embedding-model``.
+progress is in the backend log.
 
 Exactly one download runs at a time. Progress comes from the partial files Hugging Face writes in
 its cache, so nothing here reimplements the transfer.

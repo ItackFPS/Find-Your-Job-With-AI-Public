@@ -152,9 +152,7 @@ def test_the_cleanup_waits_for_a_running_search(client, monkeypatch: pytest.Monk
 
 @pytest.mark.parametrize("method,path", [
     ("post", "/api/pipeline/run"),
-    ("post", "/api/scheduler/run/pipeline_daily"),
     ("post", "/api/hellowork/scan"),
-    ("post", "/api/hellowork/resume"),
 ])
 def test_no_search_or_scan_starts_during_a_cleanup(client, method: str, path: str) -> None:
     from src.api.routes.settings import _cleanup
@@ -165,3 +163,11 @@ def test_no_search_or_scan_starts_during_a_cleanup(client, method: str, path: st
         assert (r.status_code, r.json()["detail"]) == (409, "cleanup_running")
     finally:
         _cleanup.lock.release()
+
+
+def test_removed_scan_routes_are_gone(client) -> None:
+    assert client.post("/api/scheduler/run/pipeline_daily").status_code in (404, 405)
+    assert client.get("/api/scheduler/executions").status_code == 404
+    assert client.post("/api/hellowork/pause").status_code in (404, 405)
+    assert client.post("/api/hellowork/resume").status_code in (404, 405)
+    assert client.get("/api/embedding-model").status_code == 404

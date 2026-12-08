@@ -137,16 +137,6 @@ def test_the_pinned_files_are_the_reviewed_revision():
     assert TOTAL_BYTES > 470_000_000
 
 
-def test_the_api_reports_and_starts(hub: Hub, isolated_app, monkeypatch):
-    d = hub.downloader()
-    monkeypatch.setitem(isolated_app.state._state, "model_downloader", d)
-    client = TestClient(isolated_app)
-    assert client.get("/api/embedding-model").json()["state"] == "missing"
-    assert client.post("/api/embedding-model/download").status_code == 202
-    d.join(5)
-    assert client.get("/api/embedding-model").json()["state"] == "ready"
-
-
 def test_app_start_downloads_a_missing_model_once(hub: Hub, isolated_app, monkeypatch):
     """Issue #344 (owner 2026-12-05: the model downloads by itself): the backend starts the download
     at start when the model is missing, and does nothing when it is there. No network: fake hub."""

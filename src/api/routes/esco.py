@@ -9,10 +9,6 @@ GET /api/esco/occupations?q=<query>&lang=<en|fr>&limit=<n>
     "Cleaner") — used to power the Profile page's domain search so it isn't
     limited to the small curated IT domain list.
 
-GET /api/esco/status
-    Reports whether the local ESCO index is available and how many concepts
-    are indexed.
-
 The index is populated by running::
 
     python scripts/setup_esco.py
@@ -99,26 +95,3 @@ def search_occupations(
     db = _get_db()
     concepts = db.search(q, lang=lang, limit=limit, concept_type="occupation")
     return [_concept_to_response(c) for c in concepts]
-
-
-@router.get("/status")
-def esco_status() -> dict:
-    """Return the status of the local ESCO index.
-
-    Response fields:
-      - ``ready``:   True when at least one concept is indexed.
-      - ``count``:   Number of concepts in the index.
-      - ``setup_command``: Command to run to populate the index.
-    """
-    db = _get_db()
-    count = db.count()
-    return {
-        "ready": count > 0,
-        "count": count,
-        "setup_command": "python scripts/setup_esco.py",
-        "message": (
-            f"{count} skills indexed — autocomplete is active."
-            if count > 0
-            else "ESCO index not populated. Run: python scripts/setup_esco.py"
-        ),
-    }

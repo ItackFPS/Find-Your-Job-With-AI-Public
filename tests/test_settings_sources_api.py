@@ -78,10 +78,8 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def test_sources_overview_and_choice_routes_are_gone(client: TestClient) -> None:
     assert client.get("/api/sources/overview").status_code == 404
     assert client.put("/api/sources/indeed/choice", json={"enabled": False}).status_code in (404, 405)
-    breakers = client.get("/api/sources/breakers")
-    assert breakers.status_code == 200
-    assert [row["source"] for row in breakers.json()] == ["workingnomads"]
-    assert client.post("/api/sources/workingnomads/breaker/reset").json()["paused"] is False
+    assert client.get("/api/sources/breakers").status_code == 404
+    assert client.post("/api/sources/indeed/breaker/reset").status_code in (404, 405)
 
 
 def test_settings_background_route_is_gone(client: TestClient) -> None:

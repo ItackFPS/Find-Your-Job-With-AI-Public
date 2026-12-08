@@ -1,8 +1,6 @@
 """Scheduler status and control API routes.
 
 GET  /api/scheduler/status          — current status of all schedules (+ source breakers)
-GET  /api/scheduler/executions      — recent execution history
-POST /api/scheduler/run/{id}        — manually trigger a schedule
 POST /api/scheduler/pause           — pause running scans (the tray's "Pause scans"); nothing runs on its own (#344)
 POST /api/scheduler/resume          — resume them
 """
@@ -10,6 +8,7 @@ POST /api/scheduler/resume          — resume them
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -17,6 +16,19 @@ from fastapi import APIRouter, HTTPException, Request
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/scheduler", tags=["scheduler"])
+
+
+def _breaker_rows(db_path: str) -> list[dict[str, Any]]:
+    """Every stored per-source circuit breaker (plan F6.1), with ``paused`` computed for now."""
+    from src.pipeline import circuit_breaker
+
+    now = datetime.now(UTC)
+    rows = []
+    for state in sorted(circuit_breaker.load_states(db_path).values(), key=lambda s: s.source):
+        row = state.to_row()
+        row["paused"] = state.is_paused(now)
+        rows.append(row)
+    return rows
 
 
 @router.get("/status")
@@ -27,28 +39,8 @@ def get_scheduler_status(request: Request) -> dict[str, Any]:
         status: dict[str, Any] = {"schedules": [], "note": "Scheduler not initialized"}
     else:
         status = scheduler.get_status()
-    # Per-source circuit breakers (plan F6.1), for Settings' source health.
-    from src.api.routes.sources import breaker_rows
-
-    status["source_breakers"] = breaker_rows(request.app.state.db_path)
+    status["source_breakers"] = _breaker_rows(request.app.state.db_path)
     return status
-
-
-@router.get("/executions")
-def list_executions(
-    request: Request,
-    definition_id: str | None = None,
-    limit: int = 20,
-) -> list[dict[str, Any]]:
-    """List recent scheduler execution records."""
-    from src.scheduler.storage import SchedulerStorage
-
-    db_path = request.app.state.db_path
-    storage = SchedulerStorage(db_path=db_path)
-    try:
-        return storage.list_executions(definition_id=definition_id, limit=limit)
-    finally:
-        storage.close()
 
 
 @router.post("/pause")
@@ -67,25 +59,3 @@ def resume_scheduler(request: Request) -> dict[str, Any]:
     if scheduler is None:
         raise HTTPException(status_code=503, detail="Scheduler not available")
     return {"paused": False, "resumed": scheduler.resume_all()}
-
-
-@router.post("/run/{definition_id}")
-def trigger_manual_run(definition_id: str, request: Request) -> dict[str, Any]:
-    """Manually trigger a scheduled job.
-
-    Returns 409 if the source is already running.
-    Returns 404 if the definition_id is not found.
-    """
-    from src.api.routes.settings import refuse_while_cleaning
-
-    refuse_while_cleaning()
-    scheduler = getattr(request.app.state, "scheduler", None)
-    if scheduler is None:
-        raise HTTPException(status_code=503, detail="Scheduler not available")
-    try:
-        exec_id = scheduler.trigger_manual(definition_id)
-        return {"exec_id": exec_id, "status": "started"}
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc

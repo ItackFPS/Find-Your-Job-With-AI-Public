@@ -56,7 +56,6 @@ from src.api.peer_guard import (
 from src.api.routes import (
     dashboard,
     departments,
-    embedding_model,
     esco,
     geo,
     hellowork,
@@ -66,7 +65,6 @@ from src.api.routes import (
     scheduler as scheduler_routes,
     settings as settings_routes,
     skills,
-    sources,
 )
 from src.api.progress_stream import ProgressBus
 from src.api.runner import PipelineRunner
@@ -244,7 +242,7 @@ async def _lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.scheduler = scheduler
 
     # -- Embedding model: downloaded at start when missing (issue #344, owner Q10) --
-    # The same downloader serves GET /api/embedding-model; start() does nothing when the model is here.
+    # start() does nothing when the model is here.
     from src.embeddings import model_download
 
     if model_download.AUTO_DOWNLOAD:
@@ -414,8 +412,6 @@ app.include_router(hellowork.router)
 app.include_router(scheduler_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(skills.router)
-app.include_router(sources.router)
-app.include_router(embedding_model.router)
 
 # Must match src/launcher/core.py APP_ID: the launcher recognises this backend by it.
 APP_ID = "find-your-job-with-ai"

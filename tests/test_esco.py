@@ -359,35 +359,8 @@ class TestEscoApiEndpoints:
         with TestClient(isolated_app) as client:
             yield client
 
-    def test_status_ready(self, client_with_db):
-        resp = client_with_db.get("/api/esco/status")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["ready"] is True
-        assert data["count"] > 0
-
-    def test_status_not_ready_empty_db(self, tmp_path, monkeypatch, isolated_app):
-        from fastapi.testclient import TestClient
-        import src.api.routes.esco as esco_module
-
-        db_path = str(tmp_path / "empty.db")
-        monkeypatch.setattr(esco_module, "_DB_PATH", db_path)
-        # See client_with_db above for why all three must be isolated before
-        # `with TestClient(app)` triggers the real lifespan. esco_db_path
-        # deliberately points at a DIFFERENT tmp file than the route's
-        # db_path above: this test wants the route to see an unseeded,
-        # not-ready db, but the real lifespan's ESCO auto-seed step (see
-        # app.py's `if not esco_db.is_ready(): ... load_seed_data(...)`)
-        # would otherwise seed the SAME file before the request runs.
-        monkeypatch.setitem(isolated_app.state._state, "esco_db_path", str(tmp_path / "lifespan_seed.db"))
-
-        db = EscoDb(db_path=db_path)
-        db.init_db()  # schema created but no data
-
-        with TestClient(isolated_app) as client:
-            resp = client.get("/api/esco/status")
-            assert resp.status_code == 200
-            assert resp.json()["ready"] is False
+    def test_status_route_is_gone(self, client_with_db):
+        assert client_with_db.get("/api/esco/status").status_code == 404
 
     def test_search_skills_returns_results(self, client_with_db):
         resp = client_with_db.get("/api/esco/skills", params={"q": "python"})

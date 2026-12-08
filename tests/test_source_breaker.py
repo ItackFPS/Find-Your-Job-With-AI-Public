@@ -334,22 +334,13 @@ def client(isolated_app):  # noqa: ANN001, ANN201
     return TestClient(isolated_app)
 
 
-def test_breaker_can_be_reset_by_hand_and_is_listed(client, isolated_app) -> None:  # noqa: ANN001
+def test_breakers_are_listed_in_the_scheduler_status(client, isolated_app) -> None:  # noqa: ANN001
     db = isolated_app.state.db_path
     save_states(db, [BreakerState("eures", consecutive_failures=3, trips=1,
                                   paused_until=datetime.now(UTC) + timedelta(hours=6), last_failure_reason="HTTP 503")])
 
-    listed = client.get("/api/sources/breakers").json()
-    assert [(b["source"], b["paused"]) for b in listed] == [("eures", True)]
     status = client.get("/api/scheduler/status").json()
-    assert status["source_breakers"][0]["source"] == "eures" and status["source_breakers"][0]["paused"]
-
-    resp = client.post("/api/sources/eures/breaker/reset")
-    assert resp.status_code == 200 and resp.json()["consecutive_failures"] == 0 and not resp.json()["paused"]
-    assert load_states(db)["eures"] == BreakerState("eures")
-    assert client.post("/api/sources/unknown/breaker/reset").status_code == 404
-
-
-def test_breaker_reset_is_refused_from_another_web_origin(client) -> None:  # noqa: ANN001
-    resp = client.post("/api/sources/eures/breaker/reset", headers={"Origin": "https://evil.example"})
-    assert resp.status_code == 403
+    assert [(b["source"], b["paused"]) for b in status["source_breakers"]] == [("eures", True)]
+    # the separate list and the hand reset were removed: a pause ends by itself
+    assert client.get("/api/sources/breakers").status_code == 404
+    assert client.post("/api/sources/eures/breaker/reset").status_code in (404, 405)
