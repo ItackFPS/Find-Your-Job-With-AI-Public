@@ -33,7 +33,7 @@ def test_departments_and_remote_profile():
     assert geo["home"]["insee"] is None
     # 69 is far from the Var: the radius is capped, and the note says so
     assert geo["max_distance_km"] == MAX_RADIUS_KM and any("capped" in n for n in notes)
-    assert geo["strict_distance"] is False
+    assert geo["strict_distance"] is True                              # always strict (2026-12-08)
     assert geo["remote_policy"] == {"remote_france": True, "remote_eu": False,
                                     "remote_worldwide": False, "hybrid": True}
     # v1 fields are kept untouched (F5.1 removes them)

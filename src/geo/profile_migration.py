@@ -14,7 +14,7 @@ The v1 fields are kept untouched; this only ADDS
 * remote_policy: "Remote France" is accepted when the v1 list has a non-excluded remote
   entry, or has no remote entry and the work modes allow remote; EU/worldwide stay off
   (v1 never preferred them); hybrid follows the work modes;
-* strict_distance: off (v1 never excluded on location preferences).
+* strict_distance: on (always on since the owner decision of 2026-12-08).
 
 A profile that already has a home, or lists no département, is left as it is.
 ``migrate_profile_all`` then runs the profile v2 conversion (F5.1) on the result.
@@ -118,7 +118,7 @@ def migrate_profile_data(data: dict[str, Any]) -> tuple[dict[str, Any], list[str
     notes.append(f"remote France {'accepted' if remote_france else 'not accepted'}; hybrid "
                  f"{'accepted' if policy['hybrid'] else 'not accepted'}")
 
-    geo.update(home=home, max_distance_km=radius, strict_distance=False, remote_policy=policy)
+    geo.update(home=home, max_distance_km=radius, strict_distance=True, remote_policy=policy)
     if excluded:
         geo["excluded_departments"] = excluded
     migrated = dict(data)

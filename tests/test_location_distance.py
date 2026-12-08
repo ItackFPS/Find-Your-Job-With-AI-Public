@@ -119,7 +119,7 @@ def test_remote_kinds_score_per_policy():
 
 
 @pytest.mark.parametrize("strict,fields,excluded", [
-    (False, dict(location="69 - Lyon"), False),                                # not strict: never excluded
+    (False, dict(location="69 - Lyon"), True),                                 # the profile forces strict
     (True, dict(location="69 - Lyon"), True),                                  # on-site, commune, beyond 60 km
     (True, dict(location="06 - Nice"), True),                                  # ~150 km road > 60 km
     (True, dict(location="83 - Hyères"), False),                               # inside the radius
@@ -131,6 +131,14 @@ def test_remote_kinds_score_per_policy():
 def test_strict_distance_is_the_only_distance_exclusion(strict, fields, excluded):
     cfg = _cfg(strict_distance=strict)
     assert ld.strict_distance_exclusion(ld.assess(_job(**fields), cfg), cfg) is excluded
+
+
+def test_profile_always_strict_but_rule_honours_a_non_strict_config():
+    # The profile can no longer turn strict off (owner decision 2026-12-08), even when a file stored it.
+    assert _cfg(strict_distance=False)["strict_distance"] is True
+    # The exclusion rule itself still honours a config that is not strict.
+    cfg = {**_cfg(), "strict_distance": False}
+    assert ld.strict_distance_exclusion(ld.assess(_job(location="69 - Lyon"), cfg), cfg) is False
 
 
 def test_hybrid_is_excluded_when_the_policy_refuses_hybrid():

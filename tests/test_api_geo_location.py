@@ -51,7 +51,7 @@ def test_get_profile_shows_the_migrated_view_without_writing(client, v1_profile)
     original = v1_profile.read_text(encoding="utf-8")
     geo = client.get("/api/profile").json()["geography"]
     assert geo["home"]["department"] == "83" and geo["max_distance_km"] == 150
-    assert geo["remote_policy"]["remote_france"] is True and geo["strict_distance"] is False
+    assert geo["remote_policy"]["remote_france"] is True and geo["strict_distance"] is True
     assert geo["excluded_departments"] == ["13"]
     assert len(geo["location_preferences"]) == 5                       # v1 list still served
     # a read never writes: no rewrite, no backup

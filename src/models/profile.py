@@ -117,8 +117,10 @@ class GeographyPreferences(BaseModel):
     home: HomePlace | None = None
     # Same bounds as the Profile page slider (validated on both sides).
     max_distance_km: int = Field(default=50, ge=5, le=300)
-    # The ONLY hard location exclusion: on-site, beyond max_distance_km, and this ticked.
-    strict_distance: bool = False
+    # The ONLY hard location exclusion: on-site, beyond max_distance_km. Always on (owner
+    # decision 2026-12-08: the Profile page no longer offers the choice); the field stays
+    # so older profile files still load.
+    strict_distance: bool = True
     remote_policy: RemotePolicy = Field(default_factory=RemotePolicy)
     # v1 ``status: excluded`` départements carried over by the migration, with their v1
     # meaning: no location credit there (never a rejection), and not read by France Travail.
@@ -135,6 +137,13 @@ class GeographyPreferences(BaseModel):
     # location is preferred until the user configures one on the Profile
     # page.
     location_preferences: list[LocationPreference] = []
+
+    @field_validator("strict_distance", mode="before")
+    @classmethod
+    def _always_strict(cls, value: object) -> bool:
+        """On-site offers beyond max_distance_km are always excluded (owner decision
+        2026-12-08), whatever an older profile stored."""
+        return True
 
     @field_validator("preferred_countries", mode="before")
     @classmethod

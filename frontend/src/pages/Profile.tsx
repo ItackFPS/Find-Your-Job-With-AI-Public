@@ -163,14 +163,6 @@ export default function ProfilePage() {
             aria-label={t('profile.fields.maxDistance', { km: profile.geography.max_distance_km })}
             style={{ width: '100%' }}
           />
-          <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', fontSize: '0.87rem', marginTop: '0.5rem' }}>
-            <input
-              type="checkbox"
-              checked={profile.geography.strict_distance}
-              onChange={e => setGeo('strict_distance', e.target.checked)}
-            />
-            {t('profile.fields.strictDistance')}
-          </label>
         </div>
       </Card>
 

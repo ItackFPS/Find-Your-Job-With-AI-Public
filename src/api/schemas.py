@@ -50,7 +50,8 @@ class GeographyIn(BaseModel):
     # Distance model (F4.3) — mirrors GeographyPreferences; see src/pipeline/location_distance.py.
     home: HomePlaceIn | None = None
     max_distance_km: int = Field(default=50, ge=5, le=300)
-    strict_distance: bool = False
+    # Accepted for older clients; the profile model forces True (owner decision 2026-12-08).
+    strict_distance: bool = True
     remote_policy: RemotePolicyIn = RemotePolicyIn()
     excluded_departments: list[str] = []
     # Accepted for older clients; the profile model forces ["France"] and [] (#343).
