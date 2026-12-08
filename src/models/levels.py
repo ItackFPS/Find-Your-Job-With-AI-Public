@@ -19,6 +19,12 @@ CAREER_RANK: dict[str, int] = {
     "internship": 0, "alternance": 0, "graduate": 1, "junior": 2, "mid": 3, "senior": 4, "lead": 5, "manager": 5,
 }
 
+# The four choices the Profile page offers (owner decision 2026-12-08), ascending: Stage,
+# Alternance, Junior and Senior. A profile's target levels are always whole groups.
+CAREER_LEVEL_GROUPS: tuple[tuple[str, ...], ...] = (
+    ("internship",), ("alternance",), ("graduate", "junior"), ("mid", "senior", "lead", "manager"),
+)
+
 # v1 ``experience.preferred_levels`` labels → career level.
 V1_PREFERRED_TO_LEVEL: dict[str, str] = {
     "internship": "internship", "intern": "internship", "stage": "internship",

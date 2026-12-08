@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Button, Card } from '../components'
 import type { Profile } from '../api/client'
+import { levelsToGroups } from './profile/careerLevelGroups'
 
 /** The one-time "we updated your profile, please check" screen (profile v2, F5.1).
  *  Shown while ``profile.review.pending``; confirming saves the profile with it cleared. */
@@ -12,7 +13,7 @@ export function ProfileReviewCard({ profile, onConfirm, saving }: {
   const { t } = useTranslation()
   const review = profile.review
   if (!review?.pending) return null
-  const levels = profile.targets?.levels ?? []
+  const levels = levelsToGroups(profile.targets?.levels ?? [])
   const held = (profile.education ?? []).filter(e => e.level !== null && !e.in_progress).map(e => e.level as number)
   const top = held.length ? Math.max(...held) : null
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getProfile, updateProfile, confirmProfileReview, type Profile, type CareerLevel } from '../api/client'
+import { getProfile, updateProfile, confirmProfileReview, type Profile } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { Card, LoadingState, Switch } from '../components'
 import { ProfileReviewCard } from './ProfileReviewCard'
@@ -10,6 +10,7 @@ import { CheckboxGroup, CountBadge } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
 import { HomePicker } from './profile/LocationEditors'
 import { HighestDiplomaSelect } from './profile/HighestDiplomaSelect'
+import { CAREER_GROUP_KEYS, groupsToLevels, levelsToGroups } from './profile/careerLevelGroups'
 import { fieldGroup, inputStyle, label, sectionDivider } from './profile/shared'
 
 // Kept importable from this page (existing tests import it from here).
@@ -79,7 +80,6 @@ export default function ProfilePage() {
   const levelOptions = ['junior', 'mid', 'senior', 'lead']
   // Profile v2: target career levels (F5.2) and education levels (F5.3) replace the v1 fields.
   const targets = (profile.profile_version ?? 1) >= 2 ? profile.targets ?? null : null
-  const careerLevels: CareerLevel[] = ['internship', 'alternance', 'graduate', 'junior', 'mid', 'senior', 'lead', 'manager']
 
   return (
     <div>
@@ -191,14 +191,10 @@ export default function ProfilePage() {
           <>
             <div style={{ ...fieldGroup, marginTop: 'var(--space-4)' }}>
               <span style={label}>{t('profile.fields.targetLevels')}</span>
-              <CheckboxGroup options={careerLevels} values={targets.levels}
-                onChange={v => set('targets', { ...targets, levels: v as CareerLevel[] })}
+              <CheckboxGroup options={CAREER_GROUP_KEYS} values={levelsToGroups(targets.levels)}
+                onChange={v => set('targets', { ...targets, levels: groupsToLevels(v), stretch: false })}
                 labelFor={l => t(`profile.review.levels.${l}`)} />
               <span style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>{t('profile.fields.targetLevelsHint')}</span>
-            </div>
-            <div style={fieldGroup}>
-              <Switch checked={targets.stretch} onChange={v => set('targets', { ...targets, stretch: v })}
-                label={t('profile.fields.stretch')} description={t('profile.fields.stretchHint')} />
             </div>
           </>
         ) : (

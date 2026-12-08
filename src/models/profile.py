@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.models.levels import CareerLevel, EducationLevel
+from src.models.levels import CAREER_LEVEL_GROUPS, CareerLevel, EducationLevel
 
 # Phase NEXT / I7: reject unknown keys instead of silently dropping them.
 # profile.yaml is hand-edited by users (and round-tripped by the Profile API
@@ -229,10 +229,26 @@ class CareerTargets(BaseModel):
     model_config = _STRICT_PROFILE_CONFIG
 
     levels: list[CareerLevel] = []
-    # Also show roles one level above the highest target.
+    # Also show roles one level above the highest target. Always off (owner decision
+    # 2026-12-08: the Profile page no longer offers it); kept so older files still load.
     stretch: bool = False
     # Replaces the years computed from ``experiences`` when set.
     years_override: float | None = Field(default=None, ge=0, le=60)
+
+    @field_validator("levels", mode="after")
+    @classmethod
+    def _grouped(cls, value: list[str]) -> list[str]:
+        """The Profile page offers four choices (owner decision 2026-12-08): Stage, Alternance,
+        Junior (graduate + junior) and Senior (mid, senior, lead, manager). A level stored on
+        its own brings in its whole group, so the profile always matches what the page shows."""
+        picked = {group for group in CAREER_LEVEL_GROUPS if any(lvl in value for lvl in group)}
+        return [lvl for group in CAREER_LEVEL_GROUPS if group in picked for lvl in group]
+
+    @field_validator("stretch", mode="before")
+    @classmethod
+    def _never_stretch(cls, value: object) -> bool:
+        """No "one level above" option any more (owner decision 2026-12-08)."""
+        return False
 
 
 class ProfileReview(BaseModel):

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  getOnboarding, getProfile, startRun, updateOnboarding, updateProfile, type CareerLevel, type Profile,
+  getOnboarding, getProfile, startRun, updateOnboarding, updateProfile, type Profile,
 } from '../api/client'
 import { Button, Card, ErrorState, LoadingState, Stepper } from '../components'
 import { ONBOARDING_QUERY_KEY } from '../components/settings'
@@ -11,9 +11,9 @@ import { CheckboxGroup } from './profile/Controls'
 import { DomainPicker } from './profile/DomainPicker'
 import { HomePicker } from './profile/LocationEditors'
 import { HighestDiplomaSelect } from './profile/HighestDiplomaSelect'
+import { CAREER_GROUP_KEYS, groupsToLevels, levelsToGroups } from './profile/careerLevelGroups'
 
 const STEPS = ['welcome', 'profile', 'done'] as const
-const LEVELS: CareerLevel[] = ['internship', 'alternance', 'graduate', 'junior', 'mid', 'senior', 'lead', 'manager']
 
 const stack = { display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' } as const
 // Before the first save, the profile on offer is the shipped example: never the user's search.
@@ -53,8 +53,8 @@ function ProfileStep({ draft, onChange }: { draft: Profile; onChange: (p: Profil
         </div>
         <div>
           <span style={fieldLabel}>{t('profile.fields.targetLevels')}</span>
-          <CheckboxGroup options={LEVELS} values={targets.levels}
-            onChange={v => onChange({ ...draft, targets: { ...targets, levels: v as CareerLevel[] } })}
+          <CheckboxGroup options={CAREER_GROUP_KEYS} values={levelsToGroups(targets.levels)}
+            onChange={v => onChange({ ...draft, targets: { ...targets, levels: groupsToLevels(v), stretch: false } })}
             labelFor={l => t(`profile.review.levels.${l}`)} />
         </div>
         <HighestDiplomaSelect entries={draft.education ?? []} onChange={v => onChange({ ...draft, education: v })} />

@@ -40,16 +40,20 @@ const v2: ProfileT = {
 beforeEach(() => { net.put = [] })
 
 describe('Profile career targets', () => {
-  it('edits target levels and stretch on a v2 profile, without the keyword lists', async () => {
+  it('edits grouped target levels on a v2 profile, without the keyword lists or the stretch switch', async () => {
     net.profile = v2
     renderPage()
     expect(await screen.findByText('Niveaux de carrière visés')).toBeInTheDocument()
     expect(screen.queryByText('Mots-clés de séniorité exclus')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmé' }))
-    await userEvent.click(screen.getByText('Afficher les postes un cran au-dessus'))
+    expect(screen.queryByText('Afficher les postes un cran au-dessus')).not.toBeInTheDocument()
+    // Four choices only: Junior groups graduate + junior, Senior groups mid to manager.
+    for (const name of ['Jeune diplômé / débutant', 'Confirmé', 'Lead', 'Manager'])
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Senior' }))
     await userEvent.click(screen.getByRole('button', { name: 'Enregistrer le profil' }))
     const saved = net.put.at(-1) as ProfileT
-    expect(saved.targets).toEqual({ levels: ['junior', 'mid'], stretch: true, years_override: null })
+    expect(saved.targets).toEqual({ levels: ['graduate', 'junior', 'mid', 'senior', 'lead', 'manager'],
+      stretch: false, years_override: null })
   })
 
   it('keeps the v1 keyword lists for a profile not yet converted', async () => {
@@ -123,9 +127,9 @@ describe('Profile experience card', () => {
   it('max years sits in the experience card next to the target levels', async () => {
     net.profile = v2
     renderPage()
-    const stretch = await screen.findByText('Afficher les postes un cran au-dessus')
+    const stretch = await screen.findByText(/Un mot de séniorité dans le titre/)
     const maxYears = screen.getByText('Années d’expérience maximum (facultatif)')
-    // The max-years field comes right after the stretch switch, no other field in between.
+    // The max-years field comes right after the target levels, no other field in between.
     expect(stretch.compareDocumentPosition(maxYears) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const between = screen.getAllByText(/./).filter(el =>
       (stretch.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)

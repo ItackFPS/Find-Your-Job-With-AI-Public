@@ -185,3 +185,11 @@ def test_rejection_carries_the_career_rule_version():
     gate = HardConstraintGate(user_max_education_level=None, career_level=cfg)
     rejected = gate.check(JobRequirements(), _job("Senior Manager", "You will manage a team of 5."))
     assert rejected.reasons[0].rule_version == CAREER_RULE_VERSION
+
+def test_profile_targets_are_whole_groups_and_never_stretch():
+    # Four choices on the Profile page (owner decision 2026-12-08): Stage, Alternance,
+    # Junior (graduate + junior) and Senior (mid to manager); no "one level above" any more.
+    targets = _profile(["junior"], stretch=True).targets
+    assert targets.levels == ["graduate", "junior"] and targets.stretch is False
+    assert _profile(["internship", "lead"]).targets.levels == ["internship", "mid", "senior", "lead", "manager"]
+    assert _profile([]).targets.levels == []
