@@ -3,7 +3,7 @@
 An offer that reached scoring with a WEAK hard-filter flag (``weak_evidence_mode: rank``) never
 enters the main list. The best of them (final score >= ``score_floor``, ``domain_relevance`` >=
 ``domain_floor``; at most ``size`` per run) form the collapsed "outside your criteria" lane, which
-never notifies. The others stay stored and journaled as ``below_threshold``: not shown, never
+never notifies. The others stay stored as ``below_threshold``: not shown, never
 discarded. Offers without a weak flag keep today's main list.
 
 The parameters are read from ``scoring.yaml`` ``scoring.weak_evidence``.

@@ -1062,7 +1062,7 @@ HARD_CHECKS: tuple[HardCheck, ...] = (
 
 _CHECK_BY_CODE: dict[str, HardCheck] = {c.code: c for c in HARD_CHECKS}
 
-# (code, matches) in evaluation order: read by src/lab/agent.py.
+# (code, matches) in evaluation order.
 _FILTER_CHECKS: list[tuple[str, Callable[[Job, dict[str, Any]], bool]]] = [(c.code, c.matches) for c in HARD_CHECKS]
 
 RANKABLE_CHECKS = tuple(c.code for c in HARD_CHECKS if c.rankable)
@@ -1104,7 +1104,7 @@ def check_outcome(
 ) -> FilterCheckOutcome:
     """The outcome of one check whose verdict (``passed``) the caller already has. ``expected`` may be
     passed in when the caller caches it per run. The one place a ``FilterCheckOutcome`` is built, so
-    the journal and the explain view describe a check the same way."""
+    every view describes a check the same way."""
     return FilterCheckOutcome(
         code, passed, filter_observed(code, job, config),
         filter_expected(code, config) if expected is None else expected,

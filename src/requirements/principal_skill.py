@@ -109,7 +109,7 @@ def extract_known_technologies(text: str, vocabulary: "TechnologyVocabulary | No
 
     Used as a skills fallback during normalization (src/pipeline/normalize.py)
     for sources whose raw payload has no structured skills field (Indeed,
-    Hellowork, Greenhouse, Lever).
+    HelloWork).
     Matches against the same known-technology set the requirements gate and
     Stats page use, minus the vocabulary's ``free_text_excluded`` words
     (technologies that are also ordinary words, which title-only gating

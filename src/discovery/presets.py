@@ -242,8 +242,8 @@ def technology_vocabulary(profile: Any, config_dir: str | Path | None = None) ->
 
     The profile's domains are resolved with the ``domain_keywords`` of
     ``<config_dir>/filters.yaml``. Presets come from ``<config_dir>/presets`` when that folder
-    exists, else from the app's own ``config/``: a strategy bundle folder (evaluation, lab
-    replays) holds only ``filters.yaml`` and ``scoring.yaml``, and presets are not part of a
+    exists, else from the app's own ``config/``: a strategy bundle folder holds only
+    ``filters.yaml`` and ``scoring.yaml``, and presets are not part of a
     strategy. A gate preset without a usable list uses the app's list (logged).
     """
     from src.pipeline.domain_vocabulary import effective_domains  # src.pipeline imports discovery

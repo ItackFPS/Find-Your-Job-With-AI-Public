@@ -181,8 +181,8 @@ def normalize_job(
         str(s).strip() for s in raw_skills if str(s).strip()
     ]
 
-    # Sources with no structured skills field (Indeed, Hellowork,
-    # Greenhouse, Lever) leave `skills` empty — fall back to scanning
+    # Sources with no structured skills field (Indeed, HelloWork)
+    # leave `skills` empty — fall back to scanning
     # title+description for the technologies of the given word list. The
     # pipeline passes the profile's list (src.discovery.presets.technology_vocabulary),
     # which is None for a profile whose preset has no technology list (e.g. healthcare):

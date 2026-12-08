@@ -600,8 +600,8 @@ def build_scoring_config(
     ``engine_cfg`` is the loaded ``filters.yaml`` vocabulary. Call once per run: it consults
     the ESCO database (best-effort) and callers must keep using the returned object.
 
-    ``esco_synonyms``: production passes ``None`` (the map is computed here). Offline evaluation
-    passes a precomputed map (``{}`` = no enrichment) so results never depend on the local
+    ``esco_synonyms``: production passes ``None`` (the map is computed here). Tests may
+    pass a precomputed map (``{}`` = no enrichment) so results never depend on the local
     ``esco.db``.
     """
     seniority_cfg = (

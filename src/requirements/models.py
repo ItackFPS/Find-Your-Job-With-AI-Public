@@ -300,7 +300,7 @@ class GateResult:
     # Rule-set version applied (incremented when gate logic changes).
     rule_version: str = "hard-filter.v4"
     # Three-valued state the gate computed per dimension ("education", "experience", "skills").
-    # Observability only (decision journal): never read by any gate/scoring decision.
+    # Observability only: never read by any gate/scoring decision.
     states: dict[str, ConstraintState] = field(default_factory=dict)
 
     # Phase LATER / I14: typed gate -> scoring handoff. Previously smuggled

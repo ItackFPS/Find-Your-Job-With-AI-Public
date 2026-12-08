@@ -164,7 +164,7 @@ class PipelineRunner:
                 config_dir=self._config_dir,
                 progress_callback=progress_callback,
                 prefetched_hellowork_jobs=prefetched_by_source.get("hellowork", []),
-                run_id=run_id,          # one id for the run row and the decisions journaled for it
+                run_id=run_id,          # one id for the run row and everything the run writes
             )
 
             # Persist job scores

@@ -133,8 +133,7 @@ class Settings:
 
     @property
     def port_file(self) -> Path:
-        """The running instance's port alone, readable by other accounts: the lab's isolation
-        check must probe the live API port (src/lab/isolation.py), never the token."""
+        """The running instance's port alone (no token), readable by other accounts."""
         return self.state_dir / "api-port.json"
 
     @property
@@ -459,7 +458,7 @@ class Instance:
         from src.launcher.winproc import write_private_text
 
         write_private_text(settings.instance_file, json.dumps(vars(self), indent=2))
-        # the port alone, for the lab's isolation check (Settings.port_file)
+        # the port alone (Settings.port_file)
         public = settings.port_file.with_suffix(".tmp")
         public.write_text(json.dumps({"pid": self.pid, "port": self.port}), encoding="utf-8")
         os.replace(public, settings.port_file)

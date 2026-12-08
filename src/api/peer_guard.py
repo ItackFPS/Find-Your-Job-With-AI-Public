@@ -45,8 +45,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 logger = logging.getLogger(__name__)
 
 ENV_VAR = "API_SAME_USER_ONLY"
-# isolation-check (src/lab/isolation.py) recognises a refusal by this header; it keeps its own copy of the
-# name because the lab never imports the API (a test checks the two agree)
+# a client recognises a refusal by this header
 REFUSAL_HEADER = "x-fyj-peer-guard"
 
 Address = tuple[str, int]

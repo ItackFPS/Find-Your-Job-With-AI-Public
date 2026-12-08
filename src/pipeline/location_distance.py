@@ -1,8 +1,8 @@
 """Distance + remote-policy location matching (update plan §C2, item F4.3).
 
 Active when the profile has a ``geography.home`` (see ``distance_config``). One
-assessment per job, shared by the hard filter, scoring, the decision journal and
-explanations, so they can never disagree:
+assessment per job, shared by the hard filter, scoring and explanations, so they
+can never disagree:
 
 * the offer's place: ``src.geo.places.resolve_place`` on its location text, falling
   back to the canonical ``department`` column (département centre, approximate);
@@ -229,8 +229,8 @@ _STRUCTURED_EVIDENCE = ("location:", "countries:", "work_mode=", "remote, no sta
 
 
 def describe(a: LocationAssessment, cfg: dict[str, Any]) -> dict[str, Any]:
-    """Structured facts for the decision journal. A remote-evidence quote taken from the
-    posting text is withheld (journal policy: observed/expected never carry job text)."""
+    """Structured facts about the assessment. A remote-evidence quote taken from the
+    posting text is withheld (observed/expected never carry job text)."""
     ev = a.remote.evidence
     quoted = ev if ev is None or ev.startswith(_STRUCTURED_EVIDENCE) else "(quoted from the posting)"
     return {
