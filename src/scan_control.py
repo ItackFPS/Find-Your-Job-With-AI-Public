@@ -449,3 +449,26 @@ def status_fields(scanner: Any) -> tuple[str, dict[str, Any] | None]:
     if not hasattr(scanner, "scan_state"):
         return (STATE_RUNNING if scanner.is_scanning() else STATE_IDLE), None
     return scanner.scan_state(), scanner.progress()
+
+
+def resume_scan(scanner: Any, scheduler: Any, source_id: str) -> tuple[str | None, str | None]:
+    """Resume a source from its checkpoint: (scan_id, exec_id).
+
+    Prefers the scheduler, so the resumed scan is recorded as today's run
+    (otherwise the next tick would start a second full scan from page 0 once
+    it completes); falls back to starting the scanner directly when the
+    source has no enabled schedule. Raises RuntimeError when the source is
+    already running or the backend is shutting down.
+    """
+    if scanner.is_scanning():
+        raise RuntimeError(f"A {source_id} scan is already in progress")
+    if scanner.shutdown_requested():
+        raise RuntimeError("The backend is shutting down; resume after it restarts")
+    if scheduler is not None:
+        try:
+            exec_id = scheduler.resume_source(source_id)
+        except ValueError:
+            exec_id = None  # schedule exists but no handler registered
+        if exec_id is not None:
+            return None, exec_id
+    return scanner.start_scan(), None

@@ -2,6 +2,8 @@
 
 GET  /api/hellowork/status  — current scanner status and waiting job count
 POST /api/hellowork/scan    — trigger an immediate scan (409 if already scanning)
+POST /api/hellowork/pause   — pause the running scan at its next checkpoint
+POST /api/hellowork/resume  — resume a paused/interrupted scan from its checkpoint
 GET  /api/hellowork/scans   — scan run history
 
 "Enabled" here means a 'hellowork' entry
@@ -19,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from src.scan_control import status_fields
+from src.scan_control import resume_scan, status_fields
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,12 @@ class HelloWorkStatusOut(BaseModel):
 
 class ScanStartedOut(BaseModel):
     scan_id: str
+
+
+class ScanResumedOut(BaseModel):
+    """scan_id when started directly, exec_id when resumed through the schedule."""
+    scan_id: str | None = None
+    exec_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -110,6 +118,47 @@ def get_status(request: Request) -> HelloWorkStatusOut:
         progress=progress,
         resume_after=_resume_after(scanner),
     )
+
+
+def _require_scanner(request: Request) -> Any:
+    scanner = getattr(request.app.state, "hellowork_scanner", None)
+    if scanner is None:
+        raise HTTPException(status_code=503, detail="HelloWork scanner is not initialised.")
+    return scanner
+
+
+@router.post("/pause", response_model=HelloWorkStatusOut, status_code=202)
+def pause_scan(request: Request) -> HelloWorkStatusOut:
+    """Ask the running scan to pause at its next checkpoint (cooperative).
+
+    Idempotent: pausing when nothing is running (or twice) changes nothing.
+    Returns the status; ``state`` is 'pausing' until the scan reaches its
+    slug boundary, then 'paused' (which survives restarts).
+    """
+    scanner = _require_scanner(request)
+    if scanner.request_pause():
+        logger.info("HelloWork pause requested via API.")
+    return get_status(request)
+
+
+@router.post("/resume", response_model=ScanResumedOut, status_code=202)
+def resume_scan_route(request: Request) -> ScanResumedOut:
+    """Resume from the persisted checkpoint (a normal scan if there is none).
+
+    Returns 409 if a scan is already running or the backend is shutting down.
+    """
+    from src.api.routes.settings import refuse_while_cleaning
+
+    refuse_while_cleaning()
+    scanner = _require_scanner(request)
+    try:
+        scan_id, exec_id = resume_scan(
+            scanner, getattr(request.app.state, "scheduler", None), "hellowork"
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    logger.info("HelloWork scan resumed via API (scan_id=%s, exec_id=%s).", scan_id, exec_id)
+    return ScanResumedOut(scan_id=scan_id, exec_id=exec_id)
 
 
 @router.post("/scan", response_model=ScanStartedOut, status_code=202)
