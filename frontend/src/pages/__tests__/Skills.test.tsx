@@ -105,11 +105,11 @@ describe('Skills', () => {
     expect(await screen.findByText(/^Lieu/)).toBeInTheDocument()
   })
 
-  it('keeps the rejection reasons and limits when the skill graph fails', async () => {
+  it('keeps the rejection reasons when the skill graph fails', async () => {
     skillGraph = null
     renderPage()
     expect(await screen.findByText('Le graphe des compétences est indisponible.')).toBeInTheDocument()
     expect(await screen.findByText('Pourquoi des offres ont été écartées')).toBeInTheDocument()
-    expect(screen.getByText('Limites de cette vue')).toBeInTheDocument()
+    expect(screen.queryByText('Limites de cette vue')).toBeNull()
   })
 })

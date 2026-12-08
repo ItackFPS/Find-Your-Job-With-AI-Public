@@ -131,11 +131,6 @@ export default function Skills() {
         </>
       )}
       <RejectionsCard />
-      <Card title={t('skills.limits')}>
-        <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.85rem', color: 'var(--color-muted)' }}>
-          {(['tags', 'profile', 'kept'] as const).map(k => <li key={k}>{t(`skills.limitation.${k}`)}</li>)}
-        </ul>
-      </Card>
     </div>
   )
 }

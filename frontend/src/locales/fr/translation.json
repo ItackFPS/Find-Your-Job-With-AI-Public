@@ -367,13 +367,7 @@
     "relevantDefinition": "Pertinente = score final le plus récent ≥ {score, number}, ou offre marquée intéressante ou suivie (hors retrait)",
     "gapWhy": "Demandée par {count, number} des {total, number} offres pertinentes ({percent} %)",
     "gapAlongside": " ; souvent avec votre {skills}",
-    "limitation": {
-      "tags": "Les compétences viennent des étiquettes des annonces conservées ; une exigence écrite seulement dans le texte n’est pas comptée.",
-      "profile": "Le profil liste des compétences visées, pas un niveau prouvé.",
-      "kept": "Seules les offres retenues par la recherche sont conservées : la demande parmi les offres rejetées n’est pas comptée."
-    },
     "noGaps": "Aucune compétence absente de votre profil n’est assez souvent demandée parmi les offres pertinentes.",
-    "limits": "Limites de cette vue",
     "shareOfRelevant": "{percent} % des offres pertinentes",
     "examples": "p. ex. {titles}",
     "top": "Les compétences les plus demandées",
