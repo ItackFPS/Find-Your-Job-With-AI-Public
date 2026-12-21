@@ -133,8 +133,6 @@
     },
     "jobsInDb": "{count, number} offres en base",
     "listedTotal": "{count, plural, one {# offre listée} other {# offres listées}}",
-    "pipelineRunning": "⟳ Recherche en cours…",
-    "runningStage": "⟳ Recherche en cours — {stage}",
     "today": {
       "title": "Aujourd’hui",
       "lastRun": "Dernière recherche : {date}. {count, number} offres sont pertinentes ou mieux pour votre profil.",
