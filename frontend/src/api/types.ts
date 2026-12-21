@@ -225,16 +225,6 @@ export interface ScoreBreakdown {
   // (src.pipeline.scoring.score_to_tier) — never recomputed on the frontend.
   score_100: number | null
   tier: string | null
-  // ADR 0019 v5 AD-2b (L5.2): weak hard-filter violations that ranked instead of rejecting.
-  weak_flags?: WeakFlag[]
-  weak_penalty?: number
-}
-
-export interface WeakFlag {
-  code: string
-  observed: string | null
-  expected: string | null
-  severity: number
 }
 
 export interface Provenance {
