@@ -7,16 +7,16 @@ to humans and agents alike. This file is the practical companion: setup, command
 CI, and troubleshooting.
 
 ```text
-main → plan (if needed) → small commits (tests green) → self-review → push main → CI
+branch → plan (if needed) → small commits (tests green) → pull request → CI → self-review → squash-merge
 ```
 
 ## One-time setup (per clone)
 
-### 1. Work on `main`
+### 1. Work on a branch
 
-Work is committed and pushed directly to `main`; branches and pull requests are only
-used when explicitly wanted. If an older clone still has the former pre-push guard
-installed, remove it:
+Every change goes through a short-lived branch and a pull request that is
+squash-merged once CI is green; nothing is pushed to `main` directly. If an older
+clone still has the former pre-push guard installed, remove it:
 
 ```bash
 git config --unset core.hooksPath
@@ -48,9 +48,9 @@ done
 
 ### 3. GitHub merge settings and repository protections (repository settings, once)
 
-Intended merge settings — applied on the private development repository; this public
-repository still has GitHub's defaults (merge commits and rebase merging allowed, head
-branches kept after merging) until someone with admin rights runs the command below:
+Intended merge settings. On this public repository, deleting head branches after a
+merge is on; merge commits and rebase merging are still allowed until someone with
+admin rights runs the command below:
 
 - Squash merging: **on**, commit title = pull request title
 - Merge commits: **off** (keeps `main` linear)
@@ -68,7 +68,8 @@ gh api -X PATCH repos/{owner}/{repo} \
 **Repository protections on this public repository** (Settings → Rules, Code
 security, Actions):
 
-- No ruleset on `main`: direct pushes are the workflow. Never force-push `main`.
+- No ruleset on `main`, but the workflow never pushes to it directly: changes arrive
+  through squash-merged pull requests. Never force-push `main`.
 - Secret scanning with push protection, Dependabot alerts and private vulnerability
   reporting (the channel [`SECURITY.md`](../SECURITY.md) points to) are on.
 - Actions may use GitHub-owned actions only, need approval for first-time
@@ -99,19 +100,24 @@ Once a `.local.yaml` file exists, edits to the tracked file no longer apply loca
 ## Day-to-day flow
 
 ```bash
-# 1. Start from an up-to-date main
+# 1. Start a branch from an up-to-date main
 git switch main && git pull --ff-only
+git switch -c fix/42-rust-title-case
 
 # 2. Work in small steps; commit each green, coherent step (explicit paths, never `git add -A`)
 git add src/requirements/principal_skill.py tests/test_requirement_benchmark.py
 git commit -m "fix(requirements): match Rust titles case-insensitively"
 
-# 3. Self-review what is about to be pushed, then push main
-git diff origin/main...HEAD
-git push origin main     # rejected because main moved? git pull --rebase origin main, re-test, push
+# 3. Push the branch and open the pull request (title = Conventional Commit message)
+git push -u origin HEAD
+gh pr create --title "fix(requirements): match Rust titles case-insensitively" \
+  --body-file .github/pull_request_template.md   # then fill in the body
 
-# 4. Check CI for the pushed commit
-gh run list --branch main --limit 3
+# 4. Wait for CI, self-review the whole diff, then squash-merge and clean up
+gh pr checks --watch
+git diff origin/main...HEAD
+gh pr merge --squash --delete-branch
+git switch main && git pull --ff-only && git branch -D fix/42-rust-title-case
 ```
 
 Never stage `data/`, `config/*.local.yaml`, personal edits to `config/profile.yaml`,
