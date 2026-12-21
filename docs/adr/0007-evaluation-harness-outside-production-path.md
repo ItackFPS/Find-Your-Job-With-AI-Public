@@ -1,5 +1,7 @@
 # The evaluation harness lives outside the production path and replays the real functions
 
+**Status: abandoned (2026-12-21).** The evaluation harness was removed on 2026-12-08 (19932b2). Kept for history; the code it cites no longer exists.
+
 `src/evaluation/` measures the pipeline offline: versioned datasets (JSONL + hashed
 manifest), a decision-level runner, metrics, immutable run results and "golden"
 decisions. It calls the production functions (`filter_jobs`, `RequirementExtractor`,

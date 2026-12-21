@@ -1,6 +1,8 @@
 # 0016 — Signals: only visible exposure is logged; durable actions go through an acknowledged, ordered outbox
 
-Status: accepted (2026-11-05). Implemented: `src/feedback/` (exposures with their surface and position,
+**Status: abandoned (2026-12-21).** Exposure logging and the outbox fed the feedback journal, removed on 2026-12-07 (b4179c7, 44fbbeb); old databases drop their tables (d397c11). Kept for history.
+
+Earlier status: accepted (2026-11-05). Implemented: `src/feedback/` (exposures with their surface and position,
 Save, Hide, explicit feedback). Details and tests:
 `docs/design/learning-architecture-decisions.md` §4.6 (AD-6), with Save, Hide and active
 questions as in the v1 proposal.

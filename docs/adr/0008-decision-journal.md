@@ -1,5 +1,7 @@
 # Every job gets an auditable, versioned decision record (observability only, fail-open)
 
+**Status: abandoned (2026-12-21).** The decision journal was removed on 2026-12-08 (a720283). Kept for history; the code it cites no longer exists.
+
 The pipeline used to forget its decisions: accepted jobs had no trace, rejected jobs kept
 only a code and a few metadata fields (no text), gate evidence and penalties were discarded
 after the run, and explanations were recomputed from separate heuristics. The decision

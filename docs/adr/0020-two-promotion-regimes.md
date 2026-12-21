@@ -1,6 +1,8 @@
 # 0020 — Personal learning updates itself within bounds; global strategy changes still need the lab
 
-Status: accepted (2026-11-05). Amends ADR 0011. Implemented with ADR 0018/0019: the personal model
+**Status: abandoned (2026-12-21).** Both regimes are gone: personal learning (ADR 0034) and the lab (e08d0ff, 2026-12-07). Kept for history.
+
+Earlier status: accepted (2026-11-05). Amends ADR 0011. Implemented with ADR 0018/0019: the personal model
 runs outside the lab, bounded by `cap(n)`.
 Source: `docs/design/learning-architecture-decisions.md` §4.4 (AD-4), with the v1
 proposal's AD-4.

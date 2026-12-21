@@ -1,5 +1,7 @@
 # Feedback is an append-only journal of facts, linked to the decision it reacts to
 
+**Status: abandoned (2026-12-21).** The feedback journal and outcome tracking were removed on 2026-12-07 (b4179c7). Kept for history; the code it cites no longer exists.
+
 User signals were scattered and mostly unusable: `job_feedback` could only be written from a
 CLI, `application_status` and `outcome_events` fed nothing, and none of it referenced what the
 system had decided. `src/feedback/` adds one append-only table, `feedback_events`

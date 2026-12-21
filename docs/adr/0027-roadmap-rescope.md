@@ -1,6 +1,8 @@
 # 0027 — The learning stages L1–L9 replace Phase 4 and run before the remaining P3, P5–P7 work; P7 gains learning gates
 
-Status: accepted (2026-11-05). Roadmap decision; no code. Source:
+**Status: superseded (2026-12-21).** The roadmap is now [docs/vision.md](../vision.md). Kept for history.
+
+Earlier status: accepted (2026-11-05). Roadmap decision; no code. Source:
 `docs/design/learning-architecture-decisions.md` §4.13 (AD-13) and §6, the v1 proposal's
 AD-13, and the owner's mandate of 2026-11-05.
 
