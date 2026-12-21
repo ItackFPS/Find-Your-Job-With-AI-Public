@@ -1,5 +1,7 @@
 # Signals are compared, uncertainty becomes `review`, never a rejection
 
+**Status: abandoned (2026-12-21).** The `review` route and the Review page were removed on 2026-12-08 (67059d7, a720283), after the owner dropped « À vérifier » on 2026-12-05. The rule now is: an offer that says nothing on a criterion stays in the list ([docs/vision.md](../vision.md), « Information absente »).
+
 The pipeline has several heterogeneous opinions about a job (deterministic fit, semantic
 similarity, Phase 2 profile match, the LLM eligibility verdict) but no way to say "these
 disagree" or "I don't know". `src/decisions/disagreement.py` compares them and answers

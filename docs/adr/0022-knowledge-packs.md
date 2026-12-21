@@ -1,6 +1,8 @@
 # 0022 — Shared intelligence travels only in versioned, read-only knowledge packs shipped with releases
 
-Status: accepted (2026-11-05). Not implemented yet (stage L6). Source:
+**Status: abandoned (2026-12-21).** Never built. Sharing intelligence between installs is out of scope for a single-user app ([docs/vision.md](../vision.md)). Kept for history.
+
+Earlier status: accepted (2026-11-05). Not implemented yet (stage L6). Source:
 `docs/design/learning-architecture-decisions.md` §1.1–§1.5 and §4.1 (AD-1), with the v1
 proposal's AD-1.
 

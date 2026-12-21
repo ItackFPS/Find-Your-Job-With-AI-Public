@@ -1,5 +1,7 @@
 # Deterministic gates decide eligibility; AI stages are opt-in and fail-open
 
+**Status: amended (2026-12-21).** The optional local-LLM stages and `src/ai` were removed on 2026-12-07 (3e37605). The deterministic gates are now the only authority on eligibility; the AI parts below are history.
+
 Hard filtering (`src/pipeline/filter.py`) and the requirements gate
 (`src/requirements/gate.py`) always run first and are the authority on whether a job
 is rejected. The two local-LLM stages are additive and off by default: the eligibility

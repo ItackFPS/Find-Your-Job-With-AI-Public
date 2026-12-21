@@ -1,6 +1,8 @@
 # 0021 — Labels are developer and release instruments, never a user prerequisite
 
-Status: accepted (2026-11-05). Mostly a rule on product flows; UI test lands with stage L1.
+**Status: abandoned (2026-12-21).** Labels served the evaluation harness, removed on 2026-12-08 (19932b2). Kept for history.
+
+Earlier status: accepted (2026-11-05). Mostly a rule on product flows; UI test lands with stage L1.
 Source: `docs/design/learning-architecture-decisions.md` §4.10 (AD-10, approved unchanged
 from the v1 proposal).
 

@@ -1,6 +1,8 @@
 # 0015 — Personal data has four in-app actions; erasure is a resumable, verified job
 
-Status: accepted (2026-11-05). Implemented: `src/privacy/` (erasure, delete all, learning reset,
+**Status: amended (2026-12-21).** The `src/privacy/` package was removed on 2026-12-08 (8ced856). One in-app action, « Effacer mon activité », is back on the dashboard (fc7d9c7, ADR 0037); the four actions below are history.
+
+Earlier status: accepted (2026-11-05). Implemented: `src/privacy/` (erasure, delete all, learning reset,
 what was recorded), `config/retention.yaml`. Full procedure, tables and tests:
 `docs/design/learning-architecture-decisions.md` §4.12 (AD-12).
 
