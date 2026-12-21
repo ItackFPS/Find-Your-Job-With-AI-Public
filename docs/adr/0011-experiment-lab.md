@@ -1,6 +1,8 @@
 # 0011 — Experiment Lab: human-approved strategy evolution
 
-Status: accepted
+**Status: abandoned (2026-12-21).** The experiment lab and the Quality/Calibration API were removed on 2026-12-07 (e08d0ff). Kept for history; the code it cites no longer exists.
+
+Earlier status: accepted
 
 Note (2026-12, #345): the Lab/Quality pages, the calibration screen and the alerts card were removed
 from the app UI; the API routes stay. The approval tier is shown by `python -m src.lab status` and

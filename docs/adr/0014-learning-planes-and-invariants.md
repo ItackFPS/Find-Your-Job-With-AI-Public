@@ -1,6 +1,8 @@
 # 0014 — Learning is split into four planes bound by shared invariants
 
-Status: accepted (2026-11-05). Partly implemented (checked 2026-11-15): the INV-2 socket guard
+**Status: abandoned (2026-12-21).** Its personal plane was removed by ADR 0034; the lab, evaluation and self-check that carried the other planes were removed on 2026-12-07 and 2026-12-08. Kept for history.
+
+Earlier status: accepted (2026-11-05). Partly implemented (checked 2026-11-15): the INV-2 socket guard
 (`tests/test_personal_data_stays_local.py`) and the import boundary of `src/evaluation` and `src/lab`
 (`tests/test_evaluation_isolation.py`) exist; the other checks listed under Consequences are not verified here.
 

@@ -1,6 +1,8 @@
 # 0025 — The application monitors its own pipeline with detectors and alerts; it never modifies itself silently
 
-Status: accepted (2026-11-05). Base implemented: source yield and field-completeness alerts
+**Status: abandoned (2026-12-21).** The self-check and its alerts were removed on 2026-12-08 (5364449). Kept for history; the code it cites no longer exists.
+
+Earlier status: accepted (2026-11-05). Base implemented: source yield and field-completeness alerts
 (`src/pipeline/source_health.py`, Quality › Santé des sources). Not implemented: the full set (stage L8).
 Source: `docs/design/learning-architecture-decisions.md` §4.9 (AD-9), with the v1
 proposal's AD-9.
