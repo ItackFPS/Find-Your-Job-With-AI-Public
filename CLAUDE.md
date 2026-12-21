@@ -10,6 +10,9 @@
 - Work only on the requested task.
 - Do not implement future phases unless explicitly requested.
 - Never assume how code works: inspect the relevant implementation first.
+- The project's goal, product rules, roadmap and non-goals are in `docs/vision.md`;
+  domain terms are defined in `CONTEXT.md`. When a task conflicts with them, say so
+  before starting.
 
 ## 2. Context & Token Efficiency
 
@@ -142,30 +145,39 @@ The project is local-first.
 
 ## 11. Git & GitHub Workflow
 
-Flow: **work directly on `main` → plan (if needed) → small green commits → push `main`
-→ CI.** No feature branches and no pull requests by default. Setup, commands and
+Flow: **branch → plan (if needed) → small green commits → push the branch → pull
+request → CI green → self-review → squash-merge → branch deleted.** Setup, commands and
 per-area test lists live in `docs/development.md`; the rules below are authoritative.
 
 ### 11.1 Hard rules
 
-- Commit and push to `main` directly. Only create a branch or a pull request when the
-  user explicitly asks for one.
-- Before starting: `git switch main && git pull --ff-only`.
-- Never force-push, rewrite published history, or reset/revert/checkout/delete user
-  work without permission.
+- Never commit to or push `main` directly. Everything reaches `main` through a pull
+  request.
+- Start each change from an up-to-date `main`: `git switch main && git pull --ff-only`,
+  then `git switch -c <branch>`.
+- The agent merges its own pull request (squash) once CI is green and the self-review
+  (11.7) is done. Releases, tags and repository settings still need the owner's
+  explicit approval.
+- After the merge, delete the branch everywhere: GitHub deletes the remote branch
+  automatically; delete the local branch and remove any worktree used for it.
+- Never force-push `main`, rewrite published history, or reset/revert/checkout/delete
+  user work without permission.
 - Run `git status` before starting and before every commit. Do not overwrite unrelated
   user changes.
 - Stage explicit paths only — never `git add -A` / `git add .`. Never stage `data/`,
   `.env`, logs, caches, or personal edits to `config/profile.yaml` unless the task is
   about that file.
-- For implementation tasks, committing and pushing `main` are part of the task. For
-  questions, audits or exploration, do not commit. Never create/close GitHub issues
-  unless the user asks.
+- For implementation tasks, committing, pushing the branch, opening the pull request
+  and merging it are part of the task. For questions, audits or exploration, do not
+  commit. Never create/close GitHub issues unless the user asks.
 
-### 11.2 Issues
+### 11.2 Branches and issues
 
-- An issue is optional. When the work has one, reference it in the commit body
-  (`Closes #<issue>` closes it on push to `main`).
+- Branch name: `<type>/<issue>-<short-slug>` (types `feat`, `fix`, `refactor`, `perf`,
+  `test`, `docs`, `chore`, `ci`; lowercase kebab-case slug of ≤5 words), or
+  `<type>/<short-slug>` without an issue. Keep branches short-lived.
+- An issue is optional. When the work has one, put `Closes #<issue>` in the pull
+  request body.
 - Out-of-scope findings: report them to the user as proposed issues — do not fix them
   in the same change.
 
@@ -173,10 +185,10 @@ per-area test lists live in `docs/development.md`; the rules below are authorita
 
 | Change | Process |
 |---|---|
-| Small (typo, comment, one obvious local fix, a value the user specified) | change → targeted test → commit → push. No plan. |
-| Bug | reproduce → failing regression test → root cause → minimal fix → targeted tests → commit → push |
-| Feature | confirm acceptance criteria → inspect architecture → plan, user-approved → vertical slices, each committed green and pushed |
-| Refactor | plan mandatory: callers/consumers, proof of no behavior change (existing tests pass unmodified). Never mixed with behavior changes in the same commit. |
+| Small (typo, comment, one obvious local fix, a value the user specified) | branch → change → targeted test → commit → PR → merge. No plan. |
+| Bug | reproduce → failing regression test → root cause → minimal fix → targeted tests → commit → PR → merge |
+| Feature | confirm acceptance criteria → inspect architecture → plan, user-approved → vertical slices, each committed green → PR → merge |
+| Refactor | plan mandatory: callers/consumers, proof of no behavior change (existing tests pass unmodified). Never mixed with behavior changes in the same pull request. |
 
 ### 11.4 When to plan (`/plan` / Plan mode) and wait for approval
 
@@ -190,7 +202,7 @@ Plan before editing when any applies:
 - expected diff exceeds ~300 changed non-test lines.
 
 Otherwise implement directly. The plan lists files to change, tests to add/run, and
-how the work splits into commits.
+how the work splits into commits and pull requests.
 
 ### 11.5 Commits
 
@@ -198,8 +210,6 @@ how the work splits into commits.
   package (`collectors`, `pipeline`, `requirements`, `scoring`, `api`,
   `storage`, …) or `frontend`, `ci`, `github`, `git`, `dev`. Body explains *why* when
   not obvious.
-- Run the full relevant suite before each push — `main` must stay green, since there
-  is no PR gate.
 - One coherent logical change per commit; the touched area's tests pass at every
   commit. Tests belong in the same commit as the change they cover.
 - Commit each green step as soon as it is done — never batch a session's work into
@@ -208,24 +218,30 @@ how the work splits into commits.
   fix/docs/config.
 - Do not split or pad commits to hit a size; a small complete change is one commit.
 
-### 11.6 Push and CI
+### 11.6 Pull requests and CI
 
-- Push `main` after each commit (or small group of commits). If the push is rejected
-  because `main` moved, `git pull --rebase origin main` (only your unpushed commits
-  are rebased), re-run the tests, push again.
-- After pushing, check the CI run for the pushed commit. On failure: read
-  `gh run view <id> --log-failed`, reproduce locally, fix with a new commit on `main`.
+- After the first green commit, push the branch and open the pull request with
+  `.github/pull_request_template.md`. Push each further commit and keep the body
+  current: changes, exact tests run with results, risk, follow-ups.
+- The pull request title is a Conventional Commit message: it becomes the squash
+  commit on `main`.
+- Check `gh pr checks`. On failure: read `gh run view <id> --log-failed`, reproduce
+  locally, fix with a new commit on the branch. If `main` moved, `git merge main` into
+  the branch (no force-push needed; the squash merge flattens it).
 - Never skip, deselect, xfail or weaken a test to get green without user approval.
 - A failure unrelated to the change (pre-existing or flaky): report it with evidence,
-  do not fix it in the same commit, propose an issue.
+  do not fix it in the same pull request, propose an issue.
+- Merge with `gh pr merge <n> --squash --delete-branch`, then
+  `git switch main && git pull --ff-only` and delete the local branch.
 
-### 11.7 Self-review before pushing
+### 11.7 Self-review before merging
 
-- Read the whole diff of the commits about to be pushed (`git diff origin/main...HEAD`).
+- Read the whole diff of the pull request (`git diff origin/main...HEAD`), not just the
+  last commit.
 - Every hunk is required by the task; no debug code, stray files, personal config,
   data, or secrets; new behavior is tested; callers of changed contracts are updated;
   docs change only where behavior changed.
-- For non-trivial changes, also run a code review (e.g. `/code-review`) before pushing.
+- For non-trivial changes, also run a code review (e.g. `/code-review`) before merging.
 
 ### 11.8 Scope control: continue, stop, ask
 
@@ -245,8 +261,9 @@ files.
 **Propose a separate issue** (do not implement): unrelated bugs, refactor or rename
 opportunities, docs drift, technical debt noticed along the way.
 
-**Split** into separate commits when a prerequisite refactor is needed (refactor
-commit first), or for separately meaningful steps (e.g. migration, then consumers).
+**Split** into separate pull requests when a prerequisite refactor is needed (refactor
+first) or the work contains independent slices; within one pull request, use separate
+commits for separately meaningful steps (e.g. migration, then consumers).
 
 ## 12. Completion
 
@@ -257,7 +274,8 @@ Before declaring a task complete:
 - Check for regressions.
 - Report changed files.
 - Report tests and results.
-- Report commits pushed to `main` and CI status (when the task used the Git workflow).
+- Report branch, pull request link, merge and CI status (when the task used the Git
+  workflow).
 - Clearly separate:
   - verified;
   - not tested;
@@ -290,7 +308,7 @@ only — the application does not depend on it.
 - **Lint / types**: `ruff check src tests`, `mypy src`. Both are **advisory** in CI
   against the baselines in `docs/baselines/`; pre-existing findings are not regressions
   caused by your change, and must not be "fixed" as part of a bug fix.
-- **Git**: commit and push directly to `main` (no branch or PR unless the user asks);
+- **Git**: branch, pull request, squash-merge once CI is green (section 11);
   Conventional Commits.
 - **Never modify**: `data/` (SQLite databases and their `-wal`/`-shm` files), `.env*`,
   `config/*.local.yaml`, `logs/`, `.cache/`, `.claude/`, and any local edits to
