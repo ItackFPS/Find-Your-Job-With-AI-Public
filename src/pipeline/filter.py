@@ -305,8 +305,6 @@ def build_filter_config(profile: "JobSearchProfile", engine_cfg: dict[str, Any])
         # Distance + remote-policy model (F4.3): None for a v1 profile without a home,
         # which keeps the "distance" and "remote_policy" checks inert.
         "location_distance": distance_config(profile),
-        # ADR 0019 v5 AD-2b (L5.2): the checks whose WEAK violations rank instead of rejecting.
-        "weak_evidence_mode": weak_evidence_modes(engine_cfg),
     }
 
 
@@ -883,19 +881,14 @@ class FilterCheckOutcome:
 class HardCheck:
     """Everything the pipeline knows about one hard-filter check, in one place.
 
-    ``matches`` is the verdict; the other fields only describe it (observability, ADR 0008) or say
-    how a failure may be treated (ADR 0019 v5 AD-2b):
+    ``matches`` is the verdict; the other fields only describe it (observability, ADR 0008):
 
     * ``strength``: how strong the evidence behind a FAILED check is. STRONG: an explicit user choice
       compared with a value known with high confidence (a structured field or an explicit statement).
       WEAK: a curated default, or a value inferred from title words or from weak wording. Descriptive
-      only unless ``weak_evidence_mode`` switches the check to rank.
+      only: a failed check rejects whatever its strength.
     * ``observed`` / ``expected``: the job fields the check reads, and the config slice it compares
       them with (``expected`` is constant per run: callers cache it).
-    * ``rankable``: a WEAK violation may rank instead of reject. ``salary`` is not rankable until
-      the matches_salary correction lands (decisions v5, AD-2b prerequisite); location, remote and
-      remote_policy are never weak.
-    * ``severity``: scales the per-flag penalty of a ranked WEAK violation, in [0, 1].
     """
 
     code: str
@@ -903,8 +896,6 @@ class HardCheck:
     observed: Callable[[Job, dict[str, Any]], str | None]
     expected: Callable[[dict[str, Any]], str | None]
     strength: Callable[[Job, dict[str, Any]], Strength] = lambda job, config: "weak"
-    rankable: bool = False
-    severity: Callable[[Job, dict[str, Any]], float] = lambda job, config: 1.0
 
 
 def _summarize(value: Any, max_items: int = 12) -> Any:
@@ -999,16 +990,6 @@ def _published_age_observed(job: Job, config: dict[str, Any]) -> str | None:
             f"discovered_at={job.discovered_at} reference={ref} basis={basis}")
 
 
-def _published_age_severity(job: Job, config: dict[str, Any]) -> float:
-    """0 at ``posted_within_days``, growing linearly to 1 at 3 x that, 1 beyond."""
-    days = float(config.get("posted_within_days") or 30)
-    ref, _basis = freshness_reference(job)
-    if ref is None:
-        return 1.0
-    age = (datetime.now(UTC) - ref).total_seconds() / 86400
-    return min(1.0, max(0.0, (age - days) / (2 * days)))
-
-
 def _posting_language_observed(job: Job, config: dict[str, Any]) -> str | None:
     french, english = function_word_counts(job.title, job.description)
     return f"language={detect_posting_language(job.title, job.description)} french_words={french} english_words={english}"
@@ -1029,7 +1010,7 @@ HARD_CHECKS: tuple[HardCheck, ...] = (
         "posting_language", matches_posting_language, strength=_always_strong,   # the offer's own text
         observed=_posting_language_observed, expected=_config_slice("posting_language")),
     HardCheck(
-        "distance", matches_distance, strength=_distance_strength, rankable=True,
+        "distance", matches_distance, strength=_distance_strength,
         observed=_distance_observed, expected=_distance_expected),
     HardCheck(
         "remote_policy", matches_remote_policy, strength=_always_strong,   # an explicit residency restriction
@@ -1038,24 +1019,24 @@ HARD_CHECKS: tuple[HardCheck, ...] = (
         "remote", matches_remote, strength=_always_strong,   # the structured remote flag
         observed=lambda j, c: f"remote={j.remote}", expected=_config_slice("remote", "allowed")),
     HardCheck(
-        "work_mode", matches_work_mode, strength=_work_mode_strength, rankable=True,
+        "work_mode", matches_work_mode, strength=_work_mode_strength,
         observed=lambda j, c: f"work_mode={j.work_mode!r} remote={j.remote}",
         expected=_config_slice("work_modes", "allowed")),
     HardCheck(
-        "seniority", matches_seniority, rankable=True,
+        "seniority", matches_seniority,
         observed=_title_observed, expected=_config_slice("seniority")),
     HardCheck(
-        "published_age", matches_published_age, rankable=True, severity=_published_age_severity,
+        "published_age", matches_published_age,
         observed=_published_age_observed, expected=_config_slice("posted_within_days")),
     HardCheck(
         "salary", matches_salary, strength=_salary_strength,
         observed=lambda j, c: f"salary_min={j.salary_min} salary_max={j.salary_max} {j.salary_currency}",
         expected=_config_slice("salary_requirements")),
     HardCheck(
-        "title_keywords", matches_title_keywords, rankable=True,   # curated vocabulary
+        "title_keywords", matches_title_keywords,   # curated vocabulary
         observed=_title_observed, expected=_config_slice("title_keywords")),
     HardCheck(
-        "contract_type", matches_contract_type, rankable=True,   # title words
+        "contract_type", matches_contract_type,   # title words
         observed=lambda j, c: f"title={j.title!r} employment_type={j.employment_type!r}",
         expected=_config_slice("contract_type", "exclude_title_keywords")),
 )
@@ -1065,19 +1046,10 @@ _CHECK_BY_CODE: dict[str, HardCheck] = {c.code: c for c in HARD_CHECKS}
 # (code, matches) in evaluation order.
 _FILTER_CHECKS: list[tuple[str, Callable[[Job, dict[str, Any]], bool]]] = [(c.code, c.matches) for c in HARD_CHECKS]
 
-RANKABLE_CHECKS = tuple(c.code for c in HARD_CHECKS if c.rankable)
-
-
 def violation_strength(code: str, job: Job, config: dict[str, Any]) -> Strength:
     """How strong the evidence is behind a FAILED check (``HardCheck.strength``); an unknown code is WEAK."""
     check = _CHECK_BY_CODE.get(code)
     return check.strength(job, config) if check else "weak"
-
-
-def weak_severity(code: str, job: Job, config: dict[str, Any]) -> float:
-    """Penalty scale of a ranked WEAK violation (``HardCheck.severity``); 1.0 unless the check ramps."""
-    check = _CHECK_BY_CODE.get(code)
-    return check.severity(job, config) if check else 1.0
 
 
 def filter_expected(code: str, config: dict[str, Any]) -> str | None:
@@ -1093,12 +1065,6 @@ def filter_observed(code: str, job: Job, config: dict[str, Any] | None = None) -
     return check.observed(job, config or {}) if check else None
 
 
-def filter_facts(code: str, job: Job, config: dict[str, Any]) -> tuple[str | None, str | None]:
-    """(observed, expected) for a check. Descriptive only — the verdict always comes from the real
-    ``matches_*`` functions."""
-    return filter_observed(code, job, config), filter_expected(code, config)
-
-
 def check_outcome(
     code: str, job: Job, config: dict[str, Any], *, passed: bool, expected: str | None = None
 ) -> FilterCheckOutcome:
@@ -1109,44 +1075,6 @@ def check_outcome(
         code, passed, filter_observed(code, job, config),
         filter_expected(code, config) if expected is None else expected,
         None if passed else violation_strength(code, job, config))
-
-
-# Weak-evidence model (ADR 0019 v5 AD-2b, L5.2): the checks whose WEAK violations rank instead of rejecting.
-
-
-def weak_evidence_modes(engine_cfg: dict[str, Any]) -> dict[str, str]:
-    """``filters.yaml`` ``weak_evidence_mode`` → {check: "rank"} for the checks switched to rank.
-
-    Anything else (missing section, ``reject``, an unknown value, a check outside
-    ``RANKABLE_CHECKS``) keeps today's rejection. A non-rankable check set to ``rank`` is logged.
-    """
-    raw = engine_cfg.get("weak_evidence_mode") or {}
-    if not isinstance(raw, dict):
-        return {}
-    out: dict[str, str] = {}
-    for code, mode in raw.items():
-        if mode != "rank":
-            continue
-        if code in RANKABLE_CHECKS:
-            out[code] = "rank"
-        else:
-            logger.warning("weak_evidence_mode: %s cannot rank (kept as reject)", code)
-    return out
-
-
-@dataclass(frozen=True)
-class WeakFlag:
-    """A WEAK violation that did not reject (``weak_evidence_mode: rank``). ``severity`` in [0, 1]
-    scales the per-flag penalty: 1.0 except ``published_age``, which ramps with the age."""
-
-    code: str
-    observed: str | None
-    expected: str | None
-    severity: float
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"code": self.code, "observed": self.observed, "expected": self.expected,
-                "severity": round(self.severity, 4)}
 
 
 def explain_filter_checks(
@@ -1171,42 +1099,26 @@ def filter_jobs(
     jobs: list[Job],
     config: dict[str, Any],
     progress_callback: Callable[[int, int], None] | None = None,
-    *,
-    weak_flags: dict[str, list[WeakFlag]] | None = None,
 ) -> tuple[list[Job], dict[str, str]]:
     """Returns (valid_jobs, rejection_reasons) — rejection_reasons maps
     each rejected job's id to the first check it failed.
 
     ``progress_callback``, if given, is called ``(processed, total)`` after
-    each job — purely observational, never affects which jobs pass.
-
-    A check listed in ``config["weak_evidence_mode"]`` as ``rank`` lets a WEAK violation pass:
-    the job stays valid and, when ``weak_flags`` is given, ``weak_flags[job.id]`` lists the
-    violations. A STRONG violation rejects in every mode. Without that config key (the default)
-    the behaviour is exactly the historical one."""
+    each job — purely observational, never affects which jobs pass."""
     rejection_reasons: dict[str, str] = {}
     valid: list[Job] = []
     total = len(jobs)
-    rank = config.get("weak_evidence_mode") or {}
 
     for i, job in enumerate(jobs, start=1):
         reason = None
-        flags: list[WeakFlag] = []
         for reason_code, check in _FILTER_CHECKS:
             if not check(job, config):
-                if rank.get(reason_code) == "rank" and violation_strength(reason_code, job, config) == "weak":
-                    observed, expected = filter_facts(reason_code, job, config)
-                    flags.append(WeakFlag(reason_code, observed, expected,
-                                          weak_severity(reason_code, job, config)))
-                    continue
                 reason = reason_code
                 break
         if reason is not None:
             rejection_reasons[job.id] = reason
         else:
             valid.append(job)
-            if flags and weak_flags is not None:
-                weak_flags[job.id] = flags
         if progress_callback is not None:
             progress_callback(i, total)
 
