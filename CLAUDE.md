@@ -10,6 +10,9 @@
 - Work only on the requested task.
 - Do not implement future phases unless explicitly requested.
 - Never assume how code works: inspect the relevant implementation first.
+- The project's goal, product rules, roadmap and non-goals are in `docs/vision.md`;
+  domain terms are defined in `CONTEXT.md`. When a task conflicts with them, say so
+  before starting.
 
 ## 2. Context & Token Efficiency
 

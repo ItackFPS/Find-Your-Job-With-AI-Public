@@ -2,6 +2,7 @@
 
 | Path | Content |
 |---|---|
+| `vision.md` | Goal, product rules, roadmap and non-goals (French) — read first |
 | `architecture.md` | Pipeline and module overview |
 | `development.md` | Setup, tests, workflow |
 | `reference.md` | Config and API reference |
