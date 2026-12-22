@@ -123,7 +123,9 @@ def test_remote_kinds_score_per_policy():
     (True, dict(location="69 - Lyon"), True),                                  # on-site, commune, beyond 60 km
     (True, dict(location="06 - Nice"), True),                                  # ~150 km road > 60 km
     (True, dict(location="83 - Hyères"), False),                               # inside the radius
-    (True, dict(location="Lyon", description="Rythme hybride : 2 jours de télétravail."), False),  # hybrid OK
+    (True, dict(location="Lyon", description="Rythme hybride : 2 jours de télétravail."), True),   # hybrid: office days
+    (True, dict(location="69 - Lyon", work_mode="hybrid"), True),               # hybrid field, beyond 60 km
+    (True, dict(location="83 - Hyères", work_mode="hybrid"), False),            # hybrid inside the radius
     (True, dict(location="Somewhere unknown"), False),                         # unknown place: never excluded
     (True, dict(location="Auvergne-Rhône-Alpes"), False),                      # region only: distance unknown
     (True, dict(location="France", remote=True, work_mode="remote"), False),   # remote
@@ -151,8 +153,17 @@ def test_hybrid_is_excluded_when_the_policy_refuses_hybrid():
 def test_profile_hybrid_is_always_accepted():
     # Every work mode is accepted (#343): a stored "hybrid: false" no longer applies.
     cfg = _cfg(strict_distance=True, remote_policy={"hybrid": False})
-    job = _job(location="Lyon", description="Rythme hybride : 2 jours de télétravail.")
+    assert cfg["remote_policy"]["hybrid"] is True
+    job = _job(location="83 - Hyères", description="Rythme hybride : 2 jours de télétravail.")
     assert ld.strict_distance_exclusion(ld.assess(job, cfg), cfg) is False
+
+
+def test_accepting_hybrid_does_not_lift_the_radius():
+    # A hybrid offer far away still needs office days there (owner decision 2026-12-22).
+    cfg = _cfg(strict_distance=True)
+    assert cfg["remote_policy"]["hybrid"] is True
+    job = _job(location="75 - Paris", description="Télétravail partiel possible, 2 jours par semaine.")
+    assert ld.strict_distance_exclusion(ld.assess(job, cfg), cfg) is True
 
 
 def test_department_precision_needs_a_margin_before_excluding():

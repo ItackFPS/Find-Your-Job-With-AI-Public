@@ -12,8 +12,8 @@ can never disagree:
 Hard filter (the ONLY location exclusions this model adds; ADR 0004's rule applies:
 uncertainty never rejects):
 
-* ``distance``: on-site work — an offer with no remote signal at all counts as on-site,
-  as in v1 — (hybrid too when the policy does not accept hybrid),
+* ``distance``: on-site or hybrid work — an offer with no remote signal at all counts as
+  on-site, as in v1; hybrid work still needs office days, so the radius applies to it —
   beyond ``max_distance_km``, and only when the user ticked ``strict_distance``.
   The place must be an exactly resolved commune (a homonym picked as "likely" is not),
   and each end known only at département precision (offer or home) widens the margin by
@@ -178,11 +178,12 @@ def assess(job: Any, cfg: dict[str, Any]) -> LocationAssessment:
 
 
 def strict_distance_exclusion(a: LocationAssessment, cfg: dict[str, Any]) -> bool:
-    """True only for on-site work beyond the radius with ``strict_distance`` ticked."""
+    """True only for on-site or hybrid work beyond the radius with ``strict_distance`` ticked.
+
+    Accepting hybrid work (``remote_policy.hybrid``) does not lift the radius: a hybrid offer
+    still asks for office days at its place (owner decision 2026-12-22, strict location).
+    """
     if not cfg.get("strict_distance") or a.road_km is None or a.place is None:
-        return False
-    hybrid_ok = bool((cfg.get("remote_policy") or {}).get("hybrid", True))
-    if a.remote.kind == HYBRID and hybrid_ok:
         return False
     no_remote_signal = a.remote.kind == UNKNOWN and a.remote.evidence is None
     if a.remote.kind not in (ONSITE, HYBRID) and not no_remote_signal:
