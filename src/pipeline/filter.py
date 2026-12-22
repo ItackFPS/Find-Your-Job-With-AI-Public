@@ -219,9 +219,9 @@ def build_filter_config(profile: "JobSearchProfile", engine_cfg: dict[str, Any])
     # title_include independent of the contract type.
 
     # Seniority exclusion keywords from the profile's exclusion label list.
-    # Profile v2 with target levels (F5.2): a title word is weak evidence, so the career-stage
-    # check in the requirements gate weighs it with the other signals instead
-    # (src/requirements/career_level.py) and this keyword rejection is off.
+    # Profile v2 with target levels (F5.2): the career-stage check in the requirements gate
+    # reads the title with the other signals instead (src/requirements/career_level.py), so
+    # this keyword rejection is off.
     from src.requirements.career_level import career_config
 
     career_level = career_config(profile, seniority_excl)
