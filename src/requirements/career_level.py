@@ -78,6 +78,16 @@ def _norm(text: str | None) -> str:
     return "".join(c for c in nfd if unicodedata.category(c) != "Mn").lower()
 
 
+# Inclusive endings: "Chef/fe", "Chef(fe)", "Consultant-e", "Directeur·rice".
+_INCLUSIVE_ENDING = re.compile(r"(?<=[a-z])\s?[(/.\u00b7-](?:fe|e|ve|se|ne|rice|trice)s?\)?(?![a-z])")
+
+
+def _norm_title(title: str | None) -> str:
+    """The title without accents or inclusive endings, so one vocabulary word covers its spellings."""
+    t = _INCLUSIVE_ENDING.sub("", _norm(title))
+    return re.sub(r"\bcheffe\b", "chef", re.sub(r"\bresponsables\b", "responsable", t))
+
+
 @lru_cache(maxsize=1024)
 def _word_re(word: str) -> re.Pattern[str]:
     # A hyphen joins a compound ("multi-stage"), so it is not a word boundary here.
@@ -158,7 +168,7 @@ def job_level_signals(
 ) -> list[LevelSignal]:
     """Every level signal the offer carries (job side only, no profile)."""
     signals: list[LevelSignal] = []
-    t = _norm(title)
+    t = _norm_title(title)
     # The vocabulary is longest first, so "tech lead" is reported rather than "lead"; one per rank.
     seen_ranks: set[int] = set()
     for word in vocabulary:
