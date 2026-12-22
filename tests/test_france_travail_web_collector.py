@@ -116,6 +116,12 @@ def test_parse_listing_fields() -> None:
     assert partner["origin"] == "HELLOWORK" and partner["published_at"] == "2026-10-23T00:00:00+00:00"
 
 
+def test_an_offer_abroad_keeps_its_country() -> None:
+    assert parse_listing(LISTING, now=NOW)[0]["countries"] == ["France"]
+    abroad = parse_listing(LISTING.replace("83 - TOULON", "Luxembourg"), now=NOW)[0]
+    assert abroad["countries"] == ["Luxembourg"] and abroad["department_code"] is None
+
+
 def test_unknown_age_is_not_guessed() -> None:
     html = LISTING.replace("Publié il y a 4 jours", "Publié il y a plus de 30 jours")
     assert parse_listing(html, now=NOW)[0]["published_at"] is None

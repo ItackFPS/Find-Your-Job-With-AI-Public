@@ -175,10 +175,24 @@ class TestFranceTravailNormalizeFields:
         result = FranceTravailCollector._normalize_fields(raw)
         assert result["location"] == "75 - Paris"
 
-    def test_countries_always_contains_france(self) -> None:
+    def test_countries_is_france_for_a_french_place(self) -> None:
         raw = _SAMPLE_JOB_RESPONSE["resultats"][0]
         result = FranceTravailCollector._normalize_fields(raw)
         assert result["countries"] == ["France"]
+
+    @pytest.mark.parametrize("place, country", [
+        ("Luxembourg", "Luxembourg"),
+        ("Allemagne - Villingen-Schwenningen", "Germany"),
+        ("Belgique", "Belgium"),
+        ("Île-de-France", "France"),
+        ("France - Télétravail à 100%", "France"),
+        ("2A - AJACCIO", "France"),
+        ("La Réunion", "France"),
+        ("", "France"),
+    ])
+    def test_an_offer_abroad_keeps_its_country(self, place: str, country: str) -> None:
+        raw = {**_SAMPLE_JOB_RESPONSE["resultats"][0], "lieuTravail": {"libelle": place}}
+        assert FranceTravailCollector._normalize_fields(raw)["countries"] == [country]
 
     def test_department_code_extracted_from_libelle_prefix(self) -> None:
         raw = _SAMPLE_JOB_RESPONSE["resultats"][0]  # "75 - Paris"

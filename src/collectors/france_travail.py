@@ -47,6 +47,23 @@ _MAX_API_OFFSET = 3000
 # (Corsica uses 2A/2B; overseas departments use 3-digit codes).
 _DEPARTMENT_RE = re.compile(r"^(2[AB]|\d{2,3})\s*-")
 
+# France Travail also lists jobs abroad: the place is then the French name of the country,
+# alone ("Luxembourg") or before a city ("Allemagne - Villingen-Schwenningen").
+_FOREIGN_COUNTRIES: dict[str, str] = {
+    "allemagne": "Germany", "autriche": "Austria", "belgique": "Belgium", "canada": "Canada",
+    "danemark": "Denmark", "espagne": "Spain", "finlande": "Finland", "irlande": "Ireland",
+    "italie": "Italy", "luxembourg": "Luxembourg", "maroc": "Morocco", "norvège": "Norway",
+    "pays-bas": "Netherlands", "pologne": "Poland", "portugal": "Portugal",
+    "royaume-uni": "United Kingdom", "suède": "Sweden", "suisse": "Switzerland",
+    "tunisie": "Tunisia",
+}
+
+
+def offer_countries(location: str) -> list[str]:
+    """Countries of an offer from its France Travail place label: France unless it names another."""
+    place = location.split(" - ")[0].strip().lower()
+    return [_FOREIGN_COUNTRIES.get(place, "France")]
+
 # HTTP status codes that indicate transient server-side errors worth retrying.
 # 429 is a rate-limit response; 5xx are server errors.
 _RETRYABLE_STATUS_CODES: frozenset[int] = frozenset({408, 429, 500, 502, 503, 504})
@@ -975,8 +992,8 @@ class FranceTravailCollector(BaseCollector):
         field names, so we rename and map them here without touching the
         normalizer contract.
 
-        France Travail is a French job board — all listed jobs are in France,
-        so we always inject "France" into the countries list.
+        The countries list is "France" unless the place names another country
+        (offer_countries).
 
         Remote detection: France Travail has no dedicated boolean remote field,
         but "télétravail" appears in location strings or job descriptions when
@@ -1065,7 +1082,7 @@ class FranceTravailCollector(BaseCollector):
             "company": company,
             "description": description,
             "location": location,
-            "countries": ["France"],
+            "countries": offer_countries(location),
             "department_code": department,
             "remote": remote,
             "type": employment_type,    # read by normalize_job as employment_type
