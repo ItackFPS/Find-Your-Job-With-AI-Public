@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { listJobs, listOutsideCriteria, getAllDepartments, getJobCountries, getProfile, countJobs, getListStatus, type Job, type CountryFacet, type LocationPreference } from '../api/client'
+import { listJobs, getAllDepartments, getJobCountries, getProfile, countJobs, getListStatus, type Job, type CountryFacet, type LocationPreference } from '../api/client'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Chip, EmptyState, ListStatusNotice, LoadingState, Ring } from '../components'
@@ -234,19 +234,6 @@ const PAGE = 50
 // only, switched off via the "Min tier" select below, never a data change).
 const DEFAULT_MIN_TIER = 'relevant'
 
-// Literal keys keep the catalogue check able to see them.
-function missedCriterion(t: (key: string) => string, code: string): string {
-  switch (code) {
-    case 'published_age': return t('outsideCriteria.published_age')
-    case 'seniority': return t('outsideCriteria.seniority')
-    case 'title_keywords': return t('outsideCriteria.title_keywords')
-    case 'contract_type': return t('outsideCriteria.contract_type')
-    case 'work_mode': return t('outsideCriteria.work_mode')
-    case 'distance': return t('outsideCriteria.distance')
-    default: return t('outsideCriteria.other')
-  }
-}
-
 export default function Jobs() {
   const { t } = useTranslation()
   const [country, setCountry] = useState('')
@@ -324,15 +311,6 @@ export default function Jobs() {
   // Why the main list holds what it holds (issue #253): kept list, incomplete sources, carried,
   // switched-off and expired offers.
   const { data: listStatus } = useQuery({ queryKey: ['jobs-list-status'], queryFn: getListStatus })
-
-  // The outside-criteria lane shows only on the plain first page.
-  const plainFirstPage = !q && !trackedOnly && offset === 0
-  // Weak-evidence lane (ADR 0019 v5 AD-2b): collapsed, never notifies; empty while every check rejects.
-  const { data: outside } = useQuery({
-    queryKey: ['jobs-outside-criteria'],
-    queryFn: listOutsideCriteria,
-    enabled: plainFirstPage,
-  })
 
   const filterStyle: React.CSSProperties = {
     background: 'var(--color-surface)',
@@ -483,28 +461,6 @@ export default function Jobs() {
 
       {isLoading && <LoadingState compact />}
       {error && <div style={{ color: 'var(--color-error)' }}>{t('jobs.loadError')}</div>}
-
-      {plainFirstPage && outside && outside.length > 0 && (
-        <details data-testid="outside-criteria" style={{ marginBottom: '1.25rem' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>{t('outsideCriteria.title', { count: outside.length })}</summary>
-          <p style={{ fontSize: '0.82rem', color: 'var(--color-muted)', margin: '0.4rem 0 0.6rem' }}>{t('outsideCriteria.hint')}</p>
-          {outside.map(job => (
-            <div key={job.id}>
-              <p style={{ fontSize: '0.82rem', margin: '0 0 0.25rem' }} data-testid="outside-criteria-misses">
-                {t('outsideCriteria.misses', {
-                  criteria: (job.score?.weak_flags ?? []).map(f => missedCriterion(t, f.code)).join(', ') || t('outsideCriteria.other'),
-                })}
-              </p>
-              <JobCard
-                job={job}
-                targetSkills={targetSkills}
-                locationPreferences={locationPreferences}
-                departmentNames={departmentNames}
-              />
-            </div>
-          ))}
-        </details>
-      )}
 
       {jobs && jobs.length === 0 && (
         <EmptyState message={emptyMessage} />

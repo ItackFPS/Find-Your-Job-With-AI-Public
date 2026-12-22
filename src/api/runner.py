@@ -174,8 +174,7 @@ class PipelineRunner:
                     "deterministic_score": rec.deterministic_score,
                     "semantic_score": rec.semantic_score,
                     "final_score": rec.final_score,
-                    "score_breakdown": ({**rec.factors, "weak_flags": rec.weak_flags, "weak_penalty": rec.weak_penalty}
-                                        if rec.weak_flags else rec.factors),
+                    "score_breakdown": rec.factors,
                 }
                 for rec in result.scored_jobs
             ]

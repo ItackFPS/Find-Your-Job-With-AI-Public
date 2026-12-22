@@ -321,9 +321,8 @@ def _build_score_breakdown_out(score_row: dict | None) -> ScoreBreakdownOut | No
         deterministic_score=score_row.get("deterministic_score"),
         semantic_score=score_row.get("semantic_score"),
         final_score=final_score,
+        # Scores stored before the weak-evidence mode was removed may still hold its two keys.
         factors={k: v for k, v in breakdown.items() if k not in ("weak_flags", "weak_penalty")},
-        weak_flags=breakdown.get("weak_flags") or [],
-        weak_penalty=breakdown.get("weak_penalty") or 0.0,
         run_id=score_row.get("run_id"),
         score_100=score_100,
         tier=score_to_tier(score_100) if score_100 is not None else None,

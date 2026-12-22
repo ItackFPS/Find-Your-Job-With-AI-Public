@@ -24,7 +24,7 @@ is the source of truth and the ADR must be updated or superseded.
 | [0014](0014-learning-planes-and-invariants.md) | ~~Learning is split into four planes (personal, engine, market, operational) bound by shared invariants~~ (abandoned: planes removed, 2026-12-21) |
 | [0015](0015-privacy-retention-and-erasure.md) | Personal data has four in-app actions; erasure is a resumable job verified before success (supersedes 0009's owner-side erasure) (amended: one privacy action left, 2026-12-21) |
 | [0016](0016-signal-capture-and-delivery.md) | ~~Only visible exposure is logged; durable actions go through an acknowledged, ordered outbox~~ (abandoned: code removed, 2026-12-21) |
-| [0017](0017-validity-constraints-and-hiding.md) | Offer validity is operational; only strong user constraints reject; weak ones rank; Hide is list management (amended: Hide removed, 2026-12-21) |
+| [0017](0017-validity-constraints-and-hiding.md) | Offer validity is operational; only strong user constraints reject; weak ones rank; Hide is list management (amended: Hide and the rank mode removed, 2026-12-21) |
 | [0018](0018-personal-preference-model.md) | Personal preferences are a bounded Bayesian model that only reorders accepted offers (superseded by 0034) |
 | [0019](0019-shadow-evaluation-and-health-monitor.md) | Personal ranking activates only on positive shadow evidence and pauses itself more easily than it activates (superseded by 0034) |
 | [0020](0020-two-promotion-regimes.md) | ~~Personal learning updates itself within bounds; global strategy changes still need the lab (amends 0011)~~ (abandoned: code removed, 2026-12-21) |
@@ -33,7 +33,7 @@ is the source of truth and the ADR must be updated or superseded.
 | [0023](0023-occupation-model.md) | Offers get a ROME occupation (structured first, then a calibrated per-code classifier); similarity, transferable skills and feasibility stay separate |
 | [0024](0024-market-plane-and-salary-comparability.md) | ~~Market figures describe the collected sample with their coverage; salaries compare only inside one comparability class~~ (abandoned: out of scope, 2026-12-21) |
 | [0025](0025-self-monitoring.md) | ~~The application monitors its own pipeline with detectors and alerts; it never modifies itself silently~~ (abandoned: code removed, 2026-12-21) |
-| [0026](0026-home-lanes.md) | Home shows three labelled lanes; exploration and outside-criteria offers are capped and explained |
+| [0026](0026-home-lanes.md) | ~~Home shows three labelled lanes; exploration and outside-criteria offers are capped and explained~~ (abandoned: strict filters, 2026-12-21) |
 | [0027](0027-roadmap-rescope.md) | ~~The learning stages L1–L9 replace Phase 4 and run before the remaining P3, P5–P7 work; P7 gains learning gates~~ (superseded by docs/vision.md, 2026-12-21) |
 | [0028](0028-release-2.0-before-occupation-layers.md) | ~~2.0 ships after P3, minimum P6 and P7; L6–L8 move to 2.x; a temporary multi-profile gate covers 2.0~~ (superseded by docs/vision.md, 2026-12-21) |
 | [0029](0029-profession-agnostic-discovery.md) | Discovery, filtering and scoring assume no profession; line-of-work vocabulary lives in presets (amends 0028's IT scope) |

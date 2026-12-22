@@ -274,15 +274,6 @@ def _listed_jobs(
         run_job_ids: list[str] | None = None
         if latest_run_id:
             run_job_ids = rs.get_job_ids_for_run(latest_run_id)
-            if not q and not personal_view:
-                # Weak-evidence offers (ADR 0019 v5 AD-2b) never enter the main list: the best of
-                # them have their own collapsed lane (/outside-criteria), the rest stays unshown.
-                from src.pipeline.lanes import has_weak_flags
-
-                weak_ids = {r["job_id"] for r in rs.get_jobs_for_run(latest_run_id, limit=-1)
-                            if has_weak_flags(r.get("score_breakdown"))}
-                if weak_ids:
-                    run_job_ids = [j for j in run_job_ids if j not in weak_ids]
             # A source turned back on since the visible run shows its offers at once (#253): the
             # run did not evaluate them because the source was off, so they are restored from
             # their last completed score until the next run evaluates them again.
@@ -407,43 +398,6 @@ def _listed_jobs(
         rs.close()
 
 
-@router.get("/outside-criteria", response_model=list[JobDetailOut])
-def list_outside_criteria(request: Request) -> list[JobDetailOut]:
-    """The "outside your criteria" lane of the latest completed run (ADR 0019 v5 AD-2b; L5.3).
-
-    Offers that reached scoring with a WEAK hard-filter flag, final score and domain relevance
-    above the lane floors, best first, at most ``outside_lane_size``. Each carries its
-    ``score.weak_flags`` (the criterion it misses). Empty while every
-    check is in ``reject`` mode."""
-    from src.pipeline.lanes import OUTSIDE, assign_lanes, load_lane_params
-
-    s, rs = _get_storages(request)
-    try:
-        latest_run = rs.get_latest_visible_run()
-        if not latest_run:
-            return []
-        rows = rs.get_jobs_for_run(latest_run["id"], limit=-1)        # -1: every row of the run
-        config_dir = Path(getattr(request.app.state, "config_dir", "config"))
-        lanes = assign_lanes(((r["job_id"], float(r.get("final_score") or 0.0), r.get("score_breakdown"))
-                              for r in rows), load_lane_params(config_dir / "scoring.yaml"))
-        off = _switched_off_ids(request, s)
-        score = {r["job_id"]: float(r.get("final_score") or 0.0) for r in rows}
-        ids = sorted((j for j, lane in lanes.items() if lane == OUTSIDE and j not in off),
-                     key=lambda j: (-score[j], j))
-        scores_by_id = rs.get_scores_for_list(ids, latest_run["id"]) if ids else {}
-        jobs_by_id = s.get_jobs_by_ids(ids) if ids else {}
-        result: list[JobDetailOut] = []
-        for job_id in ids:
-            job = jobs_by_id.get(job_id)
-            if job is None:
-                continue
-            result.append(_job_to_job_detail_out(job, scores_by_id.get(job_id)))
-        return result
-    finally:
-        s.close()
-        rs.close()
-
-
 class JobCountOut(BaseModel):
     count: int
 
@@ -533,7 +487,6 @@ class ListStatusOut(BaseModel):
     # the next run evaluates them again.
     restored_by_source: dict[str, int] = {}
     listed: int = 0
-    outside_criteria: int = 0
     source_off: dict[str, int] = {}
     expired: dict[str, int] = {}
 
@@ -542,10 +495,8 @@ class ListStatusOut(BaseModel):
 def list_status(request: Request) -> ListStatusOut:
     """What the main list holds and what it leaves out, by reason: the run it shows, whether the
     latest run kept the previous list, incomplete sources, carried offers, and the offers left out
-    because they are in the outside-criteria lane, their source is off, or they expired. Every
-    number is a count over stored data; nothing here filters."""
-    from src.pipeline.lanes import has_weak_flags
-
+    because their source is off or they expired. Every number is a count over stored data; nothing
+    here filters."""
     s, rs = _get_storages(request)
     try:
         visible = rs.get_latest_visible_run()
@@ -575,8 +526,6 @@ def list_status(request: Request) -> ListStatusOut:
                         f"SELECT source, COUNT(*) FROM jobs WHERE id IN ({','.join('?' * len(restored))}) "
                         "GROUP BY source", restored):
                     out.restored_by_source[source] = int(n)
-            out.outside_criteria = sum(1 for r in rs.get_jobs_for_run(visible["id"], limit=-1)
-                                       if has_weak_flags(r.get("score_breakdown")))
         if off_sources:
             marks = ",".join("?" * len(off_sources))
             for source, job_id in conn.execute(
@@ -913,9 +862,7 @@ def _restored_ids(storage: Storage, rs: RunStorage, run: dict[str, Any], run_ids
                   off_now: set[str]) -> list[str]:
     """Offers of a source that was off when ``run`` ran (``stats.sources_off``) and is on now:
     active, scored in an earlier completed run, not in ``run_ids``, not an exact duplicate (same
-    content hash) of an offer of the run, and with no weak-evidence flag. Best score first."""
-    from src.pipeline.lanes import has_weak_flags
-
+    content hash) of an offer of the run. Best score first."""
     back_on = set((run.get("stats") or {}).get("sources_off") or []) - off_now
     if not back_on:
         return []
@@ -931,8 +878,7 @@ def _restored_ids(storage: Storage, rs: RunStorage, run: dict[str, Any], run_ids
     # (the profile changed since) wins over an older score.
     rejected_at = _latest_rejection_times(rs, [j for j in candidates if j in scores])
     kept = [j for j in candidates if j in scores
-            and str(scores[j].get("run_started_at") or "") > rejected_at.get(j, "")
-            and not has_weak_flags(scores[j].get("score_breakdown"))]
+            and str(scores[j].get("run_started_at") or "") > rejected_at.get(j, "")]
     return sorted(kept, key=lambda j: (-float(scores[j].get("final_score") or 0.0), j))
 
 

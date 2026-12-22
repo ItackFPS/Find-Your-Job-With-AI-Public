@@ -51,11 +51,6 @@ class ScoredJobRecord:
     semantic_score: float
     factors: dict[str, float]
     personalization_adjustment: float
-    # WEAK hard-filter violations that ranked instead of rejecting (ADR 0019 v5 AD-2b, stage L5.2).
-    weak_flags: list[dict[str, Any]] = field(default_factory=list)
-    weak_penalty: float = 0.0
-    # Lane (stage L5.3, src/pipeline/lanes.py): main | outside_criteria | below_threshold.
-    lane: str = "main"
 
 
 @dataclass
@@ -260,7 +255,6 @@ def run_pipeline(
         build_scoring_config,
         load_scoring_config,
         score_jobs_with_breakdown,
-        weak_evidence_penalty,
     )
     from src.pipeline.semantic_matching import (
         apply_semantic_matching,
@@ -698,9 +692,6 @@ def run_pipeline(
         # =================================================================
         _t_filter = time.perf_counter()
         rejection_records: list[RejectionRecord] = []
-        # ADR 0019 v5 AD-2b (L5.2): WEAK violations that ranked (empty while every check rejects).
-        weak_flags_by_job: dict[str, list[Any]] = {}
-        weak_penalties: dict[str, float] = {}
         profile = None
         engine_cfg: dict[str, Any] = {}
 
@@ -718,7 +709,6 @@ def run_pipeline(
             _filter_reporter = _stage_reporter(progress_callback, stats, "filter", len(deduped_jobs))
             filtered_jobs, rejection_reasons = filter_jobs(
                 deduped_jobs, filters_config, progress_callback=lambda p, _t: _filter_reporter(p),
-                weak_flags=weak_flags_by_job,
             )
             stats.hard_filter_passed = len(filtered_jobs)
 
@@ -919,11 +909,9 @@ def run_pipeline(
             if profile is not None:
                 scoring_config = build_scoring_config(scoring_config, profile, engine_cfg)
             _score_reporter = _stage_reporter(progress_callback, stats, "score", len(filtered_jobs))
-            weak_penalties = {jid: weak_evidence_penalty([f.severity for f in flags], scoring_config)
-                              for jid, flags in weak_flags_by_job.items()}
             scored_with_breakdown = score_jobs_with_breakdown(
                 filtered_jobs, scoring_config, gate_results=gate_results,
-                progress_callback=lambda p, _t: _score_reporter(p), weak_penalties=weak_penalties,
+                progress_callback=lambda p, _t: _score_reporter(p),
             )
         else:
             logger.warning("Scoring config not found, using default score 0.5")
@@ -1119,17 +1107,7 @@ def run_pipeline(
                 semantic_score=sem_scores_by_job.get(job.id, 0.0),
                 factors=breakdown_by_job.get(job.id, {}),
                 personalization_adjustment=0.0,
-                weak_flags=[f.as_dict() for f in weak_flags_by_job.get(job.id, [])],
-                weak_penalty=weak_penalties.get(job.id, 0.0),
             ))
-
-        if weak_flags_by_job:
-            from src.pipeline.lanes import assign_lanes, load_lane_params
-
-            lanes = assign_lanes(((r.job_id, r.final_score, {**r.factors, "weak_flags": r.weak_flags})
-                                  for r in scored_job_records), load_lane_params(scoring_path))
-            for r in scored_job_records:
-                r.lane = lanes.get(r.job_id, "main")
         _t_post = time.perf_counter()
 
         # Expiry (issue #86): every offer collected this run stays active (an offer that

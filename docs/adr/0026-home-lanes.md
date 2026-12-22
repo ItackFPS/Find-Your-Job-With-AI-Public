@@ -1,6 +1,10 @@
 # 0026 — Home shows three labelled lanes; exploration and "outside criteria" offers are capped and explained
 
-Status: accepted (2026-11-05). Partly implemented: the main list, the outside-criteria lane and
+**Status: abandoned (2026-12-21).** The owner wants strict filters: an offer outside the profile's
+criteria is never shown ([docs/vision.md](../vision.md)). The outside-criteria lane, `src/pipeline/lanes.py`
+and the weak-evidence rank mode were removed; Découverte had gone with ADR 0034. Kept for history.
+
+Earlier status: accepted (2026-11-05). Partly implemented: the main list, the outside-criteria lane and
 Découverte (`src/pipeline/lanes.py`, Jobs page). Not implemented: "Reconversion possible" and "À vous
 de juger". Source: `docs/design/learning-architecture-decisions.md` §4.11 (AD-11),
 with the v1 proposal's AD-11.

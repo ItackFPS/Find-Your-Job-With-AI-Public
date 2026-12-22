@@ -73,7 +73,6 @@ export interface ListStatus {
   // Offers of a source turned back on since the last search, shown until the next one evaluates them.
   restored_by_source?: Record<string, number>
   listed: number
-  outside_criteria: number
   source_off: Record<string, number>
   expired: Record<string, number>
 }
@@ -193,8 +192,6 @@ export const listJobs = (params?: {
   limit?: number
   offset?: number
 }) => api.get<Job[]>('/jobs', { params }).then(r => r.data)
-
-export const listOutsideCriteria = () => api.get<Job[]>('/jobs/outside-criteria').then(r => r.data)
 
 // The user reports an offer as no longer available, or available after all (issue #86).
 export const setJobAvailability = (id: string, available: boolean) =>
