@@ -751,8 +751,12 @@ _NOT_HELD_BY_CANDIDATE = re.compile(
     r"[eé]quipe|encadr|[eé]tudiant|alternant|apprenti|pr[eé]par|\bnos\b|\bnotre\b", re.I)
 # Another way in than the diploma, or a list of accepted situations.
 _OTHER_WAY_IN = re.compile(
-    r"\b(?:ou|sinon|or)\s+(?:(?:une?|d['’]une|votre|par)\s+)?"
+    r"\b(?:ou|sinon|or)\s+(?:"
+    r"(?:(?:disposant|justifiant|b[eé]n[eé]ficiant)\s+)?(?:(?:une?|d['’]une|votre|par)\s+)?"
     r"(?:(?:solide|premi[eè]re|longue|forte|bonne|equivalent)\s+)?exp[eé]rience"
+    r"|(?:(?:plus\s+de|au\s+moins)\s+)?\w+\s+(?:ans|ann[eé]es)\s+d['’]?\s?exp[eé]rience"
+    r"|(?:vous\s+avez\s+)?(?:un\s+)?parcours\s+[eé]quivalent"
+    r"|[^.,;!?\n•]{0,30}\bacquis[^.,;!?\n•]{0,15}\bexp[eé]rience)"
     r"|autodidacte|\ben\s+cours\b", re.I)
 
 
