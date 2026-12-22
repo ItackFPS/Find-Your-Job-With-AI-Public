@@ -17,7 +17,8 @@ uncertainty never rejects):
   beyond ``max_distance_km``, and only when the user ticked ``strict_distance``.
   The place must be an exactly resolved commune (a homonym picked as "likely" is not),
   and each end known only at département precision (offer or home) widens the margin by
-  ``DEPARTMENT_MARGIN_KM``. Unknown places are never excluded.
+  ``DEPARTMENT_MARGIN_KM``. A place known only as a region is excluded when even its
+  nearest département is beyond the radius with that margin. Unknown places never are.
 * ``remote_policy``: an offer that is actually remote and states explicitly that it is
   restricted to residents/authorised workers of areas that are ALL outside France and the
   EU ("must reside in the US"). Never when any area named is France or the EU, never on
@@ -49,7 +50,17 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
 
-from src.geo.places import COMMUNE, COUNTRY, DEPARTMENT, REGION, Place, department_place, distance_km, resolve_place
+from src.geo.places import (
+    COMMUNE,
+    COUNTRY,
+    DEPARTMENT,
+    REGION,
+    Place,
+    department_place,
+    distance_km,
+    region_departments,
+    resolve_place,
+)
 from src.geo.remote import (
     HYBRID,
     ONSITE,
@@ -177,13 +188,23 @@ def assess(job: Any, cfg: dict[str, Any]) -> LocationAssessment:
     return LocationAssessment(place, road_km, within, remote, accepted, round(score, 6), proximity)
 
 
+def _nearest_department_km(place: Place, home: dict[str, Any]) -> float | None:
+    """Road distance from home to the centre of the region's nearest département."""
+    return min((distance_km((home["lat"], home["lon"]), (d.lat, d.lon)) * ROAD_FACTOR
+                for d in region_departments(place.region or "") if d.lat is not None and d.lon is not None),
+               default=None)
+
+
 def strict_distance_exclusion(a: LocationAssessment, cfg: dict[str, Any]) -> bool:
     """True only for on-site or hybrid work beyond the radius with ``strict_distance`` ticked.
 
     Accepting hybrid work (``remote_policy.hybrid``) does not lift the radius: a hybrid offer
     still asks for office days at its place (owner decision 2026-12-22, strict location).
     """
-    if not cfg.get("strict_distance") or a.road_km is None or a.place is None:
+    if not cfg.get("strict_distance") or a.place is None:
+        return False
+    road_km = a.road_km if a.place.precision != REGION else _nearest_department_km(a.place, cfg["home"])
+    if road_km is None:
         return False
     no_remote_signal = a.remote.kind == UNKNOWN and a.remote.evidence is None
     if a.remote.kind not in (ONSITE, HYBRID) and not no_remote_signal:
@@ -191,10 +212,10 @@ def strict_distance_exclusion(a: LocationAssessment, cfg: dict[str, Any]) -> boo
     if a.place.precision == COMMUNE and a.place.confidence != "exact":
         return False  # a homonym chosen as "likely" is a guess: never a reason to reject
     radius = float(cfg["max_distance_km"])
-    margin = DEPARTMENT_MARGIN_KM if a.place.precision == DEPARTMENT else 0.0
+    margin = DEPARTMENT_MARGIN_KM if a.place.precision in (DEPARTMENT, REGION) else 0.0
     if cfg["home"].get("precision") == "department":
         margin += DEPARTMENT_MARGIN_KM
-    return a.road_km - margin > radius
+    return road_km - margin > radius
 
 
 _FRENCH_REMOTE_MARKER_RE = re.compile(

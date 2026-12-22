@@ -183,6 +183,12 @@ def department_place(code: str) -> Place | None:
     return Place(idx.dept_name[code], DEPARTMENT, centre[0], centre[1], code, idx.dept_region.get(code))
 
 
+def region_departments(region: str) -> list[Place]:
+    """The départements of a region (INSEE code), each at its centre."""
+    codes = [code for code, r in _idx().dept_region.items() if r == region]
+    return [p for code in codes if (p := department_place(code)) is not None]
+
+
 def _region_code(part: str) -> str | None:
     n = normalize(part)
     for code, name in REGIONS.items():

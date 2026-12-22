@@ -2,7 +2,9 @@
 
 **Status: amended (2026-12-22).** The radius applies to hybrid offers too: accepting hybrid
 work no longer lets a hybrid office beyond `max_distance_km` through, since it still asks for
-office days there (owner rule: strict location, [docs/vision.md](../vision.md)).
+office days there (owner rule: strict location, [docs/vision.md](../vision.md)). A place known
+only as a region is rejected too when its nearest département is beyond the radius with the
+60 km margin ("Île-de-France" from Toulon); before, a region was treated as unknown.
 
 When the profile has `geography.home`, location is no longer an ordered list of
 départements (ADR 0005) but a home place, a maximum distance, a `strict_distance`
