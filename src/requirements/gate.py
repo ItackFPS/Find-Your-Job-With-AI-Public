@@ -97,8 +97,10 @@ def effective_experience(
 
     The text extractor's requirement and the source's typed experience field
     (src/requirements/structured.py) are combined: the field alone is used
-    as a mandatory requirement when it states a duration; when both exist and fall in different
-    D12 bands the data is contradictory, and no requirement is applied (never rejects).
+    as a mandatory requirement when it states a duration. When both exist and fall in different
+    D12 bands, a mandatory requirement in the text wins: the employer wrote it, while the
+    field is often left at its default « Débutant accepté » (owner decision 2026-12-22).
+    Otherwise the data is contradictory, and no requirement is applied (never rejects).
     """
     import math
 
@@ -122,6 +124,8 @@ def effective_experience(
     if text is None or user_max is None:
         return structured, None
     if _experience_band(text.min_years, user_max) != _experience_band(structured.min_years, user_max):
+        if text.importance == Importance.MANDATORY:
+            return text, None
         return None, (
             f"Experience: the offer's field says “{structured.raw_text}”, its text says "
             f"{text.min_years} years — contradictory, not rejected, check the offer."

@@ -1,7 +1,8 @@
 """France Travail's typed experience field in the requirements gate (Phase B B6-A, owner decision D12).
 
 With max_years = M: more than M + 1 years required → excluded; more than M and up to M + 1 →
-kept with a lower score; M or less → normal. Missing, malformed or contradictory data never rejects.
+kept with a lower score; M or less → normal. Missing, malformed or contradictory data never rejects,
+except that a mandatory requirement in the text wins over a field that disagrees (2026-12-22).
 """
 
 from __future__ import annotations
@@ -68,8 +69,21 @@ def test_missing_or_malformed_fields_never_reject(raw: object) -> None:
     assert passed and result.experience_penalty == 0
 
 
-def test_text_and_field_that_disagree_are_contradictory_and_never_reject() -> None:
+def test_a_mandatory_text_requirement_wins_over_a_field_that_disagrees() -> None:
     passed, result = _run(_Job(_ft("D", "Débutant accepté")), text="5 ans d'expérience exigés.")
+    assert not passed
+    reason = next(r for r in result.reasons if r.type == "experience")
+    assert reason.evidence_source.value == "heuristic" and "5" in reason.requirement
+    assert not any("contradictory" in f for f in result.flags)
+
+
+def test_a_mandatory_text_within_the_max_wins_over_a_higher_field() -> None:
+    passed, result = _run(_Job(_ft("E", "5 An(s)")), text="1 an d'expérience minimum exigé.")
+    assert passed and result.experience_penalty == 0 and result.min_experience_years == 1
+
+
+def test_a_wished_text_and_a_field_that_disagree_are_contradictory_and_never_reject() -> None:
+    passed, result = _run(_Job(_ft("D", "Débutant accepté")), text="Idéalement 5 ans d'expérience.")
     assert passed and result.experience_penalty == 0 and result.min_experience_years is None
     assert result.states["experience"] == ConstraintState.UNKNOWN
     assert any("contradictory" in f for f in result.flags)
