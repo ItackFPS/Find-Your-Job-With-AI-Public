@@ -368,10 +368,11 @@ class TestGateJobsIntegration:
 
 class TestEducationWordingSemantics:
     """ADR 0004: a level with no qualifier above the profile ceiling is not
-    known to be required — PASS_WITH_UNCERTAINTY, never a reject or penalty.
+    known to be required — PASS_WITH_UNCERTAINTY, never a reject or penalty,
+    unless it is stated as the expected profile (owner decision 2026-12-22).
     A rejection message says why the level counts as required."""
 
-    def test_unqualified_master_under_profil_recherche_is_uncertain_pass(self):
+    def test_unqualified_master_under_profil_recherche_is_the_expected_profile(self):
         # Real offer wording (Reply, 2026-10 end-to-end run).
         text = (
             "**Profil recherché** \n\n"
@@ -382,9 +383,9 @@ class TestEducationWordingSemantics:
         assert edu is not None and edu.level_bac_plus == 5
         assert edu.importance == Importance.UNKNOWN
         result = _gate(user_max_edu=2).check(JobRequirements(education=edu))
-        assert result.passes
-        assert result.uncertainty
-        assert result.states["education"] == ConstraintState.UNKNOWN
+        assert not result.passes
+        assert result.states["education"] == ConstraintState.VIOLATED
+        assert "expected profile" in result.reasons[0].message
 
     def test_unqualified_level_within_ceiling_is_satisfied(self):
         edu = EducationRequirement(level_bac_plus=2, level_label="BTS", importance=Importance.UNKNOWN)

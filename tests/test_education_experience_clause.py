@@ -25,20 +25,21 @@ def _education_gate_passes(description: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    "text",
+    "text, passes",
     [
-        "Votre profil : Issu(e) d'une formation supérieure (école d'ingénieurs ou université), "
-        "vous justifiez d'au moins 3 ans d'expérience en qualité.",
-        "Bac+5 en informatique, vous justifiez de 5 ans d'expérience minimum.",
-        "Diplôme d'ingénieur ; 2 années d'expérience souhaitée.",
-        "Master in Computer Science, at least 4 years of experience required.",
+        # Rejected as the stated profile (owner decision 2026-12-22), not because of "au moins".
+        ("Votre profil : Issu(e) d'une formation supérieure (école d'ingénieurs ou université), "
+         "vous justifiez d'au moins 3 ans d'expérience en qualité.", False),
+        ("Bac+5 en informatique, vous justifiez de 5 ans d'expérience minimum.", True),
+        ("Diplôme d'ingénieur ; 2 années d'expérience souhaitée.", True),
+        ("Master in Computer Science, at least 4 years of experience required.", True),
     ],
 )
-def test_experience_qualifier_is_not_attributed_to_the_degree(text):
+def test_experience_qualifier_is_not_attributed_to_the_degree(text, passes):
     edu = extract_education(text)
     assert edu is not None
     assert edu.importance == Importance.UNKNOWN, edu
-    assert _education_gate_passes(text)
+    assert _education_gate_passes(text) is passes
 
 
 @pytest.mark.parametrize(

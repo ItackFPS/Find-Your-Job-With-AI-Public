@@ -170,10 +170,11 @@ class TestAmbiguousCasesNotHardRejected:
     """Genuinely UNKNOWN-importance education mentions (no explicit mandatory
     or preferred qualifier) get 20% soft penalty but must not hard-reject."""
 
-    def test_de_formation_bac5_passes(self):
+    def test_de_formation_bac5_is_the_expected_profile(self):
+        # Owner decision 2026-12-22: a level stated as the expected profile is a requirement.
         desc = "De formation Bac+5 en informatique, vous avez une solide expérience."
         result = _extract_and_gate("Développeur", desc)
-        assert result.passes, "'de formation Bac+5' alone must not hard-reject"
+        assert not result.passes
 
     def test_equipe_accueille_etudiants_passes(self):
         desc = "Notre équipe accueille également des étudiants Bac+5 pour des projets."

@@ -734,6 +734,58 @@ def _merge_held_ranges(
         del cues[i]
 
 
+# A diploma stated as the expected profile without a qualifier (owner decision 2026-12-22):
+# the candidate is described as holding it ("De formation Bac+5", "Vous êtes diplômé d'un
+# Master"), or it stands under a profile heading ("Profil recherché : Bac+5").
+_HOLDING_CUE = re.compile(
+    r"(?:(?<!centre )(?<!centres )(?<!organisme )(?<!programme )(?<!parcours )(?<!offre )"
+    r"de\s+formation\b|dipl[oô]m[eé]|\bissue?\b|\btitulaire\b"
+    r"|\b(?:vous\s+(?:avez|poss[eé]dez|disposez|justifiez)|tu\s+(?:as|poss[eè]des))\b)"
+    r"[^.;!?\n•]{0,60}$", re.I)
+_PROFILE_HEADING = re.compile(
+    r"(?:profil(?:\s+(?:recherch[eé]|attendu|suivant))?|qualifications?|pr[eé]-?requis)"
+    r"[\s*_#]*(?:[:!?>\n→-]|$)", re.I)
+_PROFILE_HEADING_CHARS = 120
+# The sentence talks about other people, or about a diploma still being prepared.
+_NOT_HELD_BY_CANDIDATE = re.compile(
+    r"[eé]quipe|encadr|[eé]tudiant|alternant|apprenti|pr[eé]par|\bnos\b|\bnotre\b", re.I)
+# Another way in than the diploma, or a list of accepted situations.
+_OTHER_WAY_IN = re.compile(
+    r"\b(?:ou|sinon|or)\s+(?:(?:une?|d['’]une|votre|par)\s+)?"
+    r"(?:(?:solide|premi[eè]re|longue|forte|bonne|equivalent)\s+)?exp[eé]rience"
+    r"|autodidacte|\ben\s+cours\b", re.I)
+
+
+def _is_stated_profile(text: str, start: int, end: int) -> bool:
+    """True when the unqualified mention at ``start:end`` describes the expected candidate."""
+    sentence_start = max((m.end() for m in _SENTENCE_END.finditer(text, 0, start)), default=0)
+    sentence_end = _SENTENCE_END.search(text, end)
+    before = text[sentence_start:start]
+    after = text[end:sentence_end.start() if sentence_end else len(text)]
+    if _NOT_HELD_BY_CANDIDATE.search(before) or _OTHER_WAY_IN.search(before + " " + after):
+        return False
+    return bool(
+        _HOLDING_CUE.search(before)
+        or _PROFILE_HEADING.search(text[max(0, start - _PROFILE_HEADING_CHARS):start])
+    )
+
+
+def _stated_profile_level(text: str, found: list[EducationRequirement]) -> int | None:
+    """The lowest held level mentioned, when at least one is stated as the expected profile.
+
+    The lowest, not the stated one: a posting that also names a lower diploma may accept it,
+    and a doubt never rejects.
+    """
+    held = [r for r in found if r.kind == EducationKind.HELD and r.span is not None]
+    if not any(
+        r.importance == Importance.UNKNOWN and r.span is not None
+        and _is_stated_profile(text, r.span.start, r.span.end)
+        for r in held
+    ):
+        return None
+    return min(r.level_bac_plus for r in held)
+
+
 def extract_education(text: str) -> EducationRequirement | None:
     """Extract the highest explicitly stated education requirement from *text*.
 
@@ -808,6 +860,11 @@ def extract_education(text: str) -> EducationRequirement | None:
         return None
 
     _merge_held_ranges(text, found, cues)
+
+    stated_level = _stated_profile_level(text, found)
+    for r in found:
+        if r.kind == EducationKind.HELD:
+            r.stated_profile_level = stated_level
 
     # Held requirements with an explicit qualifier win, enforceable ones
     # first: 1. the HIGHEST mandatory level, 2. highest preferred stating the
