@@ -80,7 +80,9 @@ def test_no_target_is_not_a_conflict():
     "Ingénieur Système Windows Expérimenté - H/F", "Lead Developer React", "Tech Lead Backend",
     "Team Leader support informatique (F/H)", "Leader Technique Cybersécurité", "Head of Data",
     "Responsable informatique", "Responsable adjoint du support", "Manager Adjoint(e) Cybersécurité",
-    "Chef de projet digital", "Principal Software Engineer", "Staff Engineer Platform",
+    "Chef de projet digital", "Chef/fe de Projet - Cybersécurité", "Chef(fe) de projet technique",
+    "Cheffe de projet SI", "Responsables de la Sécurité Opérationnelle", "Directeur·rice informatique",
+    "Principal Software Engineer", "Staff Engineer Platform",
     "Directeur technique", "CTO startup",
 ])
 def test_a_title_above_the_targets_rejects(title):
@@ -95,6 +97,7 @@ def test_a_title_above_the_targets_rejects(title):
     ("Data Scientist Senior", 0),
     ("IA & SI - Consultant-e Junior - CTO Advisory", None),        # the title names a fitting level too
     ("Technicien confirmé/Admin junior (H/F)", None),
+    ("Assistant(e) chef(fe) de projet", None),
     ("Assistant / Assistante chef de projet informatique (H/F)", None),   # helps the role
     ("Assistant(e) Responsable Informatique (H/F)", None),
     ("Adjoint(e) au responsable technique (H/F)", None),
