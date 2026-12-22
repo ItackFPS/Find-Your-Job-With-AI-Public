@@ -47,6 +47,7 @@ import httpx
 from bs4 import BeautifulSoup
 
 from src.collectors.base import BaseCollector, CollectorResult, RatePolicy, RecordedFixture
+from src.collectors.france_travail import offer_countries
 from src.collectors.robots import RobotsRule, parse_robots, robots_allows, rules_from_response
 
 __all__ = ["FranceTravailWebCollector", "RobotsRule", "parse_listing", "parse_robots", "robots_allows"]
@@ -153,7 +154,7 @@ def parse_listing(html: str, now: datetime | None = None) -> list[dict[str, Any]
             "title": title_el.get_text(" ", strip=True),
             "company": company,
             "location": location,
-            "countries": ["France"],
+            "countries": offer_countries(location),
             "department_code": dept.group(1).upper() if dept else None,
             "description": " ".join((desc_el.get_text(" ", strip=True) if desc_el else "").split()),
             "type": contract,
