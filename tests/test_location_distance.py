@@ -127,7 +127,11 @@ def test_remote_kinds_score_per_policy():
     (True, dict(location="69 - Lyon", work_mode="hybrid"), True),               # hybrid field, beyond 60 km
     (True, dict(location="83 - Hyères", work_mode="hybrid"), False),            # hybrid inside the radius
     (True, dict(location="Somewhere unknown"), False),                         # unknown place: never excluded
-    (True, dict(location="Auvergne-Rhône-Alpes"), False),                      # region only: distance unknown
+    (True, dict(location="Provence-Alpes-Côte d'Azur"), False),                # home region: may be close
+    (True, dict(location="Île-de-France"), True),                              # whole region beyond the radius
+    (True, dict(location="Auvergne-Rhône-Alpes"), True),
+    (True, dict(location="Île-de-France", remote=True, work_mode="remote"), False),   # remote
+    (True, dict(location="France"), False),                                    # country only: unknown
     (True, dict(location="France", remote=True, work_mode="remote"), False),   # remote
 ])
 def test_strict_distance_is_the_only_distance_exclusion(strict, fields, excluded):
