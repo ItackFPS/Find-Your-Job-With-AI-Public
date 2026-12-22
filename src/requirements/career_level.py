@@ -2,7 +2,7 @@
 
 Job side, four kinds of signal, each giving a career rank (``src.models.levels.CAREER_RANK``):
 
-* ``title`` — a seniority word in the title (weight 1, weak evidence). The vocabulary is
+* ``title`` — a seniority word in the title (weight 1). The vocabulary is
   ``config/filters.yaml`` ``seniority_exclusions`` (the v1 keyword sets) plus a few
   entry-level words;
 * ``years`` — the stated minimum years of experience (weight 3 when mandatory, else 2);
@@ -12,10 +12,13 @@ Job side, four kinds of signal, each giving a career rank (``src.models.levels.C
 Against the candidate's target levels (the highest target, one more with ``stretch``):
 
 * SATISFIED — no signal above the targets;
-* VIOLATED (reject) — managing people conflicts, the conflicting weight reaches 3 (so at
-  least one more signal conflicts), and no signal other than a title word fits the targets;
-* UNKNOWN (review) — anything else with a conflict. A title word alone, or a title that
-  disagrees with the stated years, is weak evidence: it never rejects (extends ADR 0004).
+* VIOLATED (reject) — either the title states a level above the targets ("Senior", "Lead",
+  "Responsable", "Chef de projet") and nothing in the offer fits them (owner decision
+  2026-12-22); or managing people conflicts, the conflicting weight reaches 3 (so at least
+  one more signal conflicts), and no signal other than a title word fits the targets;
+* UNKNOWN (review) — anything else with a conflict: a title that also names a fitting level
+  ("Consultant junior – CTO Advisory") or disagrees with fitting stated years, an assistant
+  to the role ("Assistant chef de projet"), or a company calling itself a "leader".
 
 Years above the candidate's maximum stay with the experience check (``max_years``); here
 they only weigh in. A level *below* the targets is not a conflict.
@@ -32,7 +35,7 @@ from typing import Any, Literal
 from src.models.levels import CAREER_LEVELS, CAREER_RANK, V1_EXCLUDED_TO_LEVEL
 from src.requirements.models import ConstraintState, ExperienceRequirement, Importance
 
-CAREER_RULE_VERSION = "career-level.v1"
+CAREER_RULE_VERSION = "career-level.v2"
 # Conflicting weight needed (with people management among it) to reject.
 REJECT_WEIGHT = 3
 
@@ -58,6 +61,11 @@ _PEOPLE_MANAGEMENT = re.compile(
     r"|people\s+management|line\s+management|direct\s+reports"
     r"|manag(?:e|ing)\s+(?:a|the)\s+team|lead(?:ing)?\s+a\s+team\s+of)",
 )
+
+# Words before the level word that make the job a helper to that role, not the role itself.
+_HELPER_TITLE = re.compile(r"(?<![a-z])(?:assistant|adjoint)")
+# "leader" alone is often the company's ("Leader IT innovant"); these forms name the job.
+_LEADER_JOB = re.compile(r"(?:team|technical|tech|design)\s+leader|leader\s+tech")
 
 _CONTRACT_WORDS: tuple[tuple[str, str], ...] = (
     ("internship", "internship"), ("stage", "internship"), ("intern", "internship"),
@@ -122,6 +130,7 @@ class LevelSignal:
     rank: int
     weight: int
     evidence: str
+    states_level: bool = False   # a title word that is the job's own level
 
 
 @dataclass
@@ -130,6 +139,14 @@ class CareerAssessment:
     signals: list[LevelSignal] = field(default_factory=list)
     conflicts: list[LevelSignal] = field(default_factory=list)
     message: str = ""
+
+
+def _title_states_level(title: str, word: str) -> bool:
+    """True when *word* is the level of the job itself (*title* is accent-stripped)."""
+    m = _word_re(word).search(title)
+    if m is None or _HELPER_TITLE.search(title[:m.start()]):
+        return False
+    return word != "leader" or _LEADER_JOB.search(title) is not None
 
 
 def job_level_signals(
@@ -148,7 +165,8 @@ def job_level_signals(
         rank = vocabulary[word]
         if rank not in seen_ranks and _has_word(t, word):
             seen_ranks.add(rank)
-            signals.append(LevelSignal("title", rank, 1, f"title says \"{word}\""))
+            signals.append(LevelSignal("title", rank, 1, f"title says \"{word}\"",
+                                       _title_states_level(t, word)))
     if experience is not None:
         weight = 3 if experience.importance == Importance.MANDATORY else 2
         signals.append(LevelSignal("years", years_to_rank(experience.min_years), weight,
@@ -175,7 +193,10 @@ def assess_career_level(signals: list[LevelSignal], max_rank: int | None) -> Car
     fits_beyond_title = [s for s in signals if s.rank <= max_rank and s.kind != "title"]
     manages_people = any(s.kind == "responsibilities" for s in conflicts)
     evidence = "; ".join(s.evidence for s in conflicts)
-    if manages_people and sum(s.weight for s in conflicts) >= REJECT_WEIGHT and not fits_beyond_title:
+    title_alone_rejects = any(s.states_level for s in conflicts) and len(conflicts) == len(signals)
+    if title_alone_rejects or (
+        manages_people and sum(s.weight for s in conflicts) >= REJECT_WEIGHT and not fits_beyond_title
+    ):
         return CareerAssessment(ConstraintState.VIOLATED, signals, conflicts,
                                 f"level above your targets: {evidence}")
     return CareerAssessment(ConstraintState.UNKNOWN, signals, conflicts,

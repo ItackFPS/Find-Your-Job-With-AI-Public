@@ -74,44 +74,49 @@ def test_no_target_is_not_a_conflict():
     assert _assess("Senior Engineer", max_rank=None).state == ConstraintState.SATISFIED
 
 
-# Benchmark (plan F5.2): a title word, alone or contradicted by the stated years, never rejects.
-TITLE_ONLY = [
-    ("Senior Data Engineer", "", None),
-    ("Développeur Sénior Python", "Rejoignez une équipe produit.", None),
-    ("Ingénieur DevOps confirmé", "", None),
-    ("Lead Developer React", "Vous travaillerez avec 5 développeurs.", None),
-    ("Tech Lead Backend", "", None),
-    ("Head of Data", "", None),
-    ("Responsable informatique", "", None),
-    ("Chef de projet digital", "", None),
-    ("Principal Software Engineer", "", None),
-    ("Staff Engineer Platform", "", None),
-    ("Directeur technique", "", None),
-    ("CTO startup", "", None),
-    ("Senior Engineer", "2 ans d'expérience minimum", 2),
-    ("Lead dev", "Débutant accepté, 1 an d'expérience", 1),
-    ("Data Scientist Senior", "Experience: 0-2 years", 0),
-]
+# Owner decision 2026-12-22: a title that states a level above the targets rejects by itself.
+@pytest.mark.parametrize("title", [
+    "Senior Data Engineer", "Développeur Sénior Python", "Ingénieur DevOps confirmé",
+    "Ingénieur Système Windows Expérimenté - H/F", "Lead Developer React", "Tech Lead Backend",
+    "Team Leader support informatique (F/H)", "Leader Technique Cybersécurité", "Head of Data",
+    "Responsable informatique", "Responsable adjoint du support", "Manager Adjoint(e) Cybersécurité",
+    "Chef de projet digital", "Principal Software Engineer", "Staff Engineer Platform",
+    "Directeur technique", "CTO startup",
+])
+def test_a_title_above_the_targets_rejects(title):
+    a = _assess(title, "Rejoignez une équipe produit.")
+    assert a.state == ConstraintState.VIOLATED, (title, a.message)
 
 
-@pytest.mark.parametrize("title,description,years", TITLE_ONLY)
-def test_title_only_conflicts_go_to_review_never_reject(title, description, years):
-    a = _assess(title, description, years=years)
+# A doubt keeps the offer, for review.
+@pytest.mark.parametrize("title,years", [
+    ("Senior Engineer", 2),                                        # the stated years fit
+    ("Lead dev", 1),
+    ("Data Scientist Senior", 0),
+    ("IA & SI - Consultant-e Junior - CTO Advisory", None),        # the title names a fitting level too
+    ("Technicien confirmé/Admin junior (H/F)", None),
+    ("Assistant / Assistante chef de projet informatique (H/F)", None),   # helps the role
+    ("Assistant(e) Responsable Informatique (H/F)", None),
+    ("Adjoint(e) au responsable technique (H/F)", None),
+    ("Ingénieur Support Systèmes - Expertise Linux - Leader IT Innovant", None),   # the company
+])
+def test_a_doubtful_title_conflict_goes_to_review(title, years):
+    a = _assess(title, years=years)
     assert a.state == ConstraintState.UNKNOWN, (title, a.message)
     assert any(s.kind == "title" for s in a.conflicts)
 
 
-def test_gate_flags_title_only_conflict_and_keeps_the_job():
+def test_gate_rejects_a_senior_title_and_flags_a_doubtful_one():
     cfg = career_config(_profile(["graduate", "junior"]), ENGINE["seniority_exclusions"])
     gate = HardConstraintGate(user_max_education_level=None, career_level=cfg)
     jobs = [_job("Senior Python Developer", jid="a"),
-            _job("Engineering Manager Senior", "Vous managerez une équipe de 8 personnes.", jid="b"),
+            _job("Assistant chef de projet informatique", jid="b"),
             _job("Développeur junior", jid="c")]
     passing, results = gate_jobs(jobs, {j.id: JobRequirements() for j in jobs}, gate)
-    assert [j.id for j in passing] == ["a", "c"]
-    assert results["a"].pass_with_uncertainty and results["a"].states["seniority"] == ConstraintState.UNKNOWN
-    assert any(f.startswith("Career level:") for f in results["a"].flags)
-    assert results["b"].reasons[0].type == "career_level" and not results["b"].passes
+    assert [j.id for j in passing] == ["b", "c"]
+    assert results["a"].reasons[0].type == "career_level" and not results["a"].passes
+    assert results["b"].pass_with_uncertainty and results["b"].states["seniority"] == ConstraintState.UNKNOWN
+    assert any(f.startswith("Career level:") for f in results["b"].flags)
     assert results["c"].states["seniority"] == ConstraintState.SATISFIED and not results["c"].uncertainty
 
 
