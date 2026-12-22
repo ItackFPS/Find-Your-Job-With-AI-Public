@@ -1,5 +1,9 @@
 # Location is matched on distance from home and a typed remote policy
 
+**Status: amended (2026-12-22).** The radius applies to hybrid offers too: accepting hybrid
+work no longer lets a hybrid office beyond `max_distance_km` through, since it still asks for
+office days there (owner rule: strict location, [docs/vision.md](../vision.md)).
+
 When the profile has `geography.home`, location is no longer an ordered list of
 départements (ADR 0005) but a home place, a maximum distance, a `strict_distance`
 switch and a `remote_policy` (Remote France / EU / worldwide, hybrid). One assessment per
@@ -10,7 +14,7 @@ remote eligibility from `classify_remote` (both `src/geo/`), and the road distan
 estimated as great-circle × 1.25.
 
 - Hard filter, ADR 0004's rule applied (uncertainty never rejects):
-  - `distance`: on-site work beyond the radius, only with `strict_distance` on, only for an
+  - `distance`: on-site or hybrid work beyond the radius, only with `strict_distance` on, only for an
     exactly resolved commune (a homonym picked as "likely" never rejects); each end known
     only at département precision, offer or home, adds a 60 km margin.
   - `remote_policy`: only an offer that is actually remote, has no French place and no

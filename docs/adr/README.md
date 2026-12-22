@@ -20,7 +20,7 @@ is the source of truth and the ADR must be updated or superseded.
 | [0010](0010-disagreement-and-abstention.md) | ~~Signals are compared; uncertainty becomes `review`, never a rejection~~ (abandoned: code removed; missing information keeps the offer, 2026-12-21) |
 | [0011](0011-experiment-lab.md) | ~~Strategy changes are tested in a separate lab and promoted only by explicit human approval~~ (abandoned: code removed, 2026-12-21) |
 | [0012](0012-freshness-dates.md) | Listing age comes from the source date, else our first sighting — never the last collection |
-| [0013](0013-distance-and-remote-policy-location.md) | Location is matched on distance from home and a typed remote policy (supersedes 0005 once a home is set) |
+| [0013](0013-distance-and-remote-policy-location.md) | Location is matched on distance from home and a typed remote policy (supersedes 0005 once a home is set; amended: the radius applies to hybrid offers, 2026-12-22) |
 | [0014](0014-learning-planes-and-invariants.md) | ~~Learning is split into four planes (personal, engine, market, operational) bound by shared invariants~~ (abandoned: planes removed, 2026-12-21) |
 | [0015](0015-privacy-retention-and-erasure.md) | Personal data has four in-app actions; erasure is a resumable job verified before success (supersedes 0009's owner-side erasure) (amended: one privacy action left, 2026-12-21) |
 | [0016](0016-signal-capture-and-delivery.md) | ~~Only visible exposure is logged; durable actions go through an acknowledged, ordered outbox~~ (abandoned: code removed, 2026-12-21) |
