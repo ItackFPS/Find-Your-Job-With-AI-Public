@@ -606,8 +606,10 @@ class TestOrEquivalentSemantics:
         assert self._result("Bac+5 ou diplôme équivalent accepté.").passes
 
     def test_bac5_plus_experience_conjunction(self):
-        """'Bac+5 + N ans' without mandatory qualifier → UNKNOWN → pass."""
-        assert self._result("Profil : Bac+5 + 3 ans d'expérience en développement.").passes
+        """'Bac+5 + N ans' without mandatory qualifier passes, unless it is stated as the
+        expected profile (owner decision 2026-12-22)."""
+        assert self._result("Bac+5 + 3 ans d'expérience en développement.").passes
+        assert not self._result("Profil : Bac+5 + 3 ans d'expérience en développement.").passes
         result_m = self._result("Bac+5 minimum + 3 ans d'expérience.")
         assert not result_m.passes
 

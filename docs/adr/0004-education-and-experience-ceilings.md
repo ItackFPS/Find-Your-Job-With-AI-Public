@@ -12,7 +12,8 @@ when the posting makes it a **requirement**:
 | desirability cue: "souhaité", "apprécié", "idéalement", "un plus", "preferred" | PREFERRED, `is_desirable` true | 20% soft penalty |
 | explicitly non-eliminatory, in the same sentence: "non éliminatoire", "pas obligatoire", "facultatif", "not required", "optional" | OPTIONAL | nothing |
 | LLM-only reading (CORE), or a PREFERRED reading with no equivalence evidence | CORE / PREFERRED | 20% soft penalty |
-| no qualifier, contradicted, or uncorroborated | UNKNOWN | nothing |
+| no qualifier, but stated as the expected profile: "De formation Bac+5", "Profil recherché : Master" (amended 2026-12-22, below) | UNKNOWN, `stated_profile_level` set | hard reject |
+| no qualifier otherwise, contradicted, or uncorroborated | UNKNOWN | nothing |
 
 Mandatory years of experience above the maximum hard-reject; preferred excess is a 20%
 soft penalty. A degree offered as an alternative to experience
@@ -23,6 +24,16 @@ bar is above their level, and scoring alone left such jobs ranked highly. The UN
 exemption and the "in-progress diploma" handling (e.g. "vous préparez un Bac+N",
 commit 8859322) keep the gate from rejecting apprenticeships and internships aimed at
 students still studying.
+
+## Amendment 2026-12-22: the expected profile is a ceiling
+
+Owner decision: strict on education. French offers rarely write "exigé" next to the
+diploma; "De formation Bac+5" or a level under "Profil recherché" is how they state it. Such
+a level now rejects when it is above what the candidate holds or is preparing. What still
+never rejects: a wish ("souhaité"), another way in ("ou une expérience équivalente",
+"en cours"), a diploma being prepared, a sentence about other people ("une équipe
+d'ingénieurs"), and any offer that also names a level the candidate reaches (the lowest level
+mentioned is the one compared).
 
 ## Amendment 2026-10: a wish is not a ceiling
 

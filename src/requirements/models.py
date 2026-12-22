@@ -170,6 +170,10 @@ class EducationRequirement:
     # ENROLLED only: lowest Bac+N year the candidate must currently be in
     # (ranges use their lowest level); None when the stage is not stated.
     enrolment_level_min: int | None = None
+    # Lowest Bac+N level the posting mentions, set only when it states a diploma as the
+    # expected profile without a qualifier ("De formation Bac+5", "Profil recherché :
+    # Master"). None: not stated that way. Enforced by the gate (owner decision 2026-12-22).
+    stated_profile_level: int | None = None
 
 
 @dataclass

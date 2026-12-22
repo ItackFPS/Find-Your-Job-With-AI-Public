@@ -363,15 +363,15 @@ class HardConstraintGate:
                                               same as CORE)
               + CORE                          → SATISFIED from gate perspective
                                                (soft penalty handled by gate_jobs)
-              + UNKNOWN                       → UNKNOWN (pass with uncertainty;
+              + stated as the expected profile ("De formation Bac+5",
+                stated_profile_level) → VIOLATED (owner decision 2026-12-22)
+              + UNKNOWN otherwise             → UNKNOWN (pass with uncertainty;
                                                2026-09-11: NO penalty either —
                                                see gate_jobs; an ambiguous
                                                mention with no explicit
                                                qualifier is not evidence of a
                                                real requirement, nor of its
-                                               absence: "Profil recherché :
-                                               Un Master …" is recorded as
-                                               uncertain, never rejected)
+                                               absence)
 
         Why some PREFERRED readings reject (not "mandatory only"): the
         profile's `max_education` is a ceiling on *requirements*. "Bac+4 ou
@@ -442,6 +442,35 @@ class HardConstraintGate:
                 f"and hold {candidate_label} — kept with a lower score, check the offer."
             )
             return [], ConstraintState.UNKNOWN, flag
+
+        # Owner decision 2026-12-22: a level stated as the expected profile ("De formation
+        # Bac+5") is a requirement even without "exigé". The lowest level of the posting counts.
+        stated_level = edu.stated_profile_level
+        if (
+            stated_level is not None
+            and self._education_hard_constraint
+            and not edu.is_experience_alternative
+            and not _states_required_level(edu)
+            and stated_level > self._user_max_edu
+            and not self.is_preparing_level(stated_level)
+        ):
+            stated_label = self._required_education_label(
+                stated_level, edu.level_label if stated_level == edu.level_bac_plus else None)
+            return [HardRejectionReason(
+                type="education",
+                requirement=stated_label,
+                candidate_value=candidate_label,
+                severity="hard",
+                constraint_state=ConstraintState.VIOLATED,
+                rule_version=_RULE_VERSION,
+                message=(
+                    f"Job requires {stated_label} (stated as the expected profile); "
+                    + (f"you declared {candidate_label}." if self._edu_label
+                       else f"candidate maximum is {candidate_label}.")
+                ),
+                span=edu.span,
+                evidence_source=edu.source,
+            )], ConstraintState.VIOLATED, None
 
         # The message names why the level counts as required: a PREFERRED
         # reading only rejects as a stated bar ("Bac+5 ou équivalent"), and
