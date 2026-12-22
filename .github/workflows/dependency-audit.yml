@@ -55,10 +55,14 @@ jobs:
         run: pip-audit --skip-editable --progress-spinner off
 
       # The exact versions the Windows installer bundles (packaging/windows/build.ps1).
+      # CVE-2026-137940 (Pillow ImageMath, Dependabot alert #41) has no fixed release yet.
+      # The tray icon only opens an image (src/launcher/tray.py) and never runs ImageMath.
+      # Remove the ignore and bump the pin once Pillow publishes a fix (owner decision 2026-12-22).
       - name: pip-audit (Windows installer runtime)
         if: ${{ !cancelled() }}
         run: >-
           pip-audit --progress-spinner off --no-deps --disable-pip
+          --ignore-vuln CVE-2026-137940
           -r packaging/windows/requirements.txt
 
       - name: Tests that need python-jobspy / pandas
