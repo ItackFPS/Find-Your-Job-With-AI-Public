@@ -226,24 +226,33 @@ def test_the_profile_home_replaces_the_city_list():
     assert len(calls) == 1 + 4 + 1
 
 
-@pytest.mark.parametrize("local_rows, types", [
-    (299, []), (300, ["fulltime", "parttime", "internship", "contract"])])
-def test_a_strict_radius_searches_around_the_home_and_remote_offers_only(local_rows, types):
-    """Offers beyond a strict radius are rejected later: reading all of France took 9 minutes."""
-    def answers(kw):
-        if kw.get("is_remote"):
-            return ["remote-1"]
-        return [str(kw["job_type"])] if kw.get("job_type") else [f"local-{i}" for i in range(local_rows)]
+_STRICT_AREA = {"name": "Clermont-Ferrand", "radius_km": 50, "strict": True}
 
-    scrape, calls = _recording_scrape(answers)
-    c = IndeedCollector({"discovery_queries": ["infirmier"],
-                         "local_area": {"name": "Clermont-Ferrand", "radius_km": 50, "strict": True}},
-                        scrape=scrape)
-    result = c.collect()
-    assert [(k["location"], k.get("job_type"), k.get("distance"), k.get("is_remote")) for k in calls] == [
-        ("Clermont-Ferrand", None, 32, None), *[("Clermont-Ferrand", t, 32, None) for t in types],
-        ("France", None, None, True)]
-    assert len(result.jobs) == local_rows + len(types) + 1 and not result.errors
+
+def test_a_strict_radius_groups_the_keywords_around_the_home_and_for_remote_offers():
+    """Offers beyond a strict radius are rejected later: reading all of France took 9 minutes, and
+    one search per keyword still took 144 s."""
+    scrape, calls = _recording_scrape(lambda kw: [f"{kw['search_term']}-{kw['location']}"])
+    words = [f"k{i}" for i in range(7)]
+    result = IndeedCollector({"discovery_queries": words, "local_area": _STRICT_AREA}, scrape=scrape).collect()
+    every = " or ".join(f"({w})" for w in words)
+    assert [(k["search_term"], k["location"], k.get("distance"), k.get("is_remote")) for k in calls] == [
+        (every, "Clermont-Ferrand", 32, None),
+        ("(k0) or (k1) or (k2) or (k3) or (k4)", "Clermont-Ferrand", 32, None),
+        ("(k5) or (k6)", "Clermont-Ferrand", 32, None),
+        (every, "France", None, True)]
+    assert len(result.jobs) == 4 and not result.errors
+
+
+def test_a_strict_radius_sends_few_or_repeated_keywords_once():
+    scrape, calls = _recording_scrape(lambda kw: [])
+    IndeedCollector({"queries": [{"keyword": "Soignant (nuit)"}, {"keyword": "python", "location": "Lyon"}],
+                     "discovery_queries": ["soignant (nuit)", "infirmier"], "local_area": _STRICT_AREA},
+                    scrape=scrape).collect()
+    assert [(k["search_term"], k["location"]) for k in calls] == [
+        ("(Soignant nuit) or (infirmier)", "Clermont-Ferrand"),
+        ("(Soignant nuit) or (infirmier)", "France"),
+        ("python", "Lyon")]                              # its own location: searched as before
 
 
 def test_a_block_stops_a_strict_radius_search_too():

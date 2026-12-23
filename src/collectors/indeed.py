@@ -25,10 +25,11 @@ cut one. Each nationwide search (location = ``default_location``) is therefore f
      home with its maximum distance as radius (``local_area``, injected by the orchestrator),
      else each city of ``partition_cities`` (radius ``city_radius_miles``).
   With a strict maximum distance (``local_area["strict"]``) the filter rejects every on-site or
-  hybrid offer beyond the radius, so France is not read: each keyword is searched around the
-  home (then per job type there when the answer is large enough to be cut), then France-wide
-  for fully remote offers only. Reading all of France took 9 minutes for 11,033 offers
-  (2026-12-23).
+  hybrid offer beyond the radius, so France is not read. The keywords are grouped with "or":
+  all of them around the home, then ``_GROUP_SIZE`` at a time there (a large group ranks some
+  offers out), then all of them France-wide for fully remote offers only. Measured 2026-12-23
+  with 28 keywords: 9 minutes for all of France, 144 s with one search per keyword, about 30 s
+  grouped, for as many offers that pass the filters.
   Offers are united by Indeed job key. The first answer with HTTP 403 or 429 stops every
   remaining search of the run (no retry, no proxy): Indeed asked to slow down.
 
@@ -68,9 +69,9 @@ _DEFAULT_PARTITION_CITIES: tuple[str, ...] = (
     "Paris", "Lyon", "Marseille", "Toulouse", "Lille", "Bordeaux", "Nantes", "Strasbourg",
     "Rennes", "Montpellier", "Nice", "Clermont-Ferrand",
 )
-# A search around the home with fewer rows is taken as complete: up to 234 rows, the job types
-# added 3 offers to 427 (2026-12-23); the cut answers seen had 588 rows or more.
-_LOCAL_SPLIT_ROWS = 300
+# Keywords per grouped search. Of 180 offers passing the filters, groups of 28 missed 11, groups
+# of 10 missed 8 and groups of 5 missed 1 (2026-12-23).
+_GROUP_SIZE = 5
 _KM_PER_MILE = 1.609344
 # Indeed answered "slow down": stop the run's remaining searches.
 _BLOCKED_STATUSES = frozenset({403, 429})
@@ -121,6 +122,13 @@ def _jobspy_errors() -> Iterator[list[str]]:
     finally:
         for lg in loggers:
             lg.removeHandler(collector)
+
+
+def _any_of(keywords: list[str]) -> str:
+    """An Indeed query matching any of the keywords (each with all its words)."""
+    if len(keywords) == 1:
+        return keywords[0]
+    return " or ".join(f"({k})" for k in keywords)
 
 
 class _Answer:
@@ -241,7 +249,7 @@ class IndeedCollector(BaseCollector):
                     seen.add(key)
                     all_jobs.append(raw)
                     new += 1
-            label = f"{keyword} @ {location}" + (f" [{job_type}]" if job_type else "")
+            label = f"{keyword if len(keyword) <= 60 else keyword[:57] + '...'} @ {location}" + (f" [{job_type}]" if job_type else "")
             label += " [remote]" if remote_only else ""
             searches.append({"keyword": keyword, "location": location, "job_type": job_type,
                              "distance_miles": distance, "remote_only": remote_only, "rows": len(rows), "new": new, "error": error})
@@ -257,19 +265,28 @@ class IndeedCollector(BaseCollector):
             home = str(self.local_area["name"])
             home_miles = max(5, math.ceil(float(self.local_area.get("radius_km") or 40) / _KM_PER_MILE))
 
+        grouped: list[str] = []
+        if self.partition and self.local_area is not None and self.local_area.get("strict"):
+            words: dict[str, str] = {}
+            for kw, location in effective:
+                clean = " ".join(re.sub(r'[()"]', " ", kw).split())   # they would change the query
+                if clean and location == self.default_location:
+                    words.setdefault(clean.casefold(), clean)
+            grouped = list(words.values())
+            effective = [(kw, location) for kw, location in effective if location != self.default_location]
+
         try:
+            if grouped:
+                run(_any_of(grouped), home, distance=home_miles)
+                if len(grouped) > _GROUP_SIZE:
+                    for i in range(0, len(grouped), _GROUP_SIZE):
+                        if not blocked:
+                            run(_any_of(grouped[i:i + _GROUP_SIZE]), home, distance=home_miles)
+                if not blocked:
+                    run(_any_of(grouped), self.default_location, remote_only=True)
             for keyword, location in effective:
                 if blocked:
                     break
-                if (self.partition and location == self.default_location
-                        and self.local_area is not None and self.local_area.get("strict")):
-                    local_rows = run(keyword, home, distance=home_miles)[0]
-                    for job_type in self.partition_job_types if local_rows >= _LOCAL_SPLIT_ROWS else ():
-                        if not blocked:
-                            run(keyword, home, job_type=job_type, distance=home_miles)
-                    if not blocked:
-                        run(keyword, location, remote_only=True)
-                    continue
                 base_rows, base_new = run(keyword, location)
                 if not self.partition or location != self.default_location or blocked:
                     continue
