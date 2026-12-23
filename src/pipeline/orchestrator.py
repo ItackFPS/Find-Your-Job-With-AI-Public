@@ -462,8 +462,12 @@ def run_pipeline(
 
                 distance_cfg = distance_config(early_profile)
                 if distance_cfg and distance_cfg["home"].get("name"):
-                    merged_cfg.setdefault("local_area", {"name": distance_cfg["home"]["name"],
-                                                         "radius_km": distance_cfg["max_distance_km"]})
+                    area = {"name": distance_cfg["home"]["name"], "radius_km": distance_cfg["max_distance_km"]}
+                    # Strict: the filter rejects offers beyond the radius, so France is not read.
+                    # Not for a home known only as a département: its filter margin is wider.
+                    if distance_cfg["strict_distance"] and distance_cfg["home"]["precision"] == "commune":
+                        area["strict"] = True
+                    merged_cfg.setdefault("local_area", area)
             if src_type == "france_travail" and early_profile is not None:
                 # A saturated API query is also read per département of the search area (#310):
                 # the same départements as France Travail web.
