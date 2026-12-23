@@ -1,8 +1,9 @@
 """Start with Windows: the per-user ``Run`` registry value earlier versions could set.
 
 ``HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`` held a value that started
-the tray app with no window (``tray --window none``) at sign-in. The app no longer starts
-with Windows (issue #344, owner Q9): nothing sets the value any more. The tray removes this
+the tray app with no window (``tray --window none``) at sign-in. Nothing sets
+the value any more (issue #344, owner Q9); starting at sign-in is now a shortcut the user
+creates (``shortcut --where startup``, issue #365). The tray removes this
 installation's value at launch, and the uninstaller runs ``python -m src.launcher
 autostart off``. Another copy's value is never touched.
 """

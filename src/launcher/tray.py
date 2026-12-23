@@ -9,8 +9,10 @@ thread. So:
   the backend, its scheduler and any HelloWork scan keep running;
 * the tray menu opens (or focuses) the window, pauses and resumes the scans, opens the
   logs, and **Quit** stops everything the app started (scans stop at their next checkpoint);
-* the app never starts with Windows (issue #344, owner Q9): at launch the tray removes this
-  installation's "Start with Windows" value and, once, the 1.x Task Scheduler task (Q14);
+* the app starts with Windows only through the shortcut ``FindYourJob.cmd shortcut --where
+  startup`` creates. It then runs with ``--collect``: the tray asks the backend for the day's
+  HelloWork scan (issue #365); searches stay manual. Earlier versions' own "Start with Windows"
+  value and, once, the 1.x Task Scheduler task are removed at launch (issue #344, owner Q9, Q14);
 * a backend that crashes is restarted once, and the user is told;
 * Windows notifications, for the categories the user opted into (RunWatcher).
 
@@ -36,6 +38,11 @@ from src.launcher.legacy_task import TASK_NAME, LegacyStartupTask
 from src.launcher.run import Launcher
 
 RUN_POLL_S = 30.0
+# --collect: how often the day's scan is asked for (the PC may wake from sleep on a new day, or have
+# had no network at first; the backend answers "done_today"), and how soon after an unanswered or
+# refused request.
+COLLECT_EVERY_S = 1800.0
+COLLECT_RETRY_S = 60.0
 HINT_MARKER = ".tray-hint-shown"
 # Written in the launcher's logs folder once the 1.x start-up task was removed or found absent.
 LEGACY_TASK_MARKER = ".legacy-task-checked"
@@ -156,8 +163,10 @@ class TrayApp:
                  pystray: Any = None, image_loader: Callable[[Path], Any] | None = None,
                  watcher: RunWatcher | None = None,
                  alert: Callable[[str], None] | None = None,
-                 legacy_task: LegacyStartupTask | None = None) -> None:
+                 legacy_task: LegacyStartupTask | None = None,
+                 collect: bool = False) -> None:
         self.launcher = launcher
+        self.collect = collect
         self._alert = alert or _message_box
         self.autostart = autostart
         # None (the default): no task is ever removed. Only ``__main__`` passes one.
@@ -273,6 +282,17 @@ class TrayApp:
             self.notify("Find Your Job With AI keeps running here, in the notification area, so "
                         "searches continue when you close the window. Right-click the icon to quit.")
         threading.Thread(target=self._watch_runs, name="tray-runs", daemon=True).start()
+        if self.collect:
+            threading.Thread(target=self._collect_daily, name="tray-collect", daemon=True).start()
+
+    def _collect_daily(self) -> None:
+        """Ask the backend for the day's scan until the app stops; it decides whether one is due."""
+        while True:
+            url = self.launcher.backend_url
+            result = core.http_post(f"{url}/api/scheduler/collect") if url else None
+            answered = result is not None and result[0] == 200
+            if self._done.wait(COLLECT_EVERY_S if answered else COLLECT_RETRY_S):
+                return
 
     def _watch_runs(self) -> None:
         self.watcher.poll()  # records the current state: nothing old is announced
@@ -281,7 +301,8 @@ class TrayApp:
                 self.notify(message)
 
     def _remove_autostart(self) -> None:
-        """The app never starts with Windows (owner Q9): remove this installation's Run value."""
+        """Remove this installation's Run value, set by earlier versions (owner Q9). The startup
+        shortcut the user creates (issue #365) is another entry and is left alone."""
         if not self.autostart.supported:
             return
         try:
