@@ -61,6 +61,13 @@ _REGION_ALIASES = {
     "normandy": "28", "brittany": "53", "burgundy": "27", "corsica": "94",
     "centre loire valley": "24", "french guiana": "03",
 }
+# Indeed's region codes, read only in its own format: "Montreuil, A8, France" (from the
+# 2,322 stored offers, 2026-12-23). DTM is every overseas département and territory.
+_INDEED_REGIONS = {
+    "A8": "11", "ARA": "84", "B8": "93", "O": "76", "B5": "52", "NA": "75", "A2": "53",
+    "HDF": "32", "N": "28", "CVL": "24", "GE": "44", "BFC": "27",
+}
+_INDEED_REGION_RE = re.compile(rf"(?:^|,)\s*({'|'.join(_INDEED_REGIONS)}|DTM)\s*,\s*France\s*$")
 _FRANCE_WORDS = {"france", "fr", "fra", "metropole", "france metropolitaine"}
 _ARRONDISSEMENT_RE = re.compile(
     r"^(paris|lyon|marseille)\s*(\d{1,2})\s*(?:e|er|eme|ème|arr\w*)?$")
@@ -247,6 +254,11 @@ def resolve_place(text: str | None, countries: list[str] | None = None) -> Place
 
     dept = _explicit_department(raw)
     region = next((code for p in parts if (code := _region_code(p))), None)
+    indeed = _INDEED_REGION_RE.search(raw)
+    overseas = indeed is not None and indeed.group(1) == "DTM"
+    if indeed is not None:
+        region = _INDEED_REGIONS.get(indeed.group(1), region)
+        parts = parts[:-1]                       # the code itself is no place name
 
     for pc in postcodes:
         cands = idx.by_postcode.get(pc)
@@ -261,6 +273,8 @@ def resolve_place(text: str | None, countries: list[str] | None = None) -> Place
         if m:
             part = m.group(1)
         cands = idx.by_name.get(part)
+        if cands and overseas:
+            cands = [c for c in cands if c.department.startswith("97")]
         if cands:
             picked = _pick(cands, dept, region, text_norm)
             if picked is not None:
@@ -277,7 +291,7 @@ def resolve_place(text: str | None, countries: list[str] | None = None) -> Place
     if region:
         la, lo = idx.region_centroid[region]
         return Place(REGIONS[region], REGION, la, lo, None, region)
-    if not parts:  # only "France" (or a synonym)
+    if not parts and not overseas:  # only "France" (or a synonym)
         return Place("France", COUNTRY, None, None)
     return None
 
