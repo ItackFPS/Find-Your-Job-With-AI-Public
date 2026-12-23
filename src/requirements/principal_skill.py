@@ -120,10 +120,12 @@ def extract_known_technologies(text: str, vocabulary: "TechnologyVocabulary | No
     """
     norm = _norm(text)
     vocab = resolve_vocabulary(vocabulary)
+    # ``token in norm`` first: the pattern is the token between boundaries, so it cannot match
+    # without it, and the substring test is far cheaper than the regex search.
     context = vocab.free_text_context_patterns
     return sorted(
         token for token, pattern in vocab.free_text_patterns
-        if pattern.search(norm) and ((ctx := context.get(token)) is None or ctx.search(norm))
+        if token in norm and pattern.search(norm) and ((ctx := context.get(token)) is None or ctx.search(norm))
     )
 
 

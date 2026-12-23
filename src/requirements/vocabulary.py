@@ -21,7 +21,8 @@ def _norm(text: str) -> str:
     if text.isascii():
         return text.lower()
     nfd = unicodedata.normalize("NFD", text)
-    return "".join(c for c in nfd if unicodedata.category(c) != "Mn").lower()
+    # No character below U+0300 is a combining mark: skip the category lookup for them.
+    return "".join(c for c in nfd if c < "\u0300" or unicodedata.category(c) != "Mn").lower()
 
 
 def _alternation(words: Iterable[str]) -> str:
