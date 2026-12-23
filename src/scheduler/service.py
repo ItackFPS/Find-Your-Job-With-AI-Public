@@ -1,4 +1,4 @@
-"""Scheduler service: manual dispatch only (issue #344, owner Q9: "Manual searches only").
+"""Scheduler service: dispatches on request (issue #344, owner Q9: "Manual searches only").
 
 Architecture
 ------------
@@ -12,7 +12,11 @@ SchedulerService
         (trigger "with_search", owner Q12 refined); a paused, interrupted or expired
         rate-limited checkpoint is continued by it (owner Q13);
       * the after-scan hook (a completed scan starts one follow-up search, issue #76).
-        A follow-up search never starts another scan.
+        A follow-up search never starts another scan;
+      * start_daily_scans (POST /api/scheduler/collect, asked by the tray app started at
+        Windows sign-in, issue #365): the day's scan (trigger "daily"), with no search after
+        it. Its offers wait in staging for the user's next search.
+  - A user's search pauses a running scan, which continues once the search ended (#365)
   - Records every execution in schedule_executions (persistent across restarts)
 
 Outcomes of an execution:
@@ -40,6 +44,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -62,6 +67,13 @@ logger = logging.getLogger(__name__)
 
 # The handler key of the main pipeline (PipelineHandler); every other handler is a scan.
 PIPELINE_SOURCE_ID = "pipeline"
+
+# The day's scan (issue #365): its trigger, and how many times a day it may run to an end without
+# bringing the day's offers (no network yet, a broken site) before it waits for a search.
+DAILY_TRIGGER = "daily"
+MAX_DAILY_ATTEMPTS = 3
+# How long the scan that follows a search waits for the one the search paused to stop.
+YIELD_WAIT_SECONDS = 60.0
 
 # Sources whose scanner was removed (LinkedIn, owner decision 2026-11-24). A schedule an earlier
 # release stored for one stays in the database (nothing is deleted); it has no handler, so it is
@@ -237,7 +249,9 @@ class SchedulerService:
             if exec_id is None:
                 raise RuntimeError("Another execution is already running for this definition")
 
-            self._dispatch(defn, exec_id, handler, recheck_paused=(trigger == "with_search"))
+            self._dispatch(defn, exec_id, handler,
+                           recheck_paused=trigger in ("with_search", DAILY_TRIGGER),
+                           search_after=trigger != DAILY_TRIGGER)
             return exec_id
         finally:
             storage.close()
@@ -247,44 +261,86 @@ class SchedulerService:
 
         Returns, per source, the execution id or why it was left alone: ``"scheduler_paused"``
         (the tray's "Pause scans", an erase or a data cleanup), ``"running"``,
-        ``"rate_limited_until <iso>"`` (a cooldown still ahead) or ``"no_schedule"``. A paused,
-        interrupted or rate-limited scan whose cooldown has passed is continued from its
-        checkpoint by ``run_scan()`` itself (owner Q13). Never raises.
+        ``"rate_limited_until <iso>"`` (a cooldown still ahead), ``"done_today"`` (the day's scan
+        is complete, issue #365) or ``"no_schedule"``. A paused, interrupted or rate-limited scan
+        whose cooldown has passed is continued from its checkpoint by ``run_scan()`` itself
+        (owner Q13). Never raises.
         """
+        return self._start_scans("with_search")
+
+    def start_daily_scans(self) -> dict[str, str]:
+        """Start the day's scan of every source that has not had it (issue #365), with no search
+        after it. Safe to ask repeatedly: returns, per source, the execution id or why nothing
+        started. Besides the reasons of ``start_scans_with_search``: ``"search_running"``,
+        ``"paused_today"`` (it waits for the next search, owner Q13, or the next day) and
+        ``"attempts_exhausted"`` (``MAX_DAILY_ATTEMPTS``). Never raises."""
+        return self._start_scans(DAILY_TRIGGER)
+
+    def _start_scans(self, trigger: str) -> dict[str, str]:
         outcome: dict[str, str] = {}
         for source_id, handler in self._handlers.items():
             if source_id == PIPELINE_SOURCE_ID:
                 continue
             try:
                 with self._chain_lock:
-                    outcome[source_id] = self._start_scan_with_search(source_id, handler)
+                    outcome[source_id] = self._start_scan(source_id, handler, trigger)
             except (RuntimeError, ValueError) as exc:
                 outcome[source_id] = str(exc)
             except Exception as exc:  # noqa: BLE001 — the chain must never fail a search
-                logger.exception("Scheduler: could not start the %s scan after a search", source_id)
+                logger.exception("Scheduler: could not start the %s scan (%s)", source_id, trigger)
                 outcome[source_id] = str(exc)
-        logger.info("Scheduler: scans after the search: %s", outcome or "none")
+        logger.info("Scheduler: scans started (%s): %s", trigger, outcome or "none")
         return outcome
 
-    def _start_scan_with_search(self, source_id: str, handler: SourceHandler) -> str:
+    def _start_scan(self, source_id: str, handler: SourceHandler, trigger: str) -> str:
+        daily = trigger == DAILY_TRIGGER
         if self._paused.is_set():
             return "scheduler_paused"
         if handler.is_running():
             return "running"
+        if daily:
+            search = self._handlers.get(PIPELINE_SOURCE_ID)
+            if search is not None and search.is_running():
+                return "search_running"
+            if _flag(handler, "paused_today"):
+                return "paused_today"
         until = _marker(handler, "rate_limited_until")
         if until is not None and _is_future(until, self._now()):
             return f"rate_limited_until {until}"
+        if _flag(handler, "done_today"):
+            return "done_today"
         storage = self._open_storage()
         try:
             defn = next(
                 (d for d in storage.get_enabled_definitions() if d.source_id == source_id), None,
             )
+            if defn is None:
+                return "no_schedule"
+            if daily and storage.count_finished_since(
+                defn.id, DAILY_TRIGGER, _local_day_start(self._now())
+            ) >= MAX_DAILY_ATTEMPTS:
+                return "attempts_exhausted"
         finally:
             storage.close()
-        if defn is None:
-            return "no_schedule"
-        exec_id = self.trigger_manual(defn.id, trigger="with_search")
+        exec_id = self.trigger_manual(defn.id, trigger=trigger)
         return exec_id or "not_started"
+
+    def _yield_scans_to_search(self) -> None:
+        """A user's search and a scan write to the same database: a running scan pauses at its
+        next checkpoint. The scan chained after the search continues it (issue #365)."""
+        for source_id, handler in self._handlers.items():
+            pause = getattr(handler, "request_pause", None)
+            if source_id != PIPELINE_SOURCE_ID and callable(pause) and handler.is_running() and pause():
+                logger.info("Scheduler: %s scan paused for the user's search.", source_id)
+
+    def _wait_for_pausing_scans(self) -> None:
+        """Let a scan the search paused reach its checkpoint, so it can be continued."""
+        deadline = time.monotonic() + YIELD_WAIT_SECONDS
+        while time.monotonic() < deadline and any(
+            _flag(handler, "pause_requested") for handler in self._handlers.values()
+        ):
+            if self._stop_event.wait(0.25):
+                return
 
     def adopt_pipeline_run(self, run_id: str) -> str | None:
         """Record a pipeline run started outside the scheduler ("Lancer la recherche") as a
@@ -314,6 +370,7 @@ class SchedulerService:
             storage.close()
         if exec_id is None:
             return None
+        self._yield_scans_to_search()
         self._dispatch(defn, exec_id, handler, work=lambda: wait(run_id), start_scans_after=True)
         return exec_id
 
@@ -344,6 +401,7 @@ class SchedulerService:
         *,
         start_scans_after: bool = False,
         recheck_paused: bool = False,
+        search_after: bool = True,
     ) -> None:
         """Launch a daemon thread that runs handler.dispatch() and records the result.
 
@@ -353,6 +411,7 @@ class SchedulerService:
         (only a user's search adopted by adopt_pipeline_run sets it, issue #344).
         ``recheck_paused``: a scan chained after a search re-checks the pause right before it
         runs, and is recorded skipped if the scheduler was paused meanwhile (F23).
+        ``search_after``: False for the day's scan, whose offers wait for the user's search (#365).
 
         When pipeline_runner is configured, a genuinely completed dispatch
         (result.completed and run_ref is not None) automatically triggers a
@@ -456,6 +515,8 @@ class SchedulerService:
                 )
                 if defn.source_id == PIPELINE_SOURCE_ID:
                     pass  # the pipeline itself never triggers another pipeline run
+                elif not search_after:
+                    pass  # the day's scan: its offers wait for the user's next search (#365)
                 elif result.completed and run_ref is not None and self._pipeline_runner is not None and not other_handlers_busy:
                     if not self._pipeline_runner.is_running():
                         try:
@@ -496,6 +557,7 @@ class SchedulerService:
                 storage.close()
             if start_scans_after and not self._stop_event.is_set():
                 try:
+                    self._wait_for_pausing_scans()
                     self.start_scans_with_search()
                 except Exception:  # noqa: BLE001 — never raises; belt and braces
                     logger.exception("Scheduler: could not start the scans after %s", defn.id)
@@ -524,6 +586,11 @@ def _is_future(iso: str, now: datetime) -> bool:
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
     return when > now
+
+
+def _local_day_start(now: datetime) -> datetime:
+    """Midnight of the user's day containing *now*, in UTC (the stored times are UTC)."""
+    return now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
 
 
 def _utc_day_start(now: datetime) -> datetime:

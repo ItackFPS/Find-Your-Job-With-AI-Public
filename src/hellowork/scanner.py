@@ -18,6 +18,7 @@ import json
 import logging
 import threading
 import uuid
+from datetime import datetime
 from typing import Any
 
 from src.hellowork.staging import HelloWorkStagingStorage, job_to_staging_record
@@ -150,6 +151,41 @@ class HelloWorkScanner:
         if self.is_scanning():
             return None
         return interrupted_checkpoint_id(self.staging.get_scan_checkpoint())
+
+    def paused_today(self, now: datetime | None = None) -> bool:
+        """A pause holds for the day: the next day's scan continues it (issue #365)."""
+        checkpoint = self.staging.get_scan_checkpoint()
+        if checkpoint is None or not self.is_paused():
+            return False
+        today = (now or datetime.now().astimezone()).astimezone().date()
+        return datetime.fromisoformat(checkpoint["updated_at"]).astimezone().date() == today
+
+    def done_today(self, now: datetime | None = None) -> bool:
+        """Whether today's collection is done (issue #365): a scan completed today (local day)
+        with this configuration, and nothing is left to resume.
+
+        A scan that found nothing, or met more errors than offers (the network was not up yet
+        at sign-in, the site was down), is not the day's scan, although it ran to its end.
+        """
+        if self.staging.get_scan_checkpoint() is not None:
+            return False
+        today = (now or datetime.now().astimezone()).astimezone().date()
+        for run in self.staging.list_scan_runs(limit=20):
+            if run.get("status") != "completed" or not run.get("completed_at"):
+                continue
+            if datetime.fromisoformat(run["completed_at"]).astimezone().date() != today:
+                continue
+            stats = json.loads(run.get("stats_json") or "{}")
+            found = int(run.get("jobs_found") or 0)
+            if (stats.get("collection_config") == self._collection_config()
+                    and found > int(stats.get("collector_errors") or 0)):
+                return True
+        return False
+
+    def _collection_config(self) -> str:
+        """Everything the scan reads (domains, metiers, regions, depth): a scan made for another
+        profile is not today's scan of this one."""
+        return config_fingerprint(json.loads(json.dumps(self.config, default=str)))
 
     def progress(self) -> dict[str, Any] | None:
         """Durable progress from the checkpoint, or None when there is none.
@@ -412,6 +448,7 @@ class HelloWorkScanner:
                 "collector_error_samples": result.errors[:_MAX_ERROR_SAMPLES],
                 "collection_duration_seconds": result.duration_seconds,
                 "metier_slugs_queried": result.metadata.get("metier_slugs_queried"),
+                "collection_config": self._collection_config(),
             })
             self.staging.complete_scan_run(scan_id, jobs_found=jobs_found, jobs_new=jobs_new, stats_json=stats_json)
             # Full success — nothing left to resume. Clears the checkpoint so

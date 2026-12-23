@@ -367,6 +367,17 @@ class SchedulerStorage:
         last = datetime.fromisoformat(row["last_finished"]) if row["last_finished"] else None
         return int(row["n"]), last
 
+    def count_finished_since(self, definition_id: str, trigger: str, since: datetime) -> int:
+        """Executions with this trigger that ran to an end (completed or failed) since *since*.
+        Interrupted and skipped ones are not counted."""
+        row = self._get_conn().execute(
+            """SELECT COUNT(*) FROM schedule_executions
+               WHERE definition_id = ? AND trigger = ? AND status IN ('completed', 'failed')
+                 AND started_at >= ?""",
+            (definition_id, trigger, since.isoformat()),
+        ).fetchone()
+        return int(row[0])
+
     def recover_stale_executions(self) -> int:
         """Mark ALL running executions as interrupted on startup.
 

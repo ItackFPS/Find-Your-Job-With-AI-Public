@@ -120,6 +120,15 @@ class HelloWorkHandler:
     def rate_limited_until(self) -> str | None:
         return _marker(self._scanner, "rate_limited_until")
 
+    def done_today(self) -> bool:
+        return _flag(self._scanner, "done_today")
+
+    def paused_today(self) -> bool:
+        return _flag(self._scanner, "paused_today")
+
+    def pause_requested(self) -> bool:
+        return _flag(self._scanner, "pause_requested")
+
     def request_pause(self) -> bool:
         """Ask a running scan to stop at its next checkpoint (False when none runs)."""
         return bool(self._scanner.request_pause())
