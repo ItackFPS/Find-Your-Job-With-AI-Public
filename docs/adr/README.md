@@ -41,4 +41,5 @@ is the source of truth and the ADR must be updated or superseded.
 | [0034](0034-remove-personal-learning.md) | The personal learning module (personal model, shadow ranking, activation, Découverte) is removed |
 | [0035](0035-persistent-job-list.md) | The job list is persistent: every run carries the stored offers of enabled sources; offers leave only by an explicit rule (expiry incl. a 30-day age cap, source off, hidden, profile) |
 | [0036](0036-job-sources.md) | Job sources: France Travail API and website kept, Indeed and HelloWork opt-in, EURES and LinkedIn removed, Jooble not added; keyed or unofficial channels ship off (amended by 0037) |
-| [0037](0037-every-source-on-manual-searches-simpler-privacy.md) | Every configured source is on (no freeze, no opt-in), searches start by hand, the wizard and Paramètres are simplified, the model downloads at start |
+| [0037](0037-every-source-on-manual-searches-simpler-privacy.md) | Every configured source is on (no freeze, no opt-in), searches start by hand, the wizard and Paramètres are simplified, the model downloads at start (amended by 0038) |
+| [0038](0038-collect-at-sign-in.md) | HelloWork is collected once a day at Windows sign-in when the user adds the startup shortcut; searches stay manual |

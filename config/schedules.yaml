@@ -6,7 +6,8 @@
 # Manual searches only (issue #344, owner decision; ADR 0037): nothing runs on its own.
 # A search starts when you click "Lancer la recherche"; the HelloWork scan starts when
 # that search ends, and a completed scan starts one follow-up search that adds its
-# offers. To stop HelloWork entirely, remove its entry in config/sources.yaml.
+# offers. The tray app started at Windows sign-in (opt-in shortcut, ADR 0038) also asks
+# for one HelloWork scan a day, with no search after it. To stop HelloWork entirely, remove its entry in config/sources.yaml.
 #
 # startup_policy is informational: no code reads it any more. Keep it "disabled".
 #

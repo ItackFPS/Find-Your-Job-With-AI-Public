@@ -127,7 +127,7 @@ this registry:
 
 | Scanner | Module | Config | Notes |
 |---|---|---|---|
-| HelloWork | `src/hellowork/scanner.py` | — | Scanned after each user search (never on its own), own staging DB |
+| HelloWork | `src/hellowork/scanner.py` | — | Scanned after each user search, or once a day at sign-in (opt-in, ADR 0038), own staging DB |
 
 Both bridge back into the main pipeline's job set via a `StagedSourceAdapter`.
 
@@ -224,8 +224,8 @@ The semantic matching stage:
 - Initializes/recovers the job and run databases (including stale "running" row
   recovery via PID + heartbeat).
 - Seeds the bundled ESCO dataset if the ESCO database is empty.
-- Starts the scheduler service (manual dispatch only: it records searches and chains the HelloWork
-  scan after each one; nothing runs on its own, ADR 0037).
+- Starts the scheduler service (dispatch on request: it records searches, chains the HelloWork scan
+  after each one, and starts the day's scan when the tray asks for it, ADR 0037 and 0038).
 - Exposes REST endpoints under `/api/` for jobs, pipeline control, profile, dashboard,
   ESCO, departments, the HelloWork scanner, and the scheduler.
 - Serves the built React frontend as a SPA from `frontend/dist/` in production, if
