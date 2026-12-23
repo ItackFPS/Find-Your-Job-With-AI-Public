@@ -37,6 +37,7 @@ pouvoir être montrés en entretien.
 | Phase | Objectif | Issues |
 |---|---|---|
 | 1. Base saine | Ménage, cette page, relecture des ADR, filtres stricts vérifiés une fois sur de vraies offres | #282 |
+| 1 bis. Trier en 5 minutes | Voir les nouvelles offres, les lire à côté de la liste et finir le tri en quelques minutes ([conception](design/2026-12-23-triage-design.md)) | — |
 | 2. L'application connaît la personne | Importer un CV pour remplir et mettre à jour le profil | #290 |
 | 3. Postuler | Pour une offre choisie : CV adapté lisible par les ATS, lettre si besoin, e-mail type pour l'entreprise | #292 |
 | 4. Suivre | Onglet des candidatures (envoyée, en attente, acceptée, refusée) et relance après 7 jours | — |
