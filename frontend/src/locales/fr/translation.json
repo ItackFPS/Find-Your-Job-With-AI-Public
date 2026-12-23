@@ -194,6 +194,7 @@
       "reconnecting": "● Reconnexion…",
       "offline": "● Hors ligne"
     },
+    "waitingSources": "Encore en cours : {sources}",
     "funnel": {
       "working": "en cours…",
       "liveCount": "{processed, number} / {total, number} {unit}"
