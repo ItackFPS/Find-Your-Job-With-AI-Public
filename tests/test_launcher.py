@@ -717,3 +717,31 @@ def test_only_dev_mode_lets_the_backend_allow_the_dev_server(tmp_path, monkeypat
     monkeypatch.setattr(launcher, "_wait_until", lambda *a, **k: False)
     assert launcher._ensure_backend() is False
     assert envs and envs[0].get(core.DEV_SERVER_ENV) == dev_server
+
+
+def test_startup_shortcut_runs_the_tray_and_collects(monkeypatch, tmp_path):
+    from src.launcher.__main__ import parse
+
+    if not IS_WINDOWS:
+        pytest.skip("Windows shortcuts")
+    calls: list[dict[str, str]] = []
+    monkeypatch.setattr(run.subprocess, "run", lambda cmd, env, **_k: (
+        calls.append(env) or subprocess.CompletedProcess(cmd, 0, "", "")))
+    link = tmp_path / "Startup" / "app.lnk"
+    monkeypatch.setattr(run, "shortcut_paths", lambda: {"startup": link})
+    pythonw = tmp_path / "runtime" / "pythonw.exe"
+    monkeypatch.setattr(run.sys, "executable", str(tmp_path / "nowhere" / "python.exe"))
+    settings = Settings(root=tmp_path)
+    assert run.cmd_shortcut(settings, run.Output(None), "startup", remove=False) == 1  # no pythonw
+    assert calls == []
+
+    pythonw.parent.mkdir()
+    pythonw.touch()
+    assert run.cmd_shortcut(settings, run.Output(None), "startup", remove=False) == 0
+    assert (calls[0]["FYJ_TARGET"], calls[0]["FYJ_DIR"]) == (str(pythonw), str(tmp_path))
+    args = parse(calls[0]["FYJ_ARGS"].removeprefix("-m src.launcher ").split())
+    assert (args.command, args.window, args.collect) == ("tray", "none", True)
+
+    link.touch()
+    assert run.cmd_shortcut(settings, run.Output(None), "startup", remove=True) == 0
+    assert not link.exists()

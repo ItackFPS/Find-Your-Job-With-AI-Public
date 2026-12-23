@@ -602,11 +602,25 @@ def shortcut_paths() -> dict[str, Path]:
     return {
         "start-menu": appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / f"{core.APP_TITLE}.lnk",
         "desktop": home / "Desktop" / f"{core.APP_TITLE}.lnk",
+        # Windows opens what is in this folder at sign-in (Task Manager > Startup apps lists it).
+        "startup": appdata / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
+        / f"{core.APP_TITLE}.lnk",
     }
 
 
+# What the "startup" shortcut runs: the tray app, no window, asking for the day's scan (#365).
+SIGN_IN_ARGUMENTS = "-m src.launcher tray --window none --collect"
+
+
+def windowless_python(root: Path) -> Path:
+    """pythonw.exe of the installed app, else of the environment running this command."""
+    runtime = root / "runtime" / "pythonw.exe"
+    return runtime if runtime.is_file() else Path(sys.executable).with_name("pythonw.exe")
+
+
 def cmd_shortcut(settings: Settings, out: Output, where: str, remove: bool) -> int:
-    """Create or remove a per-user shortcut to FindYourJob.cmd (only when asked)."""
+    """Create or remove a per-user shortcut (only when asked): to FindYourJob.cmd, or for
+    ``startup`` to the tray app without a console, which collects the day's offers at sign-in."""
     if not IS_WINDOWS:
         out("Shortcuts are only supported on Windows.")
         return 2
@@ -618,13 +632,19 @@ def cmd_shortcut(settings: Settings, out: Output, where: str, remove: bool) -> i
         except FileNotFoundError:
             out(f"No shortcut at {path}")
         return 0
-    target = settings.root / "FindYourJob.cmd"
+    target, arguments = settings.root / "FindYourJob.cmd", ""
+    if where == "startup":
+        target, arguments = windowless_python(settings.root), SIGN_IN_ARGUMENTS
+        if not target.is_file():
+            out(f"Could not create the shortcut: {target} does not exist.")
+            return 1
     # Values travel as environment variables, never spliced into the script text.
     script = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:FYJ_LNK);"
-              "$s.TargetPath=$env:FYJ_TARGET;$s.WorkingDirectory=$env:FYJ_DIR;"
+              "$s.TargetPath=$env:FYJ_TARGET;$s.Arguments=$env:FYJ_ARGS;"
+              "$s.WorkingDirectory=$env:FYJ_DIR;"
               "$s.Description='Find Your Job With AI';$s.Save()")
     env = _environ()
-    env.update(FYJ_LNK=str(path), FYJ_TARGET=str(target), FYJ_DIR=str(settings.root))
+    env.update(FYJ_LNK=str(path), FYJ_TARGET=str(target), FYJ_ARGS=arguments, FYJ_DIR=str(settings.root))
     path.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(  # noqa: S603
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],

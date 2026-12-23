@@ -54,7 +54,7 @@ features) · [ADRs](docs/adr/README.md) · [Windows app](docs/windows-app.md) ·
 | Web dashboard (FastAPI + React): runs, jobs, explanations, stats, profile editor | ✅ |
 | Windows launcher: one entry point that starts, monitors and stops the app ([docs](docs/windows-app.md)) | ✅ new — Windows only |
 | HelloWork scanner with pause/resume | ✅ on when configured; scanned after each search you start, stops on a 429 and continues at a later search after a cooldown |
-| Scheduler: records searches and scans, chains the HelloWork scan after each search; nothing runs on its own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)) | ✅ |
+| Scheduler: records searches and scans, chains the HelloWork scan after each search; searches never run on their own ([ADR 0037](docs/adr/0037-every-source-on-manual-searches-simpler-privacy.md)); opt-in HelloWork collection at sign-in ([ADR 0038](docs/adr/0038-collect-at-sign-in.md)) | ✅ |
 | macOS / Linux | ⚠️ backend, CLI and tests run (CI is Linux); the launcher and startup scripts are Windows-only |
 | Windows installer: per-user, bundled Python, desktop + Start Menu shortcuts ([docs](docs/windows-installer.md)) | ✅ 1.0.0 released, 2.0 in qualification; not code-signed |
 | First-run setup: your search | ✅ no terminal, resumable |
@@ -115,7 +115,10 @@ fetching its job pages (about 30 minutes, one request per job). A paused or inte
 (the app was closed during it) continues from where it stopped at the next search. If the site
 answers "too many requests" (HTTP 429), the scan stops at once; searches leave it alone for a
 while (1 h, then 2 h, … up to 24 h), then the next one continues it, slowly at first. Nothing is
-started while the scans are paused from the tray icon. It sends search queries built from
+started while the scans are paused from the tray icon. To have the offers ready before you
+search, `FindYourJob.cmd shortcut --where startup` collects them once a day when you sign in to
+Windows; no scan then follows your search that day
+([details](docs/windows-app.md#collecting-at-sign-in)). It sends search queries built from
 your profile, so fill in the **Profile** page first — see
 [Privacy and network behaviour](#privacy-and-network-behaviour). LinkedIn was removed
 (owner decision, 2026-11-24); stored LinkedIn offers stay in the database.
@@ -233,7 +236,7 @@ the internet):
 
 | Outbound connection | When | What is sent |
 |---|---|---|
-| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one | search queries built from your profile (keywords, locations); never your profile file or database |
+| Job sources — France Travail (its public occupation pages, robots.txt respected; the API when you have credentials), Indeed (its mobile app's API); the HelloWork scanner | searches you start, and the HelloWork scan that follows each one (or runs at sign-in if you add the startup shortcut) | search queries built from your profile (keywords, locations); never your profile file or database |
 | Hugging Face Hub | first use of the embedding model; each later model load checks for updates unless `HF_HUB_OFFLINE=1` | model file requests (Hub telemetry is turned off) |
 | ESCO API (European Commission) | only when you run `scripts/setup_esco.py` | skill search terms |
 | PyPI, npm registry | only when you install or update | package downloads |

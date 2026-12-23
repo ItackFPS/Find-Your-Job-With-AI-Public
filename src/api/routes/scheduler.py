@@ -3,6 +3,7 @@
 GET  /api/scheduler/status          — current status of all schedules (+ source breakers)
 POST /api/scheduler/pause           — pause running scans (the tray's "Pause scans"); nothing runs on its own (#344)
 POST /api/scheduler/resume          — resume them
+POST /api/scheduler/collect         — the day's scan, unless it is done (asked by the tray at sign-in, #365)
 """
 
 from __future__ import annotations
@@ -59,3 +60,19 @@ def resume_scheduler(request: Request) -> dict[str, Any]:
     if scheduler is None:
         raise HTTPException(status_code=503, detail="Scheduler not available")
     return {"paused": False, "resumed": scheduler.resume_all()}
+
+
+@router.post("/collect")
+def collect_today(request: Request) -> dict[str, Any]:
+    """Start the day's scan of each source that has not had it; no search follows it.
+
+    Safe to repeat: ``scans`` gives, per source, the execution id or why nothing started.
+    409 while a data cleanup runs.
+    """
+    from src.api.routes.settings import refuse_while_cleaning
+
+    refuse_while_cleaning()
+    scheduler = getattr(request.app.state, "scheduler", None)
+    if scheduler is None:
+        raise HTTPException(status_code=503, detail="Scheduler not available")
+    return {"scans": scheduler.start_daily_scans()}

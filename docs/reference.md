@@ -140,7 +140,7 @@ checkpoint/resume logic:
 
 | Scanner | Config | Notes |
 |---|---|---|
-| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts (never on its own) whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/scans`); a scan paused from the tray (`/api/scheduler/pause`) continues from its last checkpoint |
+| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts, or once a day at sign-in when the user adds the startup shortcut (ADR 0038), whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/scans`); a scan paused from the tray (`/api/scheduler/pause`) continues from its last checkpoint |
 
 The scanner writes to its own staging tables; a `StagedSourceAdapter` bridges its
 output back into the main pipeline as a regular source.
@@ -203,7 +203,7 @@ database of 200 MB or more, it is copied to `data/backups/` (the last 2 are kept
 enough free space the migrations wait for a later start. Rehearsed on a copy of a 3.5 GB
 database (39 035 offers): 15 s, backup included, +10 MB.
 
-## Scheduler (manual dispatch)
+## Scheduler (dispatch on request)
 
 `config/schedules.yaml` defines two schedules, `pipeline_daily` (source `pipeline`,
 `PipelineHandler`, issue #76) and `hellowork_daily` (source `hellowork`). Since issue #344
@@ -216,11 +216,16 @@ their history. The service only records and dispatches:
   `SchedulerService.adopt_pipeline_run`). When that search ends, whatever its outcome,
   `start_scans_with_search` starts the HelloWork scan (trigger `with_search`), unless the
   scheduler is paused (tray, erase, data cleanup), the scan is running, its rate-limit cooldown
-  is still ahead, or it has no enabled schedule. A paused, interrupted or rate-limited checkpoint
+  is still ahead, the day's scan is done (below), or it has no enabled schedule. A paused, interrupted or rate-limited checkpoint
   is continued by that scan (`run_scan()` resumes it).
 - A completed scan starts one follow-up search through `pipeline_daily` (trigger `after_scan`).
   A follow-up search never starts another scan, and the scan never runs during a search it
   follows.
+- `POST /api/scheduler/collect` (`start_daily_scans`) starts the day's scan (trigger `daily`), with
+  no search after it (ADR 0038). Only the tray app started with `--collect` asks for it. It starts
+  nothing when a scan completed today with the current configuration and more offers than errors,
+  during a search, on a scan paused today, during a cooldown, or after 3 attempts in the day.
+- A user's search pauses a running scan; the scan chained after the search continues it.
 
 A backend shutdown during a run records it as `interrupted`. Status is exposed at
 `/api/scheduler/status` (with each source's circuit breaker). `data/settings.json` may still hold
@@ -267,6 +272,7 @@ The Windows tray app (`src/launcher/tray.py`) calls these; the frontend does not
 | Endpoint | What it gives |
 |---|---|
 | `POST /api/scheduler/pause`, `POST /api/scheduler/resume` | the tray's "Pause scans": a running scan stops at its next checkpoint, none is chained after a search; resume continues the ones it paused |
+| `POST /api/scheduler/collect` | the day's HelloWork scan at Windows sign-in (`tray --collect`); answers why nothing started otherwise |
 | `GET`/`PUT /api/settings/notifications` | the Windows notification categories the tray shows |
 
 The scheduler executions and manual run, HelloWork pause/resume, source breaker list and reset,

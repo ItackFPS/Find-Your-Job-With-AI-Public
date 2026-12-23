@@ -1540,3 +1540,114 @@ def test_the_completed_scan_starts_the_follow_up_search(tmp_path: Path) -> None:
     runs = _executions(tmp_path, "pipeline_daily")
     assert sorted(r["trigger"] for r in runs) == ["after_scan", "manual"]
     assert pipeline.dispatch_calls == 1
+
+
+# ---------------------------------------------------------------------------
+# The day's scan, asked by the tray at Windows sign-in (issue #365)
+# ---------------------------------------------------------------------------
+
+class _DayScan(_ChainScan):
+    """A HelloWork handler double that runs until ``finish`` or a pause request."""
+
+    def __init__(self, *, completed: bool = True, blocking: bool = False) -> None:
+        super().__init__()
+        self.completed = completed
+        self.done = self.held_today = False
+        self.finish, self.pause = threading.Event(), threading.Event()
+        self.pause_delay = 0.0
+        if not blocking:
+            self.finish.set()
+
+    def done_today(self) -> bool:
+        return self.done
+
+    def paused_today(self) -> bool:
+        return self.held_today
+
+    def request_pause(self) -> bool:
+        self.pause.set()
+        return self.running
+
+    def pause_requested(self) -> bool:
+        return self.running and self.pause.is_set()
+
+    def dispatch(self) -> DispatchResult:
+        self.dispatch_calls += 1
+        self.running = True
+        self.pause.clear()
+        self.scanned.set()
+        while not self.finish.is_set() and not self.pause.is_set():
+            time.sleep(0.01)
+        paused = self.pause.is_set()
+        if paused:
+            time.sleep(self.pause_delay)
+        self.running = False
+        return DispatchResult(run_ref="scan", completed=self.completed and not paused, paused=paused)
+
+
+def test_the_days_scan_runs_without_a_search_after_it(tmp_path: Path) -> None:
+    scan = _DayScan()
+    svc, pipeline = _chain_service(tmp_path, scan)
+    svc.start_daily_scans()
+    _join_all(svc)
+    assert [(r["trigger"], r["status"]) for r in _executions(tmp_path, "hellowork_daily")] == [
+        ("daily", "completed")]
+    assert pipeline.dispatch_calls == 0
+    assert _executions(tmp_path, "pipeline_daily") == []
+
+
+def test_the_days_scan_is_left_alone_when_done_paused_or_searching(tmp_path: Path) -> None:
+    scan = _DayScan()
+    svc, pipeline = _chain_service(tmp_path, scan)
+    scan.done = True
+    assert svc.start_daily_scans() == {"hellowork": "done_today"}
+    scan.done, scan.held_today = False, True
+    assert svc.start_daily_scans() == {"hellowork": "paused_today"}
+    scan.held_today = False
+    pipeline.is_running = lambda: True  # type: ignore[method-assign]
+    assert svc.start_daily_scans() == {"hellowork": "search_running"}
+    svc.pause_all()
+    assert svc.start_daily_scans() == {"hellowork": "scheduler_paused"}
+    assert scan.dispatch_calls == 0
+
+
+@pytest.mark.parametrize("completed", [True, False])
+def test_the_days_scan_stops_trying_after_three_attempts(tmp_path: Path, completed: bool) -> None:
+    scan = _DayScan(completed=completed)      # never "done today": no offers, or a failure
+    svc, _pipeline = _chain_service(tmp_path, scan)
+    for _ in range(3):
+        svc.start_daily_scans()
+        _join_all(svc)
+    assert svc.start_daily_scans() == {"hellowork": "attempts_exhausted"}
+    assert scan.dispatch_calls == 3
+    svc.start_scans_with_search()             # a search still scans
+    _join_all(svc)
+    assert scan.dispatch_calls == 4
+
+
+def test_no_scan_after_a_search_when_the_days_scan_is_done(tmp_path: Path) -> None:
+    scan = _DayScan()
+    scan.done = True
+    svc, pipeline = _chain_service(tmp_path, scan)
+    pipeline.release.set()
+    assert svc.adopt_pipeline_run("run-1") is not None
+    _join_all(svc)
+    assert scan.dispatch_calls == 0
+
+
+def test_a_search_pauses_the_running_scan_which_continues_after_it(tmp_path: Path) -> None:
+    scan = _DayScan(blocking=True)
+    scan.pause_delay = 0.5                    # the search ends before the scan reached its checkpoint
+    svc, pipeline = _chain_service(tmp_path, scan)
+    svc.start_daily_scans()
+    assert scan.scanned.wait(5)
+    pipeline.release.set()
+    assert svc.adopt_pipeline_run("run-1") is not None
+    deadline = time.monotonic() + 5
+    while scan.dispatch_calls < 2:
+        assert time.monotonic() < deadline, "the paused scan was never continued"
+        time.sleep(0.02)
+    scan.finish.set()
+    _join_all(svc)
+    runs = sorted((r["trigger"], r["status"]) for r in _executions(tmp_path, "hellowork_daily"))
+    assert runs == [("daily", "interrupted"), ("with_search", "completed")]

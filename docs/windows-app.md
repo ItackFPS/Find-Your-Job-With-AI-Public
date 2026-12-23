@@ -21,9 +21,24 @@ Windows notifications from the tray app cover only the categories you opted into
 search or a HelloWork scan failed), `source_paused` (off: a scan paused or hit a rate
 limit) and `saved_expiring` (off; not available until saved offers carry an expiry date).
 
-Nothing runs on its own: no search or scan at start, no daily run, and the app does not start
-with Windows (ADR 0037). After a crash or a reboot there is no catch-up scan: the HelloWork scan
-that follows your next search continues from its last checkpoint without duplicating offers.
+By default nothing runs on its own: no search or scan at start, no daily run, and the app does not
+start with Windows (ADR 0037). To collect HelloWork when you sign in, see
+[Collecting at sign-in](#collecting-at-sign-in). Without it there is no catch-up scan after a crash
+or a reboot: the HelloWork scan that follows your next search continues from its last checkpoint without duplicating offers.
+
+## Collecting at sign-in
+
+```bat
+FindYourJob.cmd shortcut --where startup            :: turn it on
+FindYourJob.cmd shortcut --where startup --remove   :: turn it off
+```
+
+At Windows sign-in the app then starts in the notification area, with no window, and collects the
+day's HelloWork offers (about 30 minutes, once a day). It starts no search: the offers wait on the PC
+until you click "Lancer la recherche" (ADR 0038). A scan cut short by a shutdown continues at the
+next sign-in, and a search you start pauses the scan until it ends. Double-clicking
+`FindYourJob.cmd` opens the running app. **Quit** in the tray menu stops it until the next sign-in.
+After updating a source checkout, run `FindYourJob.cmd stop`, then start the app again.
 
 ## What runs, and who manages it
 
@@ -56,7 +71,7 @@ FindYourJob.cmd status           :: what is running and who owns it; starts noth
 FindYourJob.cmd stop             :: ask the running launcher to stop what it started
 FindYourJob.cmd dev              :: development: backend + Vite dev server (hot reload)
 FindYourJob.cmd dev --reload     :: ... and restart the backend on code changes
-FindYourJob.cmd shortcut         :: add a Start menu shortcut (--where desktop, --remove)
+FindYourJob.cmd shortcut         :: add a Start menu shortcut (--where desktop or startup, --remove)
 ```
 
 `python -m src.launcher ...` is the same thing from an activated virtual environment.
@@ -90,7 +105,7 @@ the Hugging Face Hub).
 
 ## Not running at logon
 
-The app does not start when you sign in (ADR 0037, owner decision). At each start, the tray app
+The app starts when you sign in only if you add the startup shortcut (above). At each start, the tray app
 removes this installation's "Start with Windows" entry (the per-user `Run` value
 `FindYourJobWithAI` an earlier 2.x version could set; another copy's entry is left alone). At its
 first start it also removes the per-user Task Scheduler task of 1.x, `FindYourJobWithAI_Backend`

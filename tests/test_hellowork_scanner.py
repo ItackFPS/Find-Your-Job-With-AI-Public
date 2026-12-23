@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import threading
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -873,3 +874,46 @@ class TestPauseReviewFollowUps:
         assert any("metier_dev-a" in u for u in refetched)  # the slug is re-collected
         assert url_2 in refetched
         assert staging.get_scan_checkpoint() is None
+
+
+class TestDayScan:
+    """done_today / paused_today: what the day's scan (issue #365) is decided on."""
+
+    COLLECT = "src.collectors.hellowork.HelloWorkCollector.collect"
+
+    def test_not_done_before_any_scan(self, scanner) -> None:
+        assert scanner.done_today() is False
+
+    def test_done_after_a_scan_that_brought_offers_and_only_for_that_day(self, scanner) -> None:
+        with patch(self.COLLECT, side_effect=_collect_side_effect([_raw_job()])):
+            scanner.run_scan()
+        assert scanner.done_today() is True
+        assert scanner.done_today(datetime.now(UTC) + timedelta(days=1)) is False
+
+    def test_a_scan_without_network_is_not_the_days_scan(self, scanner) -> None:
+        with patch(self.COLLECT, side_effect=lambda **_k: _collector_result([], ["no network"])):
+            scanner.run_scan()
+        assert scanner.last_scan_completed() is True
+        assert scanner.done_today() is False
+
+    def test_a_scan_with_more_errors_than_offers_is_not_the_days_scan(self, scanner) -> None:
+        with patch(self.COLLECT, side_effect=_collect_side_effect([_raw_job()], errors=["a", "b"])):
+            scanner.run_scan()
+        assert scanner.done_today() is False
+
+    def test_a_changed_profile_needs_a_new_scan(self, scanner) -> None:
+        with patch(self.COLLECT, side_effect=_collect_side_effect([_raw_job()])):
+            scanner.run_scan()
+        scanner.config = {"metier_slugs": ["infirmier"]}
+        assert scanner.done_today() is False
+
+    def test_a_scan_left_to_resume_is_not_done(self, scanner, staging) -> None:
+        with patch(self.COLLECT, side_effect=_collect_side_effect([_raw_job()])):
+            scanner.run_scan()
+        staging.save_scan_checkpoint("later", ["a"], state="interrupted")
+        assert scanner.done_today() is False
+
+    def test_a_pause_holds_for_the_day_only(self, scanner, staging) -> None:
+        staging.save_scan_checkpoint("s", ["a"], state="paused")
+        assert scanner.paused_today() is True
+        assert scanner.paused_today(datetime.now(UTC) + timedelta(days=1)) is False

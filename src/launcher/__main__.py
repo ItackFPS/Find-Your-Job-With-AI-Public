@@ -37,9 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command")
     sub.add_parser("start", parents=[run],
                    help="build the dashboard if needed, start the backend, open the dashboard")
-    sub.add_parser("tray", parents=[run],
-                   help="like start, but runs in the notification area with no console: closing "
-                        "the dashboard keeps searches running; Quit from the tray icon stops them")
+    tray = sub.add_parser("tray", parents=[run],
+                          help="like start, but runs in the notification area with no console: closing "
+                               "the dashboard keeps searches running; Quit from the tray icon stops them")
+    tray.add_argument("--collect", action="store_true",
+                      help="also collect the day's HelloWork offers, once a day (no search is "
+                           "started); what the startup shortcut runs")
     dev = sub.add_parser("dev", parents=[run], help="backend + Vite dev server with hot reload")
     dev.add_argument("--reload", action="store_true",
                      help="also restart the backend on code changes (interrupts running scans)")
@@ -47,7 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("stop", parents=[common], help="ask the running launcher to stop what it started")
     sc = sub.add_parser("shortcut", parents=[common],
                         help="create (or --remove) a shortcut for your Windows account")
-    sc.add_argument("--where", choices=("start-menu", "desktop"), default="start-menu")
+    sc.add_argument("--where", choices=("start-menu", "desktop", "startup"), default="start-menu",
+                    help="startup: start in the notification area at Windows sign-in and collect "
+                         "the day's HelloWork offers")
     sc.add_argument("--remove", action="store_true")
     au = sub.add_parser("autostart", parents=[common],
                         help="remove the Start with Windows entry an earlier version set "
@@ -87,7 +92,8 @@ def main(argv: list[str] | None = None) -> int:
 
             launcher = Launcher(settings, out, mode="start", window=args.window,
                                 handle_signals=False, backend_restarts=1)
-            return TrayApp(launcher, Autostart(root), legacy_task=LegacyStartupTask()).run()
+            return TrayApp(launcher, Autostart(root), legacy_task=LegacyStartupTask(),
+                           collect=args.collect).run()
         return Launcher(settings, out, mode=args.command, window=args.window,
                         reload=getattr(args, "reload", False)).run()
     out = Output(None)

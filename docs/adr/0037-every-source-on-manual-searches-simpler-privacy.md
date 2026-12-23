@@ -1,7 +1,8 @@
 # 0037 — Every source on, manual searches, simpler privacy actions
 
 Status: accepted (owner decisions of 2026-12-04 to 2026-12-07 on issue #344). Supersedes
-[0032](0032-temporary-collection-freeze.md). Amends [0036](0036-job-sources.md): unofficial sources no longer
+[0032](0032-temporary-collection-freeze.md). Amended by
+[0038](0038-collect-at-sign-in.md) (2026-12-23: an opt-in collection at sign-in). Amends [0036](0036-job-sources.md): unofficial sources no longer
 ship off and have no opt-in (plan rule I1 is withdrawn).
 
 ## Context

@@ -633,3 +633,47 @@ def test_schtasks_output_is_read_in_the_oem_code_page_on_windows(monkeypatch) ->
     monkeypatch.setattr(legacy_task.sys, "platform", "win32")
     legacy_task._run(["schtasks", "/Query", "/TN", TASK_NAME])
     assert seen["encoding"] == "oem" and seen["errors"] == "replace" and seen["timeout"] == 15
+
+
+# -- the day's scan at sign-in (issue #365) ----------------------------------------------------
+
+
+def _collecting(tmp_path: Path, monkeypatch, answers: list, stop_after: int) -> tuple[list[str], list[float]]:
+    launcher = _FakeLauncher(tmp_path)
+    launcher.backend_url = "http://127.0.0.1:51234"
+    posted: list[str] = []
+    waits: list[float] = []
+    monkeypatch.setattr("src.launcher.core.http_post", lambda url: posted.append(url) or answers.pop(0))
+    app = TrayApp(launcher, _Registry().autostart(tmp_path), pystray=_fake_pystray(),  # type: ignore[arg-type]
+                  image_loader=lambda _p: object(), watcher=RunWatcher("x", fetch=lambda _u: None),
+                  collect=True)
+    app._done.wait = lambda s=None: waits.append(s) or len(waits) >= stop_after  # type: ignore[method-assign]
+    app._collect_daily()
+    return posted, waits
+
+
+def test_collect_asks_for_the_days_scan_and_retries_soon_when_refused(tmp_path: Path, monkeypatch) -> None:
+    posted, waits = _collecting(tmp_path, monkeypatch, [None, (409, b""), (200, b"{}")], stop_after=3)
+    assert posted == ["http://127.0.0.1:51234/api/scheduler/collect"] * 3
+    assert waits == [60.0, 60.0, 1800.0]
+
+
+def test_only_collect_mode_asks_for_the_days_scan(tmp_path: Path, monkeypatch) -> None:
+    asked = threading.Event()
+    monkeypatch.setattr(TrayApp, "_collect_daily", lambda _self: asked.set())
+    for collect in (False, True):
+        app = TrayApp(_FakeLauncher(tmp_path), _Registry().autostart(tmp_path),  # type: ignore[arg-type]
+                      pystray=_fake_pystray(), image_loader=lambda _p: object(),
+                      watcher=RunWatcher("x", fetch=lambda _u: None), collect=collect)
+        app._done.set()
+        app._on_ready()
+        assert asked.wait(5 if collect else 0.2) is collect
+
+
+def test_collect_is_an_option_of_the_tray_command_only() -> None:
+    from src.launcher.__main__ import parse
+
+    assert parse(["tray", "--window", "none", "--collect"]).collect is True
+    assert parse(["tray"]).collect is False
+    with pytest.raises(SystemExit):
+        parse(["start", "--collect"])

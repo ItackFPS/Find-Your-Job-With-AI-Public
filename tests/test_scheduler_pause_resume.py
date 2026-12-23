@@ -233,3 +233,19 @@ def test_scheduler_pause_routes(tmp_path):
         assert client.get("/api/scheduler/status").json()["paused"] is False
     finally:
         app.state.scheduler = previous
+
+
+def test_collect_route_starts_the_days_scan(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from src.api.app import app
+    from src.api.routes import settings
+
+    service, db = _service(tmp_path, _RunningHandler(), _Clock(_DAY.replace(hour=8)))
+    monkeypatch.setitem(app.state._state, "scheduler", service)
+    client = TestClient(app)
+    scans = client.post("/api/scheduler/collect").json()["scans"]
+    service.join_dispatches(timeout=5)
+    assert [(e["id"], e["trigger"]) for e in _executions(db)] == [(scans["src"], "daily")]
+    with settings._cleanup.lock:
+        assert client.post("/api/scheduler/collect").status_code == 409
