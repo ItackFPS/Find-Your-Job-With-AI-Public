@@ -191,6 +191,7 @@ export interface RunStats {
     stage?: string
     processed?: number
     total?: number
+    waiting?: string[]   // collect stage: the sources still running
   }
   // Offers stored for the first time, and what the run achieved (src/pipeline/run_outcome.py).
   // Absent or empty on runs recorded before outcomes existed.

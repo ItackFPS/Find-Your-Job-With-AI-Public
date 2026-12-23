@@ -182,11 +182,22 @@ export function ConnectionBadge({ connection }: { connection: ConnectionState })
 
 // The "currently running" header bar shown above the funnel.
 function StageProgress({ stage, stats }: { stage: string; stats: RunStats }) {
+  const { t } = useTranslation()
   const live = stats.stage_progress
   if (live && live.stage === stage && typeof live.total === 'number' && live.total > 0) {
     const processed = live.processed ?? 0
     const pct = Math.min(100, Math.round((processed / live.total) * 100))
-    return <ProgressBar value={pct} label={`${processed.toLocaleString()} / ${live.total.toLocaleString()}`} rightLabel={`${pct}%`} />
+    const waiting = live.waiting ?? []
+    return (
+      <>
+        <ProgressBar value={pct} label={`${processed.toLocaleString()} / ${live.total.toLocaleString()}`} rightLabel={`${pct}%`} />
+        {waiting.length > 0 && (
+          <div style={{ marginTop: 'var(--space-2)', fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
+            {t('dashboard.waitingSources', { sources: waiting.join(', ') })}
+          </div>
+        )}
+      </>
+    )
   }
   // No reliable denominator yet for this stage — show an indeterminate
   // state rather than inventing a percentage.

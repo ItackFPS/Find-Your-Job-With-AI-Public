@@ -76,6 +76,15 @@ describe('Dashboard live run view', () => {
     expect(calls.filter(c => c.startsWith('GET /pipeline/runs/'))).toEqual([])
   })
 
+  it('names the sources a search is still waiting for', async () => {
+    const at = (processed: number, waiting: string[]) =>
+      event({}, { stage_progress: { stage: 'collect', processed, total: 3, waiting } })
+    const source = await showAndEmit(at(2, ['indeed']))
+    expect(await screen.findByText('Encore en cours : indeed')).toBeInTheDocument()
+    await act(async () => { source.emit(at(3, [])) })
+    expect(screen.queryByText(/^Encore en cours/)).toBeNull()
+  })
+
   it('shows no AI stage', async () => {
     await showAndEmit(event({ stage: 'score' }))
     expect(await screen.findByText('Notation')).toBeInTheDocument()

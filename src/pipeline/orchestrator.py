@@ -523,7 +523,11 @@ def run_pipeline(
         # fields the rest of the pipeline already reads, just written earlier
         # than the single end-of-stage assignment that used to be the only
         # update.
-        _collect_reporter = _stage_reporter(progress_callback, stats, "collect", len(active_sources))
+        # The sources still running are named, so one slow source does not look like a stuck run.
+        _waiting = {cfg["name"] for cfg in active_sources}
+        _collect_reporter = _stage_reporter(progress_callback, stats, "collect", len(active_sources),
+                                            detail=lambda: {"waiting": sorted(_waiting)})
+        _collect_reporter(0)
         _sources_done = 0
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
@@ -543,6 +547,7 @@ def run_pipeline(
                 for err in errors:
                     stats.errors.append(err)
                 _sources_done += 1
+                _waiting.discard(name)
                 stats.collected = len(all_jobs)
                 _collect_reporter(_sources_done)
 
@@ -1308,6 +1313,7 @@ def _stage_reporter(
     stats: PipelineStats,
     stage: str,
     total: int,
+    detail: Callable[[], dict[str, Any]] | None = None,
 ) -> Callable[[int], None]:
     """Return a callable(processed) that throttles updates to a sane cadence.
 
@@ -1318,6 +1324,7 @@ def _stage_reporter(
     for tiny stages. The very last item (processed >= total) always
     reports immediately, uncapped by the time floor, so a stage never
     appears to "hang" at less than 100% after it has actually finished.
+    ``detail`` adds its keys to each update.
     """
     if progress_callback is None or total <= 0:
         return lambda processed: None
@@ -1336,7 +1343,8 @@ def _stage_reporter(
             return
         state["last_processed"] = processed
         state["last_time"] = now
-        stats.stage_progress = {"stage": stage, "processed": processed, "total": total}
+        stats.stage_progress = {"stage": stage, "processed": processed, "total": total,
+                                **(detail() if detail else {})}
         _notify(progress_callback, stage, stats)
 
     return _report

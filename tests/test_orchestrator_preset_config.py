@@ -107,6 +107,26 @@ def test_indeed_gets_the_profile_home_as_its_local_partition(tmp_path, monkeypat
     assert config["local_area"] == {"name": "Clermont-Ferrand", "radius_km": 60}
 
 
+def test_the_collect_stage_names_the_sources_still_running(tmp_path, monkeypatch) -> None:
+    """One slow source left the bar at "2 / 3" for minutes with nothing said (2026-12-23)."""
+    from src.collectors.registry import registry
+    from src.pipeline.orchestrator import run_pipeline
+
+    monkeypatch.setattr(registry, "get_collector_class", lambda src_type: _Recorder)
+    (tmp_path / "profile.yaml").write_text("target_domains: [infirmier]\n", encoding="utf-8")
+    (tmp_path / "filters.yaml").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "sources.yaml").write_text(
+        "sources:\n  - {name: indeed, type: indeed, active: true}\n"
+        "  - {name: france-travail-web, type: france_travail_web, active: true}\n", encoding="utf-8")
+    seen: list[dict[str, Any]] = []
+    run_pipeline(db_path=str(tmp_path / "t.db"), config_dir=str(tmp_path),
+                 progress_callback=lambda stage, s: seen.append(dict(s["stage_progress"])))
+    collect = [p for p in seen if p.get("stage") == "collect"]
+    assert collect[0] == {"stage": "collect", "processed": 0, "total": 2,
+                          "waiting": ["france-travail-web", "indeed"]}
+    assert collect[-1]["processed"] == 2 and collect[-1]["waiting"] == []
+
+
 def test_indeed_without_a_home_gets_no_local_area(tmp_path, monkeypatch) -> None:
     config = _run_indeed(tmp_path, monkeypatch, "target_domains: [infirmier]\n")
     assert "local_area" not in config
