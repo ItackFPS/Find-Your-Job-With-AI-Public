@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from src.geo.places import resolve_place
 from src.models.job import Job
 from src.models.profile import JobSearchProfile
 from src.pipeline import location_distance as ld
@@ -277,3 +278,35 @@ def test_ft_departments_cover_home_and_radius():
     assert {"04", "06", "13", "83", "84"} <= set(wide)
     centre_only = ld.ft_departments(_cfg(max_distance_km=5))
     assert centre_only == ["83"]                              # the home département is always read
+
+
+# --- Indeed's region codes ("Montreuil, A8, France") --------------------------------------------
+
+@pytest.mark.parametrize("location, department, region", [
+    ("Montreuil, A8, France", "93", "11"),              # six communes in France, one in Île-de-France
+    ("Valence, ARA, France", "26", "84"),
+    ("Bordeaux, NA, France", "33", "75"),
+    ("Marseille, B8, France", "13", "93"),
+    ("La Défense, A8, France", None, "11"),             # not a commune: the region is known
+    ("Cherbourg-Octeville, N, France", None, "28"),
+    ("A8, France", None, "11"),
+    ("Saint-Denis, DTM, France", "974", "04"),          # overseas, not Seine-Saint-Denis
+])
+def test_indeed_region_codes_are_read(location, department, region):
+    place = resolve_place(location, ["FR"])
+    assert place is not None and place.confidence == "exact"
+    assert (place.department, place.region) == (department, region)
+
+
+@pytest.mark.parametrize("location, countries", [
+    ("Genève, GE, Suisse", ["CH"]), ("Montreuil, GE", None), ("NA", None)])
+def test_a_region_code_is_only_read_in_indeeds_format(location, countries):
+    place = resolve_place(location, countries)
+    assert place is None or place.region not in ("44", "75")
+
+
+def test_a_far_indeed_offer_with_a_region_code_is_excluded():
+    cfg = _cfg(strict_distance=True)
+    for location in ("Montreuil, A8, France", "La Défense, A8, France", "Saint-Denis, DTM, France"):
+        assert ld.strict_distance_exclusion(ld.assess(_job(location=location), cfg), cfg) is True
+    assert ld.strict_distance_exclusion(ld.assess(_job(location="Aubagne, B8, France"), cfg), cfg) is False
