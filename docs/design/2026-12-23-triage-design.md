@@ -147,7 +147,8 @@ Offres                                                      [Rechercher…]  [Fi
 - `PUT /api/jobs/{id}/seen` marks one offer. `POST /api/jobs/seen` with
   `{"stored_before": <time>, "min_tier": "relevant"}` marks the offers Nouveautés lists for that
   tier, stored up to that time. An offer below the tier was never shown, so it stays new and
-  appears if its score rises later.
+  appears if its score rises later. The request is refused if a search finished after that time,
+  because its offers were stored earlier but never shown.
 
 ### Card facts
 
@@ -202,6 +203,10 @@ Offers with level evidence go from 44 % to 67 %. Weights become location 0.35, d
 only one where no currently shown offer falls below the "Pertinente" threshold (19 rise above it).
 The simulation adjusted the stored scores; PR 5 repeats it with the real scoring code.
 
+Correction found while planning: with these weights alone, an offer at the nearest place would lose to
+a remote one with better skills. The nearest-place bonus therefore goes from 0.08 to 0.10. Simulated
+again: still no shown offer lost, 20 rise above the threshold.
+
 Two limits to know:
 
 - **The gain is modest:** 18 of today's top 20 stay. Most of the benefit is further down the list.
@@ -241,7 +246,8 @@ Five pull requests, one after the other, each useful alone:
 - **Order:** 3 and 30 day limits, unknown and future dates, unchanged score and tier, text search
   order untouched.
 - **Level:** each wording, negations, conflicting wording, a senior profile, and no offer newly
-  rejected. `tests/test_location_priority_protection.py` passes unmodified.
+  rejected. In `tests/test_location_priority_protection.py` only the pinned weights, factor names and
+  bonus change; every assertion about which offer ranks first stays.
 - **Frontend:** wide and narrow layouts, deep link, keyboard ignored in fields, filters kept on
   return, no serious accessibility violation.
 - Tests use temporary databases and made-up profiles. Each visible change is also checked in the
