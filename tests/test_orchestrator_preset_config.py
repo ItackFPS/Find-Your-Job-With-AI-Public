@@ -104,7 +104,20 @@ def test_indeed_gets_the_profile_home_as_its_local_partition(tmp_path, monkeypat
         "geography:\n"
         "  home: {name: Clermont-Ferrand, insee: '63113', lat: 45.7797, lon: 3.0863, department: '63'}\n"
         "  max_distance_km: 60\n"))
-    assert config["local_area"] == {"name": "Clermont-Ferrand", "radius_km": 60}
+    assert config["local_area"] == {"name": "Clermont-Ferrand", "radius_km": 60, "strict": True}  # strict by default
+
+
+@pytest.mark.parametrize("precision, strict", [("commune", True), ("department", False)])
+def test_a_strict_distance_reaches_the_indeed_local_area(tmp_path, monkeypatch, precision, strict) -> None:
+    """A home known only as a département has a wider margin: the nationwide search stays."""
+    config = _run_indeed(tmp_path, monkeypatch, (
+        "target_domains: [infirmier]\n"
+        "geography:\n"
+        "  home: {name: Clermont-Ferrand, insee: '63113', lat: 45.7797, lon: 3.0863, department: '63',"
+        f" precision: {precision}}}\n"
+        "  max_distance_km: 60\n"
+        "  strict_distance: true\n"))
+    assert config["local_area"].get("strict", False) is strict
 
 
 def test_indeed_without_a_home_gets_no_local_area(tmp_path, monkeypatch) -> None:
