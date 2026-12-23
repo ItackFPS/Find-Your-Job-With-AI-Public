@@ -226,6 +226,39 @@ def test_the_profile_home_replaces_the_city_list():
     assert len(calls) == 1 + 4 + 1
 
 
+@pytest.mark.parametrize("local_rows, types", [
+    (299, []), (300, ["fulltime", "parttime", "internship", "contract"])])
+def test_a_strict_radius_searches_around_the_home_and_remote_offers_only(local_rows, types):
+    """Offers beyond a strict radius are rejected later: reading all of France took 9 minutes."""
+    def answers(kw):
+        if kw.get("is_remote"):
+            return ["remote-1"]
+        return [str(kw["job_type"])] if kw.get("job_type") else [f"local-{i}" for i in range(local_rows)]
+
+    scrape, calls = _recording_scrape(answers)
+    c = IndeedCollector({"discovery_queries": ["infirmier"],
+                         "local_area": {"name": "Clermont-Ferrand", "radius_km": 50, "strict": True}},
+                        scrape=scrape)
+    result = c.collect()
+    assert [(k["location"], k.get("job_type"), k.get("distance"), k.get("is_remote")) for k in calls] == [
+        ("Clermont-Ferrand", None, 32, None), *[("Clermont-Ferrand", t, 32, None) for t in types],
+        ("France", None, None, True)]
+    assert len(result.jobs) == local_rows + len(types) + 1 and not result.errors
+
+
+def test_a_block_stops_a_strict_radius_search_too():
+    calls = []
+
+    def scrape(**kw):
+        calls.append(kw)
+        return FakeFrame([], error="response status code 429")
+
+    IndeedCollector({"discovery_queries": ["infirmier", "commercial"],
+                     "local_area": {"name": "Clermont-Ferrand", "radius_km": 50, "strict": True}},
+                    scrape=scrape).collect()
+    assert len(calls) == 1
+
+
 def test_no_local_split_when_job_types_bring_almost_nothing_new():
     """A complete-looking answer (développeur, 2026-11-24: cities added 5 of 344) stops at the job types."""
     base = [f"b{i}" for i in range(100)]

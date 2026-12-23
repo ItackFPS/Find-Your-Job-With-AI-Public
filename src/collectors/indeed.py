@@ -24,6 +24,11 @@ cut one. Each nationwide search (location = ``default_location``) is therefore f
      per offer of the base search and the base search stayed under its cap: the profile's
      home with its maximum distance as radius (``local_area``, injected by the orchestrator),
      else each city of ``partition_cities`` (radius ``city_radius_miles``).
+  With a strict maximum distance (``local_area["strict"]``) the filter rejects every on-site or
+  hybrid offer beyond the radius, so France is not read: each keyword is searched around the
+  home (then per job type there when the answer is large enough to be cut), then France-wide
+  for fully remote offers only. Reading all of France took 9 minutes for 11,033 offers
+  (2026-12-23).
   Offers are united by Indeed job key. The first answer with HTTP 403 or 429 stops every
   remaining search of the run (no retry, no proxy): Indeed asked to slow down.
 
@@ -63,6 +68,9 @@ _DEFAULT_PARTITION_CITIES: tuple[str, ...] = (
     "Paris", "Lyon", "Marseille", "Toulouse", "Lille", "Bordeaux", "Nantes", "Strasbourg",
     "Rennes", "Montpellier", "Nice", "Clermont-Ferrand",
 )
+# A search around the home with fewer rows is taken as complete: up to 234 rows, the job types
+# added 3 offers to 427 (2026-12-23); the cut answers seen had 588 rows or more.
+_LOCAL_SPLIT_ROWS = 300
 _KM_PER_MILE = 1.609344
 # Indeed answered "slow down": stop the run's remaining searches.
 _BLOCKED_STATUSES = frozenset({403, 429})
@@ -148,6 +156,7 @@ class IndeedCollector(BaseCollector):
                             local split to run (default: 0.05).
         local_area          {"name": <place>, "radius_km": <km>}: the profile's home and maximum
                             distance (orchestrator). Replaces partition_cities when set.
+                            With "strict": true, France is only searched for remote offers.
         partition_cities    Cities searched when there is no local_area (default: 12 largest).
         city_radius_miles   Radius of a partition_cities search (default: 25).
 
@@ -220,10 +229,11 @@ class IndeedCollector(BaseCollector):
         blocked = False
 
         def run(keyword: str, location: str, job_type: str | None = None,
-                distance: int | None = None) -> tuple[int, int]:
+                distance: int | None = None, remote_only: bool = False) -> tuple[int, int]:
             """One search; returns (rows, new offers). Sets ``blocked`` on a 403/429."""
             nonlocal blocked
-            rows, error = self._collect_query(scrape, keyword, location, job_type=job_type, distance=distance)
+            rows, error = self._collect_query(scrape, keyword, location, job_type=job_type,
+                                              distance=distance, remote_only=remote_only)
             new = 0
             for raw in rows:
                 key = raw.get("source_job_id")
@@ -232,8 +242,9 @@ class IndeedCollector(BaseCollector):
                     all_jobs.append(raw)
                     new += 1
             label = f"{keyword} @ {location}" + (f" [{job_type}]" if job_type else "")
+            label += " [remote]" if remote_only else ""
             searches.append({"keyword": keyword, "location": location, "job_type": job_type,
-                             "distance_miles": distance, "rows": len(rows), "new": new, "error": error})
+                             "distance_miles": distance, "remote_only": remote_only, "rows": len(rows), "new": new, "error": error})
             if error:
                 errors.append(f"indeed [{label}]: {error}")
                 m = _STATUS.search(error)
@@ -241,10 +252,24 @@ class IndeedCollector(BaseCollector):
                     blocked = True
             return len(rows), new
 
+        home, home_miles = "", 0
+        if self.local_area is not None:
+            home = str(self.local_area["name"])
+            home_miles = max(5, math.ceil(float(self.local_area.get("radius_km") or 40) / _KM_PER_MILE))
+
         try:
             for keyword, location in effective:
                 if blocked:
                     break
+                if (self.partition and location == self.default_location
+                        and self.local_area is not None and self.local_area.get("strict")):
+                    local_rows = run(keyword, home, distance=home_miles)[0]
+                    for job_type in self.partition_job_types if local_rows >= _LOCAL_SPLIT_ROWS else ():
+                        if not blocked:
+                            run(keyword, home, job_type=job_type, distance=home_miles)
+                    if not blocked:
+                        run(keyword, location, remote_only=True)
+                    continue
                 base_rows, base_new = run(keyword, location)
                 if not self.partition or location != self.default_location or blocked:
                     continue
@@ -257,9 +282,7 @@ class IndeedCollector(BaseCollector):
                 if blocked or (not capped and type_new < self.partition_min_gain * max(base_new, 1)):
                     continue
                 if self.local_area is not None:
-                    radius_km = float(self.local_area.get("radius_km") or 40)
-                    run(keyword, str(self.local_area["name"]),
-                        distance=max(5, math.ceil(radius_km / _KM_PER_MILE)))
+                    run(keyword, home, distance=home_miles)
                 else:
                     for city in self.partition_cities:
                         if blocked:
@@ -276,7 +299,8 @@ class IndeedCollector(BaseCollector):
                                metadata={"searches": searches, "blocked": blocked})
 
     def _collect_query(self, scrape: ScrapeFn, keyword: str, location: str, *, job_type: str | None = None,
-                       distance: int | None = None) -> tuple[list[dict[str, Any]], str | None]:
+                       distance: int | None = None,
+                       remote_only: bool = False) -> tuple[list[dict[str, Any]], str | None]:
         """One jobspy search. Returns ``(raw jobs, error or None)``; never raises except
         ``RequestBudgetExceeded`` (the run's page budget is spent).
 
@@ -290,6 +314,8 @@ class IndeedCollector(BaseCollector):
             extra["job_type"] = job_type
         if distance is not None:
             extra["distance"] = distance
+        if remote_only:
+            extra["is_remote"] = True
         with _jobspy_errors() as logged:
             try:
                 df = scrape(
