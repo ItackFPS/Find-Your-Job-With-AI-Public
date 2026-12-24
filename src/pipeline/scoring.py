@@ -1458,23 +1458,28 @@ def _score_level_fit(job: Job, config: dict[str, Any], gate_result: GateResult |
     3. a title at a target level: ``_score_seniority_match``'s value;
     4. the words of the offer ("débutant accepté"), for a person who targets junior or below;
     5. else neutral.
+
+    0.0 is kept for a title above the targets, because it fires the gate: a setting of 0 elsewhere
+    gives the lowest score, not the gate.
     """
     # A board's own level field: a fallback for a title that says nothing (_score_seniority_match).
     job_level = job.raw_payload.get("job_level") if isinstance(job.raw_payload, dict) else None
     title_score = _score_seniority_match(job.title, config, job_level=job_level)
     if title_score == 0.0:
         return 0.0
-    if gate_result is not None and gate_result.min_experience_years is not None:
-        return _score_experience_fit(job, config, gate_result)
-    if title_score != 0.5:
+    years_known = gate_result is not None and gate_result.min_experience_years is not None
+    if not years_known and title_score != 0.5:
         return title_score
-    if config.get("scoring", {}).get("level_fit", {}).get("use_wording") is True:
+    wording = None
+    if not years_known and config.get("scoring", {}).get("level_fit", {}).get("use_wording") is True:
         wording = wording_level(job.title, job.description)
-        if wording == "entry":
-            return _get_float(config, "scoring.level_fit.entry_score", 0.9)
-        if wording == "experienced":
-            return _get_float(config, "scoring.level_fit.experienced_score", 0.3)
-    return _score_experience_fit(job, config, None)
+    if wording == "entry":
+        score = _get_float(config, "scoring.level_fit.entry_score", 0.9)
+    elif wording == "experienced":
+        score = _get_float(config, "scoring.level_fit.experienced_score", 0.3)
+    else:
+        score = _score_experience_fit(job, config, gate_result)   # the years, else neutral
+    return max(score, 1e-6)
 
 
 def _score_seniority_match(

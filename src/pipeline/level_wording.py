@@ -9,8 +9,8 @@ import re
 import unicodedata
 from typing import Literal
 
-# "Débutant(e)", "débutant·e·s", "diplômé.e": read as the plain word.
-_INCLUSIVE = re.compile(r"(?<=[a-z])(?:[(/.\u00b7-](?:e|ne)s?\)?(?:[.\u00b7-]s)?|\(s\))(?![a-z])")
+# "Débutant(e)", "débutant(e)s", "débutant·e·s", "diplômé.e": read as the plain word.
+_INCLUSIVE = re.compile(r"(?<=[a-z])(?:[(/.\u00b7-](?:e|ne)s?\)?(?:[.\u00b7-]?s)?|\(s\))(?![a-z])")
 
 # Wordings that cancel or invert a phrase below; removed before the search.
 _CANCELLED = re.compile(

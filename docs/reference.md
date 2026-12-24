@@ -17,7 +17,7 @@ Source code is the source of truth: when this page and the code disagree, the co
 | 5 | Deduplication | `src/pipeline/deduplicate.py` | Intra- and cross-source identity resolution (see below) |
 | 6 | Hard filtering | `src/pipeline/filter.py` | Location, remote policy, work mode, seniority (title keywords; off for a v2 profile, where the requirements gate weighs the career stage, ADR 0004), publication age, salary, title-keyword exclusions, contract type — first failing check rejects the job |
 | 7 | Requirements gate | `src/requirements/gate.py` (`HardConstraintGate`) | Hard/soft rejection based on stated education, years of experience, and principal/mandatory skills vs. your profile (see [Job Scoring](#job-scoring)) |
-| 8 | Deterministic scoring | `src/pipeline/scoring.py` | 5-factor weighted score with domain/seniority hard gates and a tier classification |
+| 8 | Deterministic scoring | `src/pipeline/scoring.py` | 4-factor weighted score with domain/seniority hard gates and a tier classification |
 | 9 | Storage | `src/storage/sqlite.py` | Batch upsert into `jobs.db`, including the FTS5 full-text index |
 | 10 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings, blended into the final score |
 | — | Output | Web dashboard, CLI summary | See the dedicated sections below |
@@ -95,9 +95,9 @@ final score:
 
 | Tier | Threshold |
 |---|---|
-| `exceptional` | ≥ 80 |
-| `excellent` | ≥ 72 |
-| `strong` | ≥ 65 |
+| `exceptional` | ≥ 84 |
+| `excellent` | ≥ 75 |
+| `strong` | ≥ 67 |
 | `relevant` | ≥ 60 |
 | `low_priority` | below 60 |
 

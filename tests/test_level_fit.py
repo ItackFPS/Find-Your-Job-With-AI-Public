@@ -40,6 +40,7 @@ def test_wording(text: str, expected: str | None) -> None:
 @pytest.mark.parametrize("text,expected", [
     ("DÉBUTANTS ACCEPTÉS", "entry"), ("Débutant(e) accepté(e)", "entry"), ("Jeune diplômé·e", "entry"),
     ("Débutant(e) non accepté(e)", None), ("Débutant·e·s non accepté·e·s", None), ("Débutants s’abstenir", None),
+    ("Débutant(e)s non accepté(e)s", None), ("Débutant(e)s s'abstenir", None), ("Débutant(e)s accepté(e)s", "entry"),
     ("Débutant\n   non   accepté", None), ("Première\nexpérience", "entry"),
     ("Expérience professionnelle\nsignificative", "experienced"), ("Profil expérimenté(e)", "experienced"),
     ("Vous rejoignez une équipe sérieuse", None)])
@@ -97,6 +98,18 @@ def test_a_title_above_the_targets_scores_0() -> None:
     explained = explain_score(offer, _config(), _years(1))
     assert explained.seniority_gate_fired
     assert explained.composite == pytest.approx(explained.pre_gate_score * 0.55)
+
+
+def test_only_a_title_fires_the_seniority_gate() -> None:
+    """A setting of 0 is a low score, not a title above the targets."""
+    old = {"scoring": {"seniority_match": {"weight": 0.15}, "experience_fit": {"weight": 0.10, "floor": 0, "unknown_score": 0}}}
+    wording = _config()
+    wording["scoring"]["level_fit"]["experienced_score"] = 0
+    for offer, config, years in ((_job(), old, 9), (_job(), old, None),
+                                 (_job(description="Expérience significative"), wording, None)):
+        explained = explain_score(offer, config, _years(years))
+        assert explained.factors["level_fit"] == pytest.approx(0.0, abs=1e-5)
+        assert not explained.seniority_gate_fired
 
 
 def test_a_level_given_by_the_source_counts_when_the_title_says_nothing() -> None:

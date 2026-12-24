@@ -111,7 +111,7 @@ not counted).
 | Deduplication | `src/pipeline/deduplicate.py` | Intra- and cross-source deduplication via a deterministic identity hierarchy |
 | Filtering | `src/pipeline/filter.py` | Ordered hard-constraint checks: location, remote, work_mode, seniority, published_age, salary, title_keywords, contract_type — first failure rejects the job |
 | Requirements gate | `src/requirements/gate.py` (`HardConstraintGate`) | Hard/soft rejection on stated education, years of experience, and principal/mandatory skills vs. the profile. Failures are caught and treated as pass-through (recorded in `stats.requirements_gate_error`), never fatal |
-| Scoring | `src/pipeline/scoring.py` | 5-factor weighted composite (location/domain/skills/seniority/experience) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
+| Scoring | `src/pipeline/scoring.py` | 4-factor weighted composite (location/domain/skills/level) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
 | Storage | `src/storage/sqlite.py` | Batch upsert into SQLite with an FTS5 full-text index; runs immediately after scoring |
 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings (`paraphrase-multilingual-MiniLM-L12-v2`), with a persistent SQLite-backed cache |
 | Web API | `src/api/app.py` | FastAPI application serving REST endpoints, background workers, and the built React frontend |
