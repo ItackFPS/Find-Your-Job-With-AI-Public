@@ -12,6 +12,9 @@ told them apart, so every visit started again from the top of the same list.
   application status. Appearing in the list does not count. An offer without it is new.
 - **Display only.** It feeds the Nouveautés view, its count and the marker on the cards. No filter,
   score, order or search reads it: this is not the learning removed by ADR 0034.
+- **The marks follow the offer.** When a run keeps another copy of the offer (deduplication, for
+  example a better-ranked source now lists it), the seen date and the application status move to the
+  kept copy; marks the kept copy already has win.
 - **The list never shifts.** Offers opened during a visit stay in Nouveautés, dimmed, until the page is
   opened again (`opened_at` on `GET /api/jobs`).
 - **Marking everything is bounded.** "Tout marquer comme vu" sends the time the list was loaded: nothing
@@ -25,5 +28,5 @@ told them apart, so every visit started again from the top of the same list.
 ## Consequences
 - An offer opened by mistake cannot be made new again.
 - After "Effacer mon activité", every offer is new again.
-- Code: `src/storage/sqlite.py` (`mark_seen`, `mark_all_seen`), `src/api/routes/jobs.py`,
+- Code: `src/storage/sqlite.py` (`mark_seen`, `mark_all_seen`, `move_user_marks`), `src/api/routes/jobs.py`,
   `frontend/src/pages/Jobs.tsx`.

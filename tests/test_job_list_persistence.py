@@ -308,3 +308,111 @@ def test_a_user_reported_offer_stays_expired_when_collected_again(board) -> None
     carried = board(alpha=[], beta=B)                     # and never carried
     assert carried["carried_by_source"] == {"alpha": 1}
     assert _row(board.db, "alpha-1")["expiry_reason"] == "user_report"
+
+
+# -- the user's marks follow an offer whose kept copy changes ------------------------------------
+
+def _copy(source: str, n: int, **extra: Any) -> dict[str, Any]:
+    """The same offer as every other ``_copy(_, n)``, with its own id, URL and text per source."""
+    return {**_job(source, n), "title": f"Python Developer {n}", "company": f"Acme {n}", **extra}
+
+
+def _mark(db: str, source_job_id: str, status: str | None = None) -> None:
+    from src.storage.sqlite import Storage
+
+    s = Storage(db_path=db)
+    try:
+        job_id = _row(db, source_job_id)["id"]
+        s.mark_seen(job_id, datetime(2026, 12, 1, tzinfo=UTC))
+        if status:
+            s.update_application_status(job_id, status)
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("old_copy_collected", [True, False], ids=["collected", "carried"])
+def test_the_users_marks_follow_the_offer_to_a_better_ranked_source(board, old_copy_collected: bool) -> None:  # noqa: ANN001
+    old = [_copy("beta", 1)]
+    board(beta=old)
+    _mark(board.db, "beta-1", "applied")
+    seen_at = _row(board.db, "beta-1")["seen_at"]
+    assert seen_at
+
+    board(alpha=[_copy("alpha", 1)], beta=old if old_copy_collected else [])
+    assert _listed(board.db) == {"alpha": 1}              # the other copy is kept, under another id
+    kept = _row(board.db, "alpha-1")
+    assert (kept["seen_at"], kept["application_status"]) == (seen_at, "applied")
+    assert _row(board.db, "beta-1")["application_status"] is None  # tracked once, not twice
+
+
+def test_the_users_marks_come_back_with_the_first_copy(board) -> None:  # noqa: ANN001
+    board(beta=[_copy("beta", 1)])
+    _mark(board.db, "beta-1", "applied")
+    board(alpha=[_copy("alpha", 1)], beta=[_copy("beta", 1)])
+    _mark(board.db, "alpha-1", "interview")
+
+    board(beta=[_copy("beta", 1)])                        # alpha's copy is only carried now
+    assert _listed(board.db) == {"beta": 1}
+    assert _row(board.db, "beta-1")["application_status"] == "interview"
+
+
+def test_the_users_marks_follow_an_offer_merged_within_its_source(board) -> None:  # noqa: ANN001
+    """Two offers of one source merged first, then merged into a better-ranked source's copy."""
+    same_text = {"title": "Python Developer 1", "company": "Acme 1", "description": "Python developer position."}
+    board(beta=[_copy("beta", 1)])
+    _mark(board.db, "beta-1", "applied")
+    board(alpha=[_copy("alpha", 1)], beta=[_job("beta", 2) | same_text, _job("beta", 1) | same_text])
+    assert _listed(board.db) == {"alpha": 1}
+    assert _row(board.db, "alpha-1")["application_status"] == "applied"
+
+
+def test_a_status_given_to_the_kept_copy_is_not_replaced(board) -> None:  # noqa: ANN001
+    board(alpha=[_copy("alpha", 1, title="Python Developer one")], beta=[_copy("beta", 1)])
+    _mark(board.db, "alpha-1", "interview")
+    _mark(board.db, "beta-1", "to_apply")
+    board(alpha=[_copy("alpha", 1)], beta=[_copy("beta", 1)])
+    assert _listed(board.db) == {"alpha": 1}
+    assert _row(board.db, "alpha-1")["application_status"] == "interview"
+    assert _row(board.db, "beta-1")["application_status"] == "to_apply"  # never silently lost
+
+
+def test_the_users_marks_stay_when_the_kept_copy_is_rejected(board) -> None:  # noqa: ANN001
+    """The profile now rejects the better-ranked copy, stored by an earlier run: it is not listed,
+    so the marks do not move to it."""
+    old = _copy("beta", 1)
+    board(alpha=[_copy("alpha", 1, title="Python Developer one")], beta=[old])
+    _mark(board.db, "beta-1", "applied")
+    board(alpha=[_copy("alpha", 1, url=old["url"], title="Baker")], beta=[old])
+    assert _listed(board.db) == {}
+    assert _row(board.db, "alpha-1")["application_status"] is None
+    assert _row(board.db, "beta-1")["application_status"] == "applied"
+
+
+def test_the_users_marks_do_not_move_to_a_copy_reported_gone(board) -> None:  # noqa: ANN001
+    from src.storage.sqlite import Storage
+
+    board(alpha=[_copy("alpha", 1, title="Python Developer one")], beta=[_copy("beta", 1)])
+    s = Storage(db_path=board.db)
+    assert s.set_reported_expired(_row(board.db, "alpha-1")["id"], True, datetime.now(UTC))
+    s.close()
+    _mark(board.db, "beta-1", "applied")
+    board(alpha=[_copy("alpha", 1)], beta=[_copy("beta", 1)])
+    assert _row(board.db, "alpha-1")["application_status"] is None
+    assert _row(board.db, "beta-1")["application_status"] == "applied"
+
+
+def test_a_run_that_fails_after_storage_moves_no_mark(board, monkeypatch) -> None:  # noqa: ANN001
+    """The previous list, with the old copy, stays the visible one."""
+    from src.pipeline import semantic_matching
+
+    board(beta=[_copy("beta", 1)])
+    _mark(board.db, "beta-1", "applied")
+
+    def boom(*_a: Any, **_k: Any) -> None:
+        raise RuntimeError("stopped after storage")
+
+    monkeypatch.setattr(semantic_matching, "load_semantic_config", boom)
+    board(alpha=[_copy("alpha", 1)], beta=[_copy("beta", 1)])
+    assert _row(board.db, "alpha-1")["application_status"] is None    # stored, then the run failed
+    assert _listed(board.db) == {"beta": 1}
+    assert _row(board.db, "beta-1")["application_status"] == "applied"
