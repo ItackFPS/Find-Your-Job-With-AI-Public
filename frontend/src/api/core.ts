@@ -54,6 +54,9 @@ export interface JobListFilters {
   min_tier?: string
   include_expired?: boolean
   tracked_only?: boolean
+  // Offers not opened yet; with `opened_at` (ISO), also those seen since that time.
+  new_only?: boolean
+  opened_at?: string
 }
 
 // How many offers the Jobs list shows for these filters, all pages together (Phase B B7-C).
@@ -189,6 +192,9 @@ export const listJobs = (params?: {
   include_expired?: boolean
   // Offers in the application tracker, whatever the run (issue #253).
   tracked_only?: boolean
+  // Offers not opened yet, and those seen since `opened_at`.
+  new_only?: boolean
+  opened_at?: string
   limit?: number
   offset?: number
 }) => api.get<Job[]>('/jobs', { params }).then(r => r.data)
@@ -198,6 +204,11 @@ export const setJobAvailability = (id: string, available: boolean) =>
   api.post<Job>(`/jobs/${id}/availability`, { available }).then(r => r.data)
 
 export const getJob = (id: string) => api.get<Job>(`/jobs/${id}`).then(r => r.data)
+// The user opened this offer: it is no longer new.
+export const markSeen = (id: string): Promise<void> => api.put(`/jobs/${id}/seen`).then(() => undefined)
+// Marks the new offers listed for this tier and stored up to that time; 409 when a search finished since.
+export const markAllSeen = (storedBefore: string, minTier: string) =>
+  api.post<{ marked: number }>('/jobs/seen', { stored_before: storedBefore, min_tier: minTier }).then(r => r.data)
 export const getJobExplanation = (id: string) =>
   api.get<JobExplanation>(`/jobs/${id}/explanation`).then(r => r.data)
 export const updateJobApplicationStatus = (id: string, status: string | null) =>

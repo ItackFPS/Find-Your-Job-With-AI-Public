@@ -19,6 +19,12 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
   // The headline counts what the Jobs page lists by default (relevant or better), P-017.
   const listed = useQuery({ queryKey: ['default-list-count', run?.id ?? null], queryFn: () => countJobs({ min_tier: 'relevant' }) })
 
+  // Offers not opened yet, among those the Jobs page lists by default.
+  const fresh = useQuery({
+    queryKey: ['jobs-count', { min_tier: 'relevant', new_only: true }, run?.id ?? null],
+    queryFn: () => countJobs({ min_tier: 'relevant', new_only: true }),
+  })
+
   // Sources by their display name (owner 2026-12-07: "Friendly names"), the id when there is none.
   const sourceName = (id: string) => t(`settings.sources.names.${id}`, { defaultValue: id })
   const sources = Object.values(run?.stats.by_source ?? {})
@@ -45,6 +51,7 @@ export function TodayCard({ dashboard }: { dashboard: Dashboard }) {
               : t('dashboard.today.lastRunDate', { date: formatDateTime(run.completed_at) }))
             : t('dashboard.today.noRun')}
         </p>
+        {!!fresh.data && <p style={line}><Link to="/jobs?view=new" style={link}>{t('dashboard.today.newOffers', { count: fresh.data })}</Link></p>}
         {offline && <p style={{ ...line, color: 'var(--color-warning)' }}>{t('dashboard.today.offline')}</p>}
         {problems > 0 && !offline && (
           <p style={line}>

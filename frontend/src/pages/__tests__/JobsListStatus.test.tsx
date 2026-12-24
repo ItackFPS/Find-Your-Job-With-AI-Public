@@ -19,7 +19,7 @@ vi.mock('axios', () => {
     get: (url: string, config?: { params?: Record<string, unknown> }) => {
       calls.push({ url, params: config?.params })
       if (url === '/jobs') return Promise.resolve({ data: listed })
-      if (url === '/jobs/count') return Promise.resolve({ data: { count } })
+      if (url === '/jobs/count') return Promise.resolve({ data: { count: config?.params?.new_only ? 0 : count } })
       if (url === '/jobs/list-status') {
         return Promise.resolve({ data: {
           visible_run_id: 'r1', visible_run_completed_at: null, latest_run_id: 'r1', latest_run_status: 'completed',

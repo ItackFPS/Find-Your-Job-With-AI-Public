@@ -14,7 +14,7 @@ vi.mock('axios', () => {
     get: (url: string, config?: { params?: Record<string, unknown> }) => {
       calls.push({ url, params: JSON.parse(JSON.stringify(config?.params ?? {})) })
       if (url === '/jobs') return Promise.resolve({ data: [] })
-      if (url === '/jobs/count') return Promise.resolve({ data: { count: config?.params?.tracked_only ? 3 : 258 } })
+      if (url === '/jobs/count') return Promise.resolve({ data: { count: config?.params?.new_only ? 0 : config?.params?.tracked_only ? 3 : 258 } })
       if (url === '/jobs/countries') {
         return Promise.resolve({ data: { total: 258, facets: [{ name: 'France', count: 258 }] } })
       }

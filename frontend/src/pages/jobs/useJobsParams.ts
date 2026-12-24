@@ -3,8 +3,11 @@ import { useSearchParams } from 'react-router-dom'
 
 export const JOB_TIERS = ['exceptional', 'excellent', 'strong', 'relevant', 'low_priority'] as const
 
+export const JOB_VIEWS = ['new', 'all', 'tracked'] as const
+export type JobView = (typeof JOB_VIEWS)[number]
+
 export interface JobsParams {
-  view: 'all' | 'tracked'
+  view?: JobView       // undefined: the page chooses
   q: string
   tier: string
   remote?: boolean
@@ -16,7 +19,7 @@ export interface JobsParams {
 
 // Low-priority offers stay stored and countable; the list only hides them by default.
 const DEFAULTS: JobsParams = {
-  view: 'all', q: '', tier: 'relevant', remote: undefined, country: '', department: '', expired: false, offset: 0,
+  view: undefined, q: '', tier: 'relevant', remote: undefined, country: '', department: '', expired: false, offset: 0,
 }
 
 function read(search: URLSearchParams): JobsParams {
@@ -25,7 +28,7 @@ function read(search: URLSearchParams): JobsParams {
   const country = search.get('country') ?? ''
   const offset = Number(search.get('offset'))
   return {
-    view: search.get('view') === 'tracked' ? 'tracked' : DEFAULTS.view,
+    view: JOB_VIEWS.find(view => view === search.get('view')),
     q: search.get('q') ?? '',
     tier: (JOB_TIERS as readonly string[]).includes(tier) ? tier : DEFAULTS.tier,
     remote: remote === 'true' ? true : remote === 'false' ? false : undefined,

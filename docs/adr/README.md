@@ -43,3 +43,4 @@ is the source of truth and the ADR must be updated or superseded.
 | [0036](0036-job-sources.md) | Job sources: France Travail API and website kept, Indeed and HelloWork opt-in, EURES and LinkedIn removed, Jooble not added; keyed or unofficial channels ship off (amended by 0037) |
 | [0037](0037-every-source-on-manual-searches-simpler-privacy.md) | Every configured source is on (no freeze, no opt-in), searches start by hand, the wizard and Paramètres are simplified, the model downloads at start (amended by 0038) |
 | [0038](0038-collect-at-sign-in.md) | HelloWork is collected once a day at Windows sign-in when the user adds the startup shortcut; searches stay manual |
+| [0039](0039-seen-offers.md) | The app remembers which offers were opened, per offer and for display only: the Nouveautés view; erased with the activity |

@@ -1,13 +1,14 @@
-import { useRef, type Ref } from 'react'
-import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, type Ref } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
-  getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus,
+  getJob, getJobExplanation, markSeen, setJobAvailability, updateJobApplicationStatus,
   type Job, type JobExplanation, type ExplanationReason,
 } from '../api/client'
 import { Button, Card, Chip, LoadingState, useToast } from '../components'
 import { contractLabel, daysAgo, distanceLabel, formatDateTime, httpUrl, placeLabel } from '../utils'
+import { refreshList } from './jobs/refreshList'
 import { useReviewKeys } from './jobs/useReviewKeys'
 
 function OverallScore({ score }: { score: number }) {
@@ -131,13 +132,6 @@ const APPLICATION_STATUSES: { value: string | null; color: string }[] = [
   { value: 'withdrawn', color: 'var(--color-muted)' },
 ]
 
-/** After an offer changed: the list beside it, and every number that counts the list's offers. */
-function refreshList(queryClient: QueryClient) {
-  for (const key of ['jobs', 'jobs-count', 'job-countries', 'jobs-list-status']) {
-    void queryClient.invalidateQueries({ queryKey: [key] })
-  }
-}
-
 /** Saves an offer's application status, for the button, the status list and the "a" key. */
 function useApplicationStatus(id: string) {
   const { t } = useTranslation()
@@ -152,6 +146,22 @@ function useApplicationStatus(id: string) {
     onError: () => toast.show({ message: t('jobDetail.applicationStatus.failed'), tone: 'danger' }),
   })
   return { setStatus: mutate, isPending }
+}
+
+/** An offer shown is an offer seen. The lists keep it in place; only the counts are read again. */
+function useMarkSeen(job: Job | undefined) {
+  const queryClient = useQueryClient()
+  const { mutate } = useMutation({
+    mutationFn: markSeen,
+    onSuccess: (_, id) => {
+      const seen = (o: Job) => (o.id === id ? { ...o, is_new: false } : o)
+      queryClient.setQueryData<Job>(['job', id], o => o && seen(o))
+      queryClient.setQueriesData<Job[]>({ queryKey: ['jobs'] }, list => list?.map(seen))
+      void queryClient.invalidateQueries({ queryKey: ['jobs-count'] })
+    },
+  })
+  const newId = job?.is_new ? job.id : undefined
+  useEffect(() => { if (newId !== undefined) mutate(newId) }, [mutate, newId])
 }
 
 interface StatusProps { job: Job; setStatus: (status: string | null) => void; isPending: boolean }
@@ -363,6 +373,7 @@ export default function JobDetail({ id, backTo }: { id: string; backTo?: string 
     queryFn: () => getJobExplanation(id),
   })
 
+  useMarkSeen(job)
   useReviewKeys({
     onOriginal: () => linkRef.current?.click(),
     onApply: () => { if (job && !job.application_status && !isPending) setStatus('to_apply') },
