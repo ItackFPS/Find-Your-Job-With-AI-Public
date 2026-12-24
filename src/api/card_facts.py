@@ -27,7 +27,7 @@ def card_facts(job: Job, cfg: dict[str, Any] | None) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 — a card without its facts beats no list
         logger.warning("Location facts unavailable for %s: %s", job.id, type(exc).__name__)
         return facts
-    facts["remote_kind"] = remote_label(a)
+    facts["remote_kind"] = remote_label(job, a)
     if a.place is not None:
         facts["place_name"] = a.place.name
     if a.road_km is not None:

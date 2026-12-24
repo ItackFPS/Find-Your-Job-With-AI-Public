@@ -465,7 +465,7 @@ def _distance_reason(job: Job, profile: JobSearchProfile) -> ExplanationReason |
     if cfg is None:
         return None
     a = assess(job, cfg)
-    if a.road_km is None or remote_label(a) == "remote":
+    if a.road_km is None or remote_label(job, a) == "remote":
         return None
     about = "environ " if is_approximate(a, cfg) else ""
     text = f"À {about}{round(a.road_km)} km de chez vous (estimation)"

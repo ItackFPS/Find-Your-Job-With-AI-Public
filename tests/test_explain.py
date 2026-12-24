@@ -575,6 +575,11 @@ class TestDistanceReason:
         assert self.PLACE in positive
         assert not any("km de chez vous" in text for text in positive + concerns)
 
+    def test_work_permit_wording_does_not_hide_the_distance(self, profile):
+        _, concerns, km = self._reasons(
+            profile, location="Paris (75)", description="On site. You must be eligible to work in the EU.")
+        assert f"À {km} km de chez vous (estimation), au-delà de vos 50 km" in concerns
+
     def test_without_a_home_the_country_is_named(self, profile):
         positive, _, _ = self._reasons(profile, home=False, location="Lyon")
         assert self.PLACE in positive

@@ -77,6 +77,27 @@ def test_remote_kind(mode: str, remote: bool, expected: str | None) -> None:
     assert facts["remote_kind"] == expected
 
 
+@pytest.mark.parametrize("wording", [
+    "Must have the right to work in France.", "You must be eligible to work in the EU."])
+def test_an_on_site_offer_with_work_permit_wording_is_not_remote(wording: str) -> None:
+    text = f"5 days a week in the office. {wording}"
+    assert card_facts(_job(location="Paris (75)", remote=False, description=text), _cfg())["remote_kind"] is None
+    hybrid = _job(location="Lyon", remote=False, work_mode="hybrid", description=text)
+    assert card_facts(hybrid, _cfg())["remote_kind"] == "hybrid"
+
+
+@pytest.mark.parametrize(("wording", "expected"), [
+    ("Poste sur site, pas de télétravail possible.", None),
+    ("Aucun télétravail possible.", None),
+    ("Le télétravail partiel n’est pas proposé.", None),
+    ("Télétravail partiel non prévu.", None),
+    ("Télétravail possible après la période d’essai.", "hybrid"),
+    ("2 jours de télétravail par semaine.", "hybrid")])
+def test_refused_telework_is_not_shown_as_hybrid(wording: str, expected: str | None) -> None:
+    facts = card_facts(_job(location="Villeurbanne (69)", remote=False, description=wording), _cfg())
+    assert facts["remote_kind"] == expected
+
+
 def _client(app: Any, home: dict[str, Any] | None) -> TestClient:
     config = Path(app.state.config_dir)
     config.mkdir(parents=True, exist_ok=True)
