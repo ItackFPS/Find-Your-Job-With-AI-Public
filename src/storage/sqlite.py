@@ -524,6 +524,12 @@ class Storage:
         conn.commit()
         return out
 
+    def get_reported_jobs(self) -> list[Job]:
+        """The offers the user reported as no longer available, latest report first."""
+        rows = self._get_conn().execute(
+            "SELECT * FROM jobs WHERE expiry_reason = 'user_report' ORDER BY expired_at DESC, id").fetchall()
+        return [Job.from_dict(dict(r)) for r in rows]
+
     def set_reported_expired(self, job_id: str, expired: bool, now: datetime) -> bool:
         """The user says an offer is no longer available (``expired`` True), or available
         after all (False). Returns False when there is no such offer."""

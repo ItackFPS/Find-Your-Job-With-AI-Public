@@ -242,7 +242,7 @@ def run_pipeline(
     from src.collectors.registry import registry as collector_registry
     from src.discovery.registry import SourceRegistry
     from src.embeddings.embedding import EmbeddingService
-    from src.pipeline.deduplicate import deduplicate_jobs
+    from src.pipeline.deduplicate import copies_of_reported, deduplicate_jobs
     from src.pipeline.filter import (
         build_filter_config,
         filter_jobs,
@@ -681,6 +681,16 @@ def run_pipeline(
         # Carried offers (issue #253) after every collected one, so a collected copy is the one kept.
         valid_jobs = sorted(valid_jobs, key=lambda j: (j.id in carried_ids,
                                                        source_rank.get(j.source, len(source_rank))))
+        # An offer the user reported gone stays gone when another source lists it (ADR 0035). The
+        # reported offer is usually not in this run, so deduplication alone cannot match its copies.
+        try:
+            reported = storage.get_reported_jobs()
+            gone_ids = copies_of_reported(valid_jobs, reported) if reported else set()
+            if gone_ids:
+                valid_jobs = [job for job in valid_jobs if job.id not in gone_ids]
+                logger.info("Reported gone: %d copy(ies) from other listings not kept", len(gone_ids))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Copies of offers reported gone not removed: %s", exc)
         merged_ids: dict[str, str] = {}  # removed copy -> kept copy
         deduped_jobs, duplicates_removed = deduplicate_jobs(
             valid_jobs, progress_callback=lambda p, _t: _dedup_reporter(p), merged=merged_ids,
