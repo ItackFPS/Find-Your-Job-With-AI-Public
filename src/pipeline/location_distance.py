@@ -48,7 +48,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 from src.geo.places import (
     COMMUNE,
@@ -186,6 +186,23 @@ def assess(job: Any, cfg: dict[str, Any]) -> LocationAssessment:
     if road_km is not None and within and remote.kind not in _POLICY_KEY and not excluded:
         proximity = max(0.0, 1.0 - road_km / radius)
     return LocationAssessment(place, road_km, within, remote, accepted, round(score, 6), proximity)
+
+
+def remote_label(a: LocationAssessment) -> Literal["remote", "hybrid"] | None:
+    """What an offer says about working from home, for display: ``None`` when on site or not said."""
+    if a.remote.kind == HYBRID:
+        return "hybrid"
+    if a.remote.kind in _POLICY_KEY or a.remote.kind == REMOTE_RESTRICTED or _is_unknown_remote(a.remote):
+        return "remote"
+    return None
+
+
+def is_approximate(a: LocationAssessment, cfg: dict[str, Any]) -> bool:
+    """True when the distance rests on a département centre or on a commune chosen among homonyms."""
+    if a.place is None:
+        return False
+    return (a.place.precision == DEPARTMENT or cfg["home"].get("precision") == DEPARTMENT
+            or (a.place.precision == COMMUNE and a.place.confidence != "exact"))
 
 
 def _nearest_department_km(place: Place, home: dict[str, Any]) -> float | None:

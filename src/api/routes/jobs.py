@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 
 from pydantic import BaseModel, StrictBool
 
+from src.api.card_facts import card_facts
 from src.api.schemas import ExplanationReason, JobDetailOut, JobExplanationOut, ProvenanceOut
 from src.models.job import Job
 from src.requirements.principal_skill import MAX_SKILL_CHARS, MAX_SKILL_WORDS, is_skill_label
@@ -209,9 +210,10 @@ def list_jobs(
         job_id_list = [job.id for job in jobs]
         scores_by_id = rs.get_scores_for_list(job_id_list, latest_run_id) if latest_run_id and job_id_list else {}
 
+        distance_cfg = _distance_config(request)
         result: list[JobDetailOut] = []
         for job in jobs:
-            job_out = _job_to_job_detail_out(job, scores_by_id.get(job.id))
+            job_out = _job_to_job_detail_out(job, scores_by_id.get(job.id), distance_cfg)
             job_out.source_off = job.source in off_sources
             result.append(job_out)
 
@@ -690,7 +692,7 @@ def get_job(job_id: str, request: Request) -> JobDetailOut:
         if job is None:
             raise HTTPException(status_code=404, detail="Job not found")
         score_row = rs.get_job_latest_score(job_id)
-        out = _job_to_job_detail_out(job, score_row)
+        out = _job_to_job_detail_out(job, score_row, _distance_config(request))
         try:
             out.provenance = [ProvenanceOut(**p) for p in s.get_provenance([job_id]).get(job_id, [])]
         except Exception as exc:  # noqa: BLE001 — the offer is shown even without its sightings
@@ -784,7 +786,7 @@ def report_availability(job_id: str, body: AvailabilityIn, request: Request) -> 
         if not s.set_reported_expired(job_id, expired=not body.available, now=datetime.now(UTC)):
             raise HTTPException(status_code=404, detail="Job not found")
         job = s.get_job_by_id(job_id)
-        return _job_to_job_detail_out(job, rs.get_job_latest_score(job_id))
+        return _job_to_job_detail_out(job, rs.get_job_latest_score(job_id), _distance_config(request))
     finally:
         s.close()
         rs.close()
@@ -812,7 +814,7 @@ def update_application_status(
         s.update_application_status(job_id, body.application_status)
         job = s.get_job_by_id(job_id)
         score_row = rs.get_job_latest_score(job_id)
-        return _job_to_job_detail_out(job, score_row)
+        return _job_to_job_detail_out(job, score_row, _distance_config(request))
     finally:
         s.close()
         rs.close()
@@ -827,6 +829,12 @@ def _load_profile_safe(config_dir: Path) -> "JobSearchProfile":
         return load_profile(str(resolve_config_path(config_dir, "profile.yaml")))
     except Exception:
         return JobSearchProfile()
+
+
+def _distance_config(request: Request) -> dict[str, Any] | None:
+    """The profile's distance settings, or None without a saved home."""
+    from src.pipeline.location_distance import distance_config
+    return distance_config(_load_profile_safe(Path(getattr(request.app.state, "config_dir", "config"))))
 
 
 def _load_domain_keywords_safe(config_dir: Path) -> dict:
@@ -1018,7 +1026,9 @@ def _get_jobs_filtered(
         return [Job.from_dict(dict(r)) for r in rows]
 
 
-def _job_to_job_detail_out(job: object, score_row: dict | None) -> JobDetailOut:
+def _job_to_job_detail_out(
+    job: object, score_row: dict | None, distance_cfg: dict[str, Any] | None = None,
+) -> JobDetailOut:
     from src.api.routes.pipeline import _build_score_breakdown_out, _resolve_department
     from src.models.job import Job as JobModel
     j: JobModel = job  # type: ignore[assignment]
@@ -1051,4 +1061,5 @@ def _job_to_job_detail_out(job: object, score_row: dict | None) -> JobDetailOut:
         application_status=j.application_status,
         score=score_out,
         description=j.description,
+        **card_facts(j, distance_cfg),
     )
