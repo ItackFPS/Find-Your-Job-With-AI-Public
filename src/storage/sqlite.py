@@ -7,7 +7,7 @@ import re
 import sqlite3
 from collections import defaultdict
 from collections.abc import Collection, Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +31,12 @@ def _payload_json(payload: dict[str, Any]) -> str:
     """The raw offer as JSON. A collector may leave parsed values (dates) in it: they are written as
     ISO text (anything else without a JSON form as its ``str``) instead of failing the whole batch."""
     return json.dumps(payload, default=lambda value: value.isoformat() if hasattr(value, "isoformat") else str(value))
+
+
+def seen_text(when: datetime) -> str:
+    """A seen date as stored: UTC with milliseconds, always the same length, so that comparing two
+    texts compares the dates. The only format ``jobs.seen_at`` holds."""
+    return when.astimezone(UTC).isoformat(timespec="milliseconds")
 
 
 # ---------------------------------------------------------------------------
@@ -901,15 +907,39 @@ class Storage:
         return int(row[0]) if row else 0
 
     def update_application_status(self, job_id: str, status: str | None) -> None:
-        """Set the user-facing application status for a job (persists across pipeline reruns)."""
+        """Set the user-facing application status for a job (persists across pipeline reruns).
+        An offer given a status has been seen."""
         conn = self._get_conn()
         conn.execute("UPDATE jobs SET application_status = ? WHERE id = ?", (status, job_id))
+        if status is not None:
+            conn.execute("UPDATE jobs SET seen_at = ? WHERE id = ? AND seen_at IS NULL",
+                         (seen_text(datetime.now(UTC)), job_id))
         conn.commit()
+
+    def mark_seen(self, job_id: str, now: datetime) -> bool:
+        """The user opened this offer. The first date is kept. ``False`` for an unknown offer."""
+        conn = self._get_conn()
+        conn.execute("UPDATE jobs SET seen_at = ? WHERE id = ? AND seen_at IS NULL", (seen_text(now), job_id))
+        conn.commit()
+        return conn.execute("SELECT 1 FROM jobs WHERE id = ?", (job_id,)).fetchone() is not None
+
+    def mark_all_seen(self, job_ids: list[str], now: datetime) -> int:
+        """Mark these offers seen, in one transaction. Returns how many were new."""
+        conn = self._get_conn()
+        marked = 0
+        with conn:
+            for i in range(0, len(job_ids), 500):
+                chunk = job_ids[i:i + 500]
+                marked += conn.execute(
+                    f"UPDATE jobs SET seen_at = ? WHERE seen_at IS NULL AND id IN ({','.join('?' * len(chunk))})",
+                    [seen_text(now), *chunk]).rowcount
+        return marked
 
     def erase_activity(self) -> dict[str, int]:
         """"Effacer mon activité" (owner decision 2026-12-08): every application status is
-        cleared, and every offer the user reported as no longer available is open again (the
-        next search says whether it still exists). Collected offers stay. One transaction."""
+        cleared, every offer the user reported as no longer available is open again (the next
+        search says whether it still exists), and every offer counts as new again. Collected
+        offers stay. One transaction."""
         conn = self._get_conn()
         with conn:
             statuses = conn.execute(
@@ -917,6 +947,7 @@ class Storage:
             reports = conn.execute(
                 "UPDATE jobs SET status = 'active', expired_at = NULL, expiry_reason = NULL, missed_runs = 0 "
                 "WHERE expiry_reason = 'user_report'").rowcount
+            conn.execute("UPDATE jobs SET seen_at = NULL WHERE seen_at IS NOT NULL")
         return {"application_statuses": statuses, "reports": reports}
 
     # -- full-text search ----------------------------------------------------

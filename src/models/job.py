@@ -77,12 +77,14 @@ class Job(BaseModel):
     expired_at: datetime | None = None
     expiry_reason: str | None = None
     application_status: str | None = None
+    # When the user first opened the offer or gave it a status; ``None``: new to them.
+    seen_at: datetime | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Return a serializable dictionary (converts datetimes)."""
         d = self.model_dump()
         for k in ("published_at", "updated_at", "discovered_at", "first_seen_at", "last_seen_at",
-                  "valid_through", "expired_at"):
+                  "valid_through", "expired_at", "seen_at"):
             if d[k] is not None:
                 d[k] = d[k].isoformat()
         return d
@@ -91,7 +93,7 @@ class Job(BaseModel):
     def from_dict(cls, data: dict[str, Any]) -> Job:
         """Reconstruct a Job from a dictionary (e.g. from SQLite)."""
         for k in ("published_at", "updated_at", "discovered_at", "first_seen_at", "last_seen_at",
-                  "valid_through", "expired_at"):
+                  "valid_through", "expired_at", "seen_at"):
             if data.get(k) is not None and isinstance(data[k], str):
                 data[k] = datetime.fromisoformat(data[k])
 

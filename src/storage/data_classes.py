@@ -81,9 +81,10 @@ JOBS_DB_TABLES: dict[str, DataClass] = {
     "quality_jobs": "operational",         # left by the removed Quality page; no longer written
 }
 
-# Personal columns inside non-personal tables. ``jobs.application_status`` is the application tracker.
+# Personal columns inside non-personal tables. ``jobs.application_status`` is the application tracker,
+# ``jobs.seen_at`` says which offers the user opened.
 PERSONAL_COLUMNS: dict[str, tuple[str, ...]] = {
-    "jobs": ("application_status",),
+    "jobs": ("application_status", "seen_at"),
     # left by the removed personal learning module (#250); no longer written
     "job_scores": ("personal_adjustment", "personal_model_version", "visible_position"),
 }

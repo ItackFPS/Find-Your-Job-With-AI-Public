@@ -192,6 +192,8 @@ JOBS_COLUMNS: dict[str, str] = {
     "missed_runs": "INTEGER NOT NULL DEFAULT 0",
     "expired_at": "TEXT",
     "expiry_reason": "TEXT",
+    # When the user first opened the offer or gave it a status; NULL: new to them. No search writes it.
+    "seen_at": "TEXT",
 }
 
 # Where each stored offer was seen (issue #86): one row per (offer, source), so an offer
@@ -262,5 +264,12 @@ JOBS_DATA_MIGRATIONS: tuple[DataMigration, ...] = (
     DataMigration(
         "drop_removed_feature_tables",
         tuple(f"DROP TABLE IF EXISTS {table}" for table in REMOVED_FEATURE_TABLES),
+    ),
+    # The first "Nouveautés" is not flooded: offers stored more than 7 days before this update count
+    # as seen. The date is written as ``sqlite.seen_text`` writes it.
+    DataMigration(
+        "mark_old_offers_seen",
+        ("UPDATE jobs SET seen_at = strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now') WHERE seen_at IS NULL "
+         "AND julianday(COALESCE(first_seen_at, discovered_at)) < julianday('now', '-7 days')",),
     ),
 )
