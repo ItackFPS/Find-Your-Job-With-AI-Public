@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { countJobs, getDashboard, startRun } from '../api/client'
-import { Link } from 'react-router-dom'
+import { getDashboard, startRun } from '../api/client'
 import { Trans, useTranslation } from 'react-i18next'
-import { EraseActivityButton, LiveRunCard, LoadingState, GettingStarted, ScannerStatusRow, TodayCard } from '../components'
+import { Button, EraseActivityButton, LiveRunCard, LoadingState, GettingStarted, ScannerStatusRow, TriageCard } from '../components'
 import { usePipelineEvents } from '../hooks/usePipelineEvents'
+import { useTriageCounts } from '../hooks/useTriageCounts'
+import { formatDateTime } from '../utils'
 
 export default function Dashboard() {
   const { t } = useTranslation()
@@ -35,8 +36,8 @@ export default function Dashboard() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
   })
 
-  // What the Jobs page lists by default (relevant or better): the link announces that number (P-017).
-  const listed = useQuery({ queryKey: ['default-list-count', data?.latest_run?.id ?? null], queryFn: () => countJobs({ min_tier: 'relevant' }) })
+  // Searching is the main action only when no offer is left to review.
+  const toReview = useTriageCounts(data?.latest_run?.id ?? null).data?.total ?? 0
   if (isLoading) return <LoadingState />
   if (error) {
     return (
@@ -51,7 +52,6 @@ export default function Dashboard() {
 
   const d = data!
 
-  const matchedCount = listed.data ?? 0
   const liveRunning = liveEvent?.status === 'running'
   // The latest run in the payload is always a completed one, so only the live event or the server's
   // run slot says a search is running.
@@ -64,50 +64,30 @@ export default function Dashboard() {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-6)', flexWrap: 'wrap', gap: 'var(--space-3)' }}>
         <h1 style={{ margin: 0, fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('dashboard.title')}</h1>
         <div style={{ display: 'flex', gap: 'var(--space-3)', alignItems: 'center' }}>
-          <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-size-sm)' }}>
-            {typeof d.listed_total === 'number' && `${t('dashboard.listedTotal', { count: d.listed_total })} · `}
-            {t('dashboard.jobsInDb', { count: d.total_jobs_in_db })}
-          </span>
+          {d.latest_run?.completed_at && (
+            <span style={{ color: 'var(--color-muted)', fontSize: 'var(--font-size-sm)' }}>
+              {t('dashboard.lastRun', { date: formatDateTime(d.latest_run.completed_at) })}
+            </span>
+          )}
           {runError && (
             <span style={{ color: 'var(--color-error)', fontSize: 'var(--font-size-sm)' }}>
               {t((runError as { response?: { status?: number } }).response?.status === 409
                 ? 'dashboard.run.alreadyRunning' : 'dashboard.run.failed')}
             </span>
           )}
-          <button
-            onClick={() => triggerRun()}
-            disabled={runBlocked}
-            style={{
-              background: runBlocked ? 'var(--color-border)' : 'var(--color-accent)',
-              color: 'var(--color-on-accent)',
-              border: 'none',
-              borderRadius: 'var(--radius-md)',
-              padding: '0.45rem 1rem',
-              fontSize: 'var(--font-size-base)',
-              fontWeight: 'var(--font-weight-semibold)',
-              cursor: runBlocked ? 'not-allowed' : 'pointer',
-            }}
-          >
+          <Button variant={toReview > 0 ? 'secondary' : 'primary'} onClick={() => triggerRun()} disabled={runBlocked}>
             {runPending ? t('dashboard.run.starting') : isAlreadyRunning ? t('dashboard.run.running') : t('dashboard.run.start')}
-          </button>
+          </Button>
         </div>
       </div>
 
-      {!liveEvent && !d.latest_run && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TodayCard dashboard={d} />}
+      {!liveEvent && !d.latest_run && d.total_jobs_in_db === 0 ? <GettingStarted /> : <TriageCard dashboard={d} />}
 
       <div style={{ marginTop: 'var(--space-4)' }}>
         <ScannerStatusRow />
       </div>
 
       <LiveRunCard liveEvent={liveEvent} activity={activity} connection={connection} />
-
-      {matchedCount > 0 && (
-        <div style={{ marginTop: 'var(--space-4)', textAlign: 'center' }}>
-          <Link to="/jobs" style={{ color: 'var(--color-accent)', fontSize: 'var(--font-size-base)' }}>
-            {t('dashboard.browseMatched', { count: matchedCount })}
-          </Link>
-        </div>
-      )}
 
       <div style={{ marginTop: 'var(--space-6)', display: 'flex', justifyContent: 'flex-end' }}>
         <EraseActivityButton />

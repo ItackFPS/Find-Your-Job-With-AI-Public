@@ -1,51 +1,101 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { TodayCard } from '../TodayCard'
-import { dashboard, job } from '../../test/apiFixtures'
-import type { Dashboard, Job } from '../../api/client'
+import { TriageCard } from '../TriageCard'
+import { dashboard } from '../../test/apiFixtures'
+import type { Dashboard } from '../../api/client'
 
-const listJobs = vi.fn()
-const countJobs = vi.fn()
+type Filters = { min_tier: string; new_only?: boolean }
+const countJobs = vi.fn<(params: Filters) => Promise<number>>()
+// The API counts "this level or better": 6 exceptional, 21 excellent, 44 strong and 63 relevant.
+const UNOPENED: Record<string, number> = { exceptional: 6, excellent: 27, strong: 71, relevant: 134 }
+const NONE = { exceptional: 0, excellent: 0, strong: 0, relevant: 0 }
+const counts = (unopened: Record<string, number>, listed: number) =>
+  countJobs.mockImplementation(async ({ min_tier, new_only }) => (new_only ? unopened[min_tier] : listed))
 // The scheduler status an older card read its "next search" from (issue #344 removed both).
 const getSchedulerStatus = vi.fn()
 vi.mock('../../api/client', async importOriginal => ({
   ...await importOriginal<typeof import('../../api/client')>(),
-  listJobs: (params: unknown) => listJobs(params),
-  countJobs: (params: unknown) => countJobs(params),
+  countJobs: (params: Filters) => countJobs(params),
   getSchedulerStatus: () => getSchedulerStatus(),
 }))
 
 const show = (d: Dashboard) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter><TodayCard dashboard={d} /></MemoryRouter>
+    <MemoryRouter><TriageCard dashboard={d} /></MemoryRouter>
   </QueryClientProvider>,
 )
 
 beforeEach(() => {
-  listJobs.mockReset().mockResolvedValue([])
-  countJobs.mockReset().mockResolvedValue(7)
+  countJobs.mockReset()
+  counts(UNOPENED, 267)
   getSchedulerStatus.mockReset().mockResolvedValue({
     paused: false, background: null,
     schedules: [{ id: 'pipeline_daily', next_run_at: '2026-11-09T08:00:00+00:00' }],
   })
 })
 
-describe('TodayCard', () => {
-  it('asks only for strong matches, five at most', async () => {
+describe('TriageCard: what is left to review', () => {
+  it('counts the offers not opened yet and opens them', async () => {
     show(dashboard)
-    await screen.findByText(/7 offres sont pertinentes ou mieux/)
-    expect(listJobs).toHaveBeenCalledWith({ min_tier: 'strong', limit: 5 })
+    expect(await screen.findByRole('heading', { name: '134 offres à trier' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Commencer le tri' })).toHaveAttribute('href', '/jobs?view=new')
   })
 
-  it('links each top match to its explanation', async () => {
-    const top: Job = { ...job, id: 'abc', title: 'Infirmier' }
-    listJobs.mockResolvedValue([top])
+  it('splits them by level, each offer counted once', async () => {
     show(dashboard)
-    expect(await screen.findByRole('link', { name: 'Infirmier' })).toHaveAttribute('href', '/jobs/abc')
+    const levels = within(await screen.findByRole('list', { name: 'Par niveau' })).getAllByRole('listitem')
+    expect(levels.map(li => li.textContent)).toEqual(['6 exceptionnelles', '21 excellentes', '44 solides', '63 pertinentes'])
   })
 
+  it('leaves out a level without offers, and words one offer in the singular', async () => {
+    counts({ ...NONE, strong: 1, relevant: 1 }, 267)
+    show(dashboard)
+    expect(await screen.findByRole('heading', { name: '1 offre à trier' })).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['1 solide'])
+  })
+
+  it('says so when every offer was opened, with a way back to them', async () => {
+    counts(NONE, 267)
+    show(dashboard)
+    expect(await screen.findByRole('heading', { name: 'Vous avez tout vu' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Revoir les 267 offres' })).toHaveAttribute('href', '/jobs?view=all')
+    expect(screen.queryByRole('link', { name: 'Commencer le tri' })).toBeNull()
+  })
+
+  it('does not claim everything was seen when no offer matches', async () => {
+    counts(NONE, 0)
+    show(dashboard)
+    expect(await screen.findByRole('heading', { name: 'Aucune offre pertinente pour le moment' })).toBeInTheDocument()
+    expect(screen.queryByText('Vous avez tout vu')).toBeNull()
+  })
+
+  it('shows no number while counting', () => {
+    countJobs.mockReturnValue(new Promise(() => {}))
+    show(dashboard)
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement…')
+    expect(screen.queryByRole('heading')).toBeNull()
+  })
+
+  it.each([
+    ['the offers to review', async () => { throw new Error('down') }],
+    ['the listed offers', async ({ new_only }: Filters) => { if (new_only) return 0; throw new Error('down') }],
+  ])('says it could not count %s instead of showing zero', async (_, answer) => {
+    countJobs.mockImplementation(answer)
+    show(dashboard)
+    expect(await screen.findByText(/Le nombre d’offres à trier n’a pas pu être lu/)).toBeInTheDocument()
+    expect(screen.queryByText('Vous avez tout vu')).toBeNull()
+  })
+
+  it('says so before any search, without counting', async () => {
+    show({ ...dashboard, latest_run: null })
+    expect(await screen.findByRole('heading', { name: 'Aucune recherche pour le moment' })).toBeInTheDocument()
+    expect(countJobs).not.toHaveBeenCalled()
+  })
+})
+
+describe('TriageCard: what went wrong in the last search', () => {
   it('points at a failed source, on the Recherches page', async () => {
     const stats = { ...dashboard.latest_run!.stats, by_source: { bundesagentur: { collected: 0, accepted: 0, errors: 1, status: 'failed' } } }
     show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
@@ -86,7 +136,6 @@ describe('TodayCard', () => {
 
   it.each([
     ['no_successful_source', /recherche précédente/],
-    ['no_new_offers', /Rien de nouveau/],
     ['first_run_empty', /première recherche n’a trouvé aucune offre/],
   ] as const)('says what a %s run means for the list', async (outcome, text) => {
     const stats = { ...dashboard.latest_run!.stats, outcome }
@@ -96,14 +145,15 @@ describe('TodayCard', () => {
 
   it('adds nothing for a successful run or one recorded before outcomes', async () => {
     show(dashboard)
-    await screen.findByText(/7 offres sont pertinentes ou mieux/)
+    await screen.findByRole('heading', { name: '134 offres à trier' })
     expect(screen.queryByTestId('run-outcome')).toBeNull()
   })
 
-  it('announces the number the Jobs list shows by default (P-017)', async () => {
-    show(dashboard)
-    expect(await screen.findByText(/7 offres sont pertinentes ou mieux/)).toBeInTheDocument()
-    expect(countJobs).toHaveBeenCalledWith({ min_tier: 'relevant' })
+  it('does not say "nothing new" next to offers left to review', async () => {
+    const stats = { ...dashboard.latest_run!.stats, outcome: 'no_new_offers' as const }
+    show({ ...dashboard, latest_run: { ...dashboard.latest_run!, stats } })
+    await screen.findByRole('heading', { name: '134 offres à trier' })
+    expect(screen.queryByText(/Rien de nouveau/)).toBeNull()
   })
 
   it('names a source that came back empty after returning offers (issue #253)', async () => {
@@ -133,14 +183,9 @@ describe('TodayCard', () => {
 
   it('shows no next-search line, even when the API would offer one (issue #344)', async () => {
     show(dashboard)
-    await screen.findByText(/7 offres sont pertinentes ou mieux/)
+    await screen.findByRole('heading', { name: '134 offres à trier' })
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(screen.queryByText(/Prochaine recherche/)).toBeNull()
     expect(getSchedulerStatus).not.toHaveBeenCalled()
-  })
-
-  it('says so before any search', async () => {
-    show({ ...dashboard, latest_run: null })
-    expect(await screen.findByText(/Aucune recherche pour le moment\./)).toBeInTheDocument()
   })
 })
