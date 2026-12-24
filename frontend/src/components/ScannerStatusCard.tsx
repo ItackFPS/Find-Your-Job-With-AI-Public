@@ -29,7 +29,7 @@ import { StatusBadge } from './StatusBadge'
 interface ScannerStatus {
   enabled: boolean
   is_scanning: boolean
-  last_scan: { id: string; status: string; started_at: string; completed_at: string | null; jobs_found: number; jobs_new: number } | null
+  last_scan: { id: string; status: string; started_at: string; completed_at: string | null; jobs_found: number; jobs_new: number; error?: string | null } | null
   state?: ScanState
   progress?: HelloWorkScanProgress | null
   resume_after?: string | null
@@ -189,7 +189,9 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
         <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
           {scan.status === 'completed'
             ? t('dashboard.scanner.foundNew', { found: scan.jobs_found, new: scan.jobs_new })
-            : t('dashboard.scanner.lastAttempt', { date: formatDateTime(scan.started_at) })}
+            : t(scan.status === 'failed' && scan.error?.startsWith('HelloWork refused access')
+                ? 'dashboard.scanner.refused' : 'dashboard.scanner.lastAttempt',
+              { date: formatDateTime(scan.started_at) })}
         </div>
       ) : (
         <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{t('dashboard.scanner.noScans')}</div>

@@ -127,6 +127,7 @@
       "interrupted": "Interrompu — reprendra au dernier point de sauvegarde",
       "foundNew": "{found, number} trouvées · {new, number} nouvelles",
       "lastAttempt": "Dernière tentative le {date}",
+      "refused": "HelloWork a refusé l’accès : aucune offre lue. Dernière tentative le {date}",
       "noScans": "Aucune collecte pour l’instant.",
       "rateLimited": "Limité par le site — reprend seul après une pause",
       "rateLimitedUntil": "Limité par le site — reprend seul après {time}"

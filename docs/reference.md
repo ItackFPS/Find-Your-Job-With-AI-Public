@@ -145,7 +145,7 @@ checkpoint/resume logic:
 
 | Scanner | Config | Notes |
 |---|---|---|
-| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts, or once a day at sign-in when the user adds the startup shortcut (ADR 0038), whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/scans`); a scan paused from the tray (`/api/scheduler/pause`) continues from its last checkpoint |
+| **HelloWork** (`src/hellowork/scanner.py`) | — | Scanned right after each search the user starts, or once a day at sign-in when the user adds the startup shortcut (ADR 0038), whenever `config/sources.yaml` lists it, decoupled from the main pipeline; stops on the first 429 and resumes after a cooldown of 1 h doubling to 24 h; recorded as `failed`, with the reason, when the site refuses its pages (HTTP 401/403) and nothing was read. Wired into the API via `src/api/routes/hellowork.py` (`/api/hellowork/status`, `/scan`, `/scans`); a scan paused from the tray (`/api/scheduler/pause`) continues from its last checkpoint |
 
 The scanner writes to its own staging tables; a `StagedSourceAdapter` bridges its
 output back into the main pipeline as a regular source.

@@ -62,6 +62,27 @@ describe('ScannerStatusCard — Resume', () => {
   })
 })
 
+describe('ScannerStatusCard — failed scan', () => {
+  const show = (error: string) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<QueryClientProvider client={client}>{card({
+      enabled: true, is_scanning: false, state: 'idle', progress: null,
+      last_scan: { ...pausedStatus.last_scan, status: 'failed', error },
+    }, vi.fn())}</QueryClientProvider>)
+  }
+
+  it('says that the site refused access', () => {
+    show('HelloWork refused access (HTTP 403): this scan could not read any offer.')
+    expect(screen.getByText(/HelloWork a refusé l’accès : aucune offre lue/)).toBeInTheDocument()
+  })
+
+  it('keeps the plain last attempt for any other failure', () => {
+    show('database is locked')
+    expect(screen.getByText(/Dernière tentative le/)).toBeInTheDocument()
+    expect(screen.queryByText(/refusé/)).toBeNull()
+  })
+})
+
 // Fake only the card's 1 s tick (setInterval) and its clock (Date); React
 // Query and waitFor keep their real setTimeout, so nothing waits for real.
 describe('ScannerStatusCard — Starting… hold timing', () => {
