@@ -151,7 +151,7 @@ class TestTitleTakesPrecedenceOverJobLevel:
             raw_payload={"job_level": "mid-senior level"},
         )
         factors = _compute_factors(job, _seniority_cfg())
-        assert factors["seniority_match"] > 0.5
+        assert factors["level_fit"] > 0.5
 
 
 # ---------------------------------------------------------------------------

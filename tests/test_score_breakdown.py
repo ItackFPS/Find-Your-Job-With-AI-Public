@@ -58,7 +58,7 @@ class TestScoreJobsWithBreakdown:
         _, _, factors = score_jobs_with_breakdown([_job()], _BASE_CONFIG)[0]
         expected_keys = {
             "location_fit", "domain_relevance", "skills_match",
-            "seniority_match", "experience_fit",
+            "level_fit",
         }
         assert expected_keys.issubset(factors.keys())
 

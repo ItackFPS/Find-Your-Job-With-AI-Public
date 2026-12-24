@@ -1,5 +1,8 @@
 # Location preferences are an ordered list resolved by one shared resolver
 
+> Amended by [0041](0041-level-factor.md) (2026-12-24): the location weight is 0.35 and `top_location_bonus`
+> 0.10.
+
 `profile.geography.location_preferences` is an ordered list: list position is priority
 and each entry is `preferred` or `acceptable`. `resolve_job_location()`
 (`src/pipeline/location_match.py`) maps a job to at most one entry. Scoring

@@ -1,5 +1,9 @@
 # Scoring is a weighted composite with multiplicative dealbreaker gates
 
+> Amended by [0041](0041-level-factor.md) (2026-12-24): four factors, `level_fit` replacing `seniority_match`
+> and `experience_fit`, with new weights; the seniority gate reads `level_fit == 0`; scores above 0.90 are
+> compressed after the gates.
+
 `src/pipeline/scoring.py` (`_apply_weights`) combines five factors additively —
 `location_fit` 0.30, `domain_relevance` 0.25, `skills_match` 0.20, `seniority_match`
 0.15, `experience_fit` 0.10 (defaults; configurable in `config/scoring.yaml`) — then

@@ -111,7 +111,7 @@ not counted).
 | Deduplication | `src/pipeline/deduplicate.py` | Intra- and cross-source deduplication via a deterministic identity hierarchy |
 | Filtering | `src/pipeline/filter.py` | Ordered hard-constraint checks: location, remote, work_mode, seniority, published_age, salary, title_keywords, contract_type — first failure rejects the job |
 | Requirements gate | `src/requirements/gate.py` (`HardConstraintGate`) | Hard/soft rejection on stated education, years of experience, and principal/mandatory skills vs. the profile. Failures are caught and treated as pass-through (recorded in `stats.requirements_gate_error`), never fatal |
-| Scoring | `src/pipeline/scoring.py` | 5-factor weighted composite (location/domain/skills/seniority/experience) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
+| Scoring | `src/pipeline/scoring.py` | 4-factor weighted composite (location/domain/skills/level) with domain and seniority hard gates, plus soft penalties carried over from the requirements gate and a language-mismatch penalty |
 | Storage | `src/storage/sqlite.py` | Batch upsert into SQLite with an FTS5 full-text index; runs immediately after scoring |
 | Semantic matching | `src/pipeline/semantic_matching.py` | Cosine similarity between job and profile embeddings (`paraphrase-multilingual-MiniLM-L12-v2`), with a persistent SQLite-backed cache |
 | Web API | `src/api/app.py` | FastAPI application serving REST endpoints, background workers, and the built React frontend |
@@ -182,22 +182,26 @@ Individually toggleable via `profile.matching.education_hard_constraint`,
 
 ## Scoring Architecture (Phase 1/5)
 
-`src/pipeline/scoring.py` computes a weighted composite from five factors, then applies
+`src/pipeline/scoring.py` computes a weighted composite from four factors, then applies
 hard gates:
 
 | Factor | Default weight |
 |---|---|
-| `location_fit` | 0.30 |
+| `location_fit` | 0.35 |
 | `domain_relevance` | 0.25 |
-| `skills_match` | 0.20 |
-| `seniority_match` | 0.15 |
-| `experience_fit` | 0.10 |
+| `skills_match` | 0.25 |
+| `level_fit` | 0.15 |
+
+`level_fit` ([ADR 0041](adr/0041-level-factor.md)) reads the title, then the years asked, then the wording
+of the offer (`src/pipeline/level_wording.py`), which only ranks and never rejects.
 
 - **Domain gate**: `domain_relevance ≤ 0.05` caps the composite at `domain_cap` (0.40).
-- **Seniority gate**: `seniority_match == 0.0` multiplies the composite by
+- **Seniority gate**: `level_fit == 0.0` (a title above the target levels) multiplies the composite by
   `seniority_multiplier` (0.55).
-- `score_to_tier()` classifies the final score into `exceptional` (≥80), `excellent`
-  (≥72), `strong` (≥65), `relevant` (≥60), or `low_priority`. This is the single
+- **Top of the scale**: after the gates, scores above 0.90 are compressed so that a perfect offer with the
+  full location bonus (0.10) gets exactly 1.0 and the best offers do not tie.
+- `score_to_tier()` classifies the final score into `exceptional` (≥84), `excellent`
+  (≥75), `strong` (≥67), `relevant` (≥60), or `low_priority`. This is the single
   canonical implementation; other consumers import it, except
   `frontend/src/utils/scoreToTier.ts`, a documented manual mirror kept in sync by hand.
 

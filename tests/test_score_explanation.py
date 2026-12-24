@@ -33,8 +33,9 @@ def test_decomposition_is_internally_consistent_and_matches_the_formula():
     e = explain_score(job, _cfg())
     assert e.location_match == {"type": "department", "value": "83", "status": "preferred", "priority": 0, "label": None}
     assert e.top_location_bonus == 0.08 and not e.domain_gate_fired and not e.seniority_gate_fired
-    expected = min(max(sum(e.factors[k] * e.weights[k] for k in e.factors) / sum(e.weights.values()) + 0.08, 0.0), 1.0)
-    assert e.weighted_base is not None and e.composite == pytest.approx(expected)
+    total = sum(e.factors[k] * e.weights[k] for k in e.factors) / sum(e.weights.values()) + 0.08
+    assert e.weighted_base is not None and e.pre_gate_score == pytest.approx(total) and total > 0.90
+    assert e.composite == pytest.approx(0.90 + (total - 0.90) * 0.10 / 0.18)   # the top of the scale (ADR 0041)
     assert e.final == e.composite and all(v == 0 for v in e.penalties.values())
 
 

@@ -319,6 +319,7 @@
       "location_fit": "Lieu",
       "domain_relevance": "Domaine",
       "skills_match": "Compétences",
+      "level_fit": "Niveau",
       "seniority_match": "Séniorité",
       "experience_fit": "Expérience"
     },

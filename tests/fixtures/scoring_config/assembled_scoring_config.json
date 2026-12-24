@@ -131,6 +131,9 @@
     "France"
    ]
   },
+  "level_fit": {
+   "use_wording": true
+  },
   "seniority_match": {
    "neutral_score": 0.5,
    "preferred_level_keywords": [

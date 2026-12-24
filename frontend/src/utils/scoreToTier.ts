@@ -12,12 +12,13 @@ export type ScoreTier = 'exceptional' | 'excellent' | 'strong' | 'relevant' | 'l
  * src/pipeline/scoring.py's `_TIER_THRESHOLDS`). NOT live per-run
  * percentiles — these are hardcoded constants that do not move with the
  * current job pool. If they are ever recalibrated, update
- * src/pipeline/scoring.py first and mirror the same values here.
+ * src/pipeline/scoring.py first and mirror the same values here (last moved
+ * on 2026-12-24, ADR 0041).
  */
 export function scoreToTier(score100: number): ScoreTier {
-  if (score100 >= 80) return 'exceptional'
-  if (score100 >= 72) return 'excellent'
-  if (score100 >= 65) return 'strong'
+  if (score100 >= 84) return 'exceptional'
+  if (score100 >= 75) return 'excellent'
+  if (score100 >= 67) return 'strong'
   if (score100 >= 60) return 'relevant'
   return 'low_priority'
 }

@@ -1,5 +1,9 @@
 """Location Priority Calibration fix: top-preferred-location bonus.
 
+The numbers below are those of the original fix. ADR 0041 (2026-12-24) moved
+the weights to location .35 / domain .25 / skills .25 / level .15 and the bonus
+to 0.10, sized on the same case; every ranking and gate asserted here still holds.
+
 Background (2026-09-12 audit + calibration design audit): with the
 configured weights (location .30 / domain .25 / skills .20 / seniority .15
 / experience .10) and factor ranges as-is, a maximal skills_match swing
@@ -210,11 +214,10 @@ class TestIsTopPreferredLocationMatchesOnlyVar:
 class TestWeightsAndUnderlyingRangesUnchanged:
     def test_weights_unchanged(self):
         w = SCORING_CFG["scoring"]
-        assert w["location_fit"]["weight"] == 0.30
+        assert w["location_fit"]["weight"] == 0.35
         assert w["domain_relevance"]["weight"] == 0.25
-        assert w["skills_match"]["weight"] == 0.20
-        assert w["seniority_match"]["weight"] == 0.15
-        assert w["experience_fit"]["weight"] == 0.10
+        assert w["skills_match"]["weight"] == 0.25
+        assert w["level_fit"]["weight"] == 0.15
 
     def test_location_fit_tier_values_unchanged(self):
         assert _score_location_fit(
@@ -247,11 +250,11 @@ class TestWeightsAndUnderlyingRangesUnchanged:
 
 _GATED_DOMAIN_FACTORS = {
     "location_fit": 1.0, "domain_relevance": 0.05, "skills_match": 1.00,
-    "seniority_match": 1.0, "experience_fit": 0.5,
+    "level_fit": 1.0,
 }
 _GATED_SENIORITY_FACTORS = {
     "location_fit": 1.0, "domain_relevance": 1.0, "skills_match": 1.00,
-    "seniority_match": 0.0, "experience_fit": 0.5,
+    "level_fit": 0.0,
 }
 
 
@@ -269,17 +272,17 @@ class TestBonusCannotBypassExistingGates:
 
     def test_seniority_gate_still_suppresses_far_below_any_junior_job(self):
         """A seniority-gated job at the top preferred location leaks only
-        bonus*seniority_multiplier (~0.044) through the gate -- confirm this
+        bonus*seniority_multiplier (~0.055) through the gate -- confirm this
         never makes it remotely competitive with a suitable junior job in
         even the worst location."""
         senior_at_var = _apply_weights(_GATED_SENIORITY_FACTORS, SCORING_CFG, is_top_preferred_location=True)
         senior_at_var_no_bonus = _apply_weights(_GATED_SENIORITY_FACTORS, SCORING_CFG, is_top_preferred_location=False)
         leak = senior_at_var - senior_at_var_no_bonus
-        assert leak == pytest.approx(0.08 * 0.55, abs=1e-9), f"Unexpected leak amount: {leak}"
+        assert leak == pytest.approx(0.10 * 0.55, abs=1e-9), f"Unexpected leak amount: {leak}"
 
         junior_worst_location_factors = {
             "location_fit": 0.40, "domain_relevance": 1.0, "skills_match": 0.40,
-            "seniority_match": 1.0, "experience_fit": 0.5,
+            "level_fit": 1.0,
         }
         junior_worst_location = _apply_weights(junior_worst_location_factors, SCORING_CFG)
         assert junior_worst_location > senior_at_var, (
@@ -303,7 +306,7 @@ class TestBonusCannotBypassExistingGates:
         senior_var_job = _job("gate2", title="Senior Software Engineer", description=FULL_SKILL_DESC)
         scored2 = score_jobs_with_breakdown([senior_var_job], SCORING_CFG)
         _, det_score2, factors2 = scored2[0]
-        assert factors2["seniority_match"] == 0.0
+        assert factors2["level_fit"] == 0.0
         junior_paris_job = _job(
             "gate3", title="Developpeur Python Junior", description=ZERO_SKILL_DESC,
             department="75", location="Paris", work_mode="on_site",
@@ -401,14 +404,14 @@ class TestFourRegressionCasesNowResolveInVarsFavor:
 
 
 # ---------------------------------------------------------------------------
-# Boundary tests around the 0.08 bonus and final clamping.
+# Boundary tests around the 0.10 bonus and final clamping.
 # ---------------------------------------------------------------------------
 
 class TestBonusBoundaryAndClamping:
     def test_bonus_never_pushes_a_perfect_job_above_1_0(self):
         perfect_factors = {
             "location_fit": 1.0, "domain_relevance": 1.0, "skills_match": 1.0,
-            "seniority_match": 1.0, "experience_fit": 1.0,
+            "level_fit": 1.0,
         }
         score = _apply_weights(perfect_factors, SCORING_CFG, is_top_preferred_location=True)
         assert score == 1.0
@@ -417,7 +420,7 @@ class TestBonusBoundaryAndClamping:
         """The bonus must only ever raise the score, never lower it."""
         for factors in (
             {"location_fit": 1.0, "domain_relevance": 0.7, "skills_match": 0.6,
-             "seniority_match": 0.5, "experience_fit": 0.5},
+             "level_fit": 0.5},
             _GATED_DOMAIN_FACTORS,
             _GATED_SENIORITY_FACTORS,
         ):
@@ -427,44 +430,42 @@ class TestBonusBoundaryAndClamping:
                 f"Bonus must never reduce the score: without={without}, with={with_bonus}"
             )
 
-    def test_bonus_defaults_to_0_08_when_config_key_absent(self):
+    def test_bonus_defaults_to_0_10_when_config_key_absent(self):
         cfg_without_key = {
             "scoring": {
-                "location_fit": {"weight": 0.30}, "domain_relevance": {"weight": 0.25},
-                "skills_match": {"weight": 0.20}, "seniority_match": {"weight": 0.15},
-                "experience_fit": {"weight": 0.10},
+                "location_fit": {"weight": 0.35}, "domain_relevance": {"weight": 0.25},
+                "skills_match": {"weight": 0.25}, "level_fit": {"weight": 0.15},
                 # no "gates" key at all
             }
         }
         factors = {
             "location_fit": 0.70, "domain_relevance": 0.70, "skills_match": 0.70,
-            "seniority_match": 0.70, "experience_fit": 0.70,
+            "level_fit": 0.70,
         }
         without = _apply_weights(dict(factors), cfg_without_key, is_top_preferred_location=False)
         with_bonus = _apply_weights(dict(factors), cfg_without_key, is_top_preferred_location=True)
-        assert with_bonus - without == pytest.approx(0.08, abs=1e-9)
+        assert with_bonus - without == pytest.approx(0.10, abs=1e-9)
 
     def test_bonus_reads_configured_value_not_a_hardcoded_constant(self):
         """The bonus size must come from scoring.gates.top_location_bonus,
-        not a hardcoded 0.08 baked into the code."""
+        not a hardcoded 0.10 baked into the code."""
         custom_cfg = {
             "scoring": {
-                "location_fit": {"weight": 0.30}, "domain_relevance": {"weight": 0.25},
-                "skills_match": {"weight": 0.20}, "seniority_match": {"weight": 0.15},
-                "experience_fit": {"weight": 0.10},
+                "location_fit": {"weight": 0.35}, "domain_relevance": {"weight": 0.25},
+                "skills_match": {"weight": 0.25}, "level_fit": {"weight": 0.15},
                 "gates": {"top_location_bonus": 0.15},
             }
         }
         factors = {
             "location_fit": 0.70, "domain_relevance": 0.70, "skills_match": 0.70,
-            "seniority_match": 0.70, "experience_fit": 0.70,
+            "level_fit": 0.70,
         }
         without = _apply_weights(dict(factors), custom_cfg, is_top_preferred_location=False)
         with_bonus = _apply_weights(dict(factors), custom_cfg, is_top_preferred_location=True)
         assert with_bonus - without == pytest.approx(0.15, abs=1e-9)
 
-    def test_real_config_top_location_bonus_is_0_08(self):
-        assert SCORING_CFG["scoring"]["gates"]["top_location_bonus"] == 0.08
+    def test_real_config_top_location_bonus_is_0_10(self):
+        assert SCORING_CFG["scoring"]["gates"]["top_location_bonus"] == 0.10
 
     def test_final_score_job_output_still_clamped_to_0_1_range(self):
         """End-to-end via score_jobs_with_breakdown: even with the bonus,
