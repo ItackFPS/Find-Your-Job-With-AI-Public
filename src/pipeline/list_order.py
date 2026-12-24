@@ -18,6 +18,8 @@ from src.pipeline.filter import freshness_reference
 
 logger = logging.getLogger(__name__)
 
+_MAX_DAYS = 36_500   # no useful setting is longer than a century
+
 
 @dataclass(frozen=True)
 class ListOrderConfig:
@@ -36,16 +38,16 @@ def load_list_order_config(config_dir: Path) -> ListOrderConfig:
         section = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("list_order")
     except FileNotFoundError:
         return ListOrderConfig()
-    except (OSError, UnicodeDecodeError, yaml.YAMLError, AttributeError) as exc:
+    except (OSError, ValueError, yaml.YAMLError, AttributeError) as exc:
         logger.warning("%s could not be read (%s): the list uses the default order settings", path, exc)
         return ListOrderConfig()
     if section is None:
         return ListOrderConfig()
     if isinstance(section, dict):
         values = {f.name: section.get(f.name, f.default) for f in fields(ListOrderConfig)}
-        if all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values.values()):
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values.values()):
             cfg = ListOrderConfig(**values)
-            if 0 <= cfg.free_days < cfg.full_days and 0 <= cfg.max_penalty <= 1:
+            if 0 <= cfg.free_days < cfg.full_days <= _MAX_DAYS and 0 <= cfg.max_penalty <= 1:   # False for NaN
                 return cfg
     logger.warning("list_order in %s is not usable: the list uses the default order settings", path)
     return ListOrderConfig()

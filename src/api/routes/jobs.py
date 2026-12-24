@@ -228,8 +228,8 @@ def list_jobs(
 
         # When a text search is active, preserve FTS BM25 relevance order.
         # Without a search query and with run data, the result is already in
-        # global score order from the score-sorted job_ids list; sort only as
-        # a fallback when no run data was available.
+        # list order (score less age penalty); sort only as a fallback when no
+        # run data was available.
         if not q and not listing.run_scoped:
             result.sort(
                 key=lambda j: (j.score.final_score if j.score and j.score.final_score is not None else -1),
@@ -243,8 +243,8 @@ def list_jobs(
 
 @dataclass
 class _Listing:
-    """What ``_listed_jobs`` returns: the listed offers in list order (one page, or all of them),
-    and the state ``list_jobs`` needs to present them."""
+    """What ``_listed_jobs`` returns: the listed offers (one page in list order, or all of
+    them) and the state ``list_jobs`` needs to present them."""
     jobs: list[Job]
     latest_run_id: str | None
     run_scoped: bool               # ordered by the visible run's scores (False: no completed run)
@@ -267,8 +267,9 @@ def _listed_jobs(
     page: tuple[int, int] | None = None,
     columns: tuple[str, ...] | None = None,
 ) -> _Listing:
-    """The offers ``GET /api/jobs`` lists for these filters, in list order (issue #325: computed
-    once per request). ``page=(offset, limit)`` returns that page, ``None`` every listed offer.
+    """The offers ``GET /api/jobs`` lists for these filters (issue #325: computed once per
+    request). ``page=(offset, limit)`` returns that page in list order, ``None`` every listed offer,
+    by score alone.
     ``columns`` loads only those columns of the ``jobs`` table (``None``: every column); the text
     search (``q``) always loads full rows."""
     # Tracked offers stay reachable whatever happened to them (issue #253): expired ones are
@@ -364,8 +365,8 @@ def _listed_jobs(
         else:
             # When a run is available, _get_jobs_filtered returns ALL matching
             # jobs in score order (no SQL pagination), so we can apply
-            # structural filters and then paginate in Python while preserving
-            # the global score ordering.  Without a run we fall back to
+            # structural filters, order by score and age, then paginate in
+            # Python.  Without a run we fall back to
             # discovered_at ordering with SQL pagination.
             if run_job_ids is not None:
                 # Fetch ALL jobs for this run in score order; apply structural
@@ -390,8 +391,9 @@ def _listed_jobs(
                         j for j in raw
                         if extract_department_code(j.location or "", j.countries) == department
                     ]
-                if not personal_view:
-                    # Recent offers before equally good older ones: the order only (ADR 0040).
+                if not personal_view and page is not None:
+                    # Recent offers before equally good older ones: the order only (ADR 0040). Without a
+                    # page the caller counts, and the scores it would sort by are slow to load.
                     if run_scores is None:
                         run_scores = rs.get_scores_for_list(run_job_ids, latest_run_id)
                     final = {jid: float(row.get("final_score") or 0.0) for jid, row in run_scores.items()}
@@ -453,14 +455,14 @@ def count_jobs(
 
 # The columns the count/facet/status consumers of ``_all_listed`` read (``id``, ``countries``,
 # the list length), plus the ones the listing itself filters on (``source``, ``location`` for the
-# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``, ``seen_at``), orders by
-# age with (``published_at``, ``first_seen_at``) and, for "mark all as seen", ``first_seen_at`` — no description or raw payload to load and parse (issue #325).
+# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``, ``seen_at``) and, for
+# "mark all as seen", ``first_seen_at`` — no description or raw payload to load and parse (issue #325).
 _COUNT_COLUMNS = ("id", "source", "countries", "location", "status", "content_hash", "remote", "discovered_at",
-                  "published_at", "first_seen_at", "seen_at")
+                  "first_seen_at", "seen_at")
 
 
 def _all_listed(request: Request, **filters: Any) -> list[Job]:
-    """Every offer ``GET /api/jobs`` lists for ``filters``, all pages together, in list order: the
+    """Every offer ``GET /api/jobs`` lists for ``filters``, all pages together: the
     one set that counts, facets and status are computed from (issue #253). Computed in one pass
     with light rows (issue #325): only the ``_COUNT_COLUMNS`` are loaded, except for a text search
     (``q``), which keeps full rows."""

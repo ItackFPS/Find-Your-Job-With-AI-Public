@@ -14,7 +14,8 @@ days old and 3 were 7 days old or less, while an application sent early has bett
   the first sighting. Unknown age: no penalty. It is counted in whole UTC days, so the order does not
   move between two pages.
 - It is applied when the list is read, after the filters and before paging. The displayed score, the tier
-  and what is listed do not change. Text search keeps its relevance order, Suivies its own.
+  and what is listed do not change. Text search keeps its relevance order, Suivies its own. The dashboard's
+  best matches are the first offers of the same list.
 - The settings are `list_order` in `config/scoring.yaml`; the defaults in code serve older files.
 
 ## Rejected

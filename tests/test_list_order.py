@@ -81,7 +81,8 @@ def test_an_offer_without_a_score_goes_last() -> None:
     "list_order: {free_days: soon, full_days: later, max_penalty: high}\n",
     "list_order: {free_days: 30, full_days: 30}\n", "list_order: {free_days: 40}\n",
     "list_order: {free_days: -1}\n", "list_order: {max_penalty: -0.1}\n", "list_order: {max_penalty: 2}\n",
-    "list_order: {max_penalty: .nan}\n", "list_order: {free_days: true}\n"])
+    "list_order: {max_penalty: .nan}\n", "list_order: {free_days: true}\n",
+    "list_order: {free_days: 2026-02-30}\n", f"list_order: {{full_days: {'9' * 400}}}\n"])
 def test_missing_or_wrong_settings_use_the_defaults(tmp_path: Path, text: str | None) -> None:
     if text is not None:
         (tmp_path / "scoring.yaml").write_text(text, encoding="utf-8")
@@ -156,6 +157,19 @@ def test_the_list_changes_order_only(api: Any) -> None:
     assert "".join(j["id"] for j in plain) == "ormyz"
     assert sorted(aged, key=lambda j: j["id"]) == sorted(plain, key=lambda j: j["id"])
     assert counts == [api.get("/api/jobs/count", params=p).json()["count"] for p in ({}, {"min_tier": "strong"})]
+
+
+def test_the_default_view_is_ordered_by_age_too(api: Any) -> None:
+    assert _ids(api, min_tier="relevant") == "roym"   # the page always sends its tier
+
+
+def test_counting_does_not_read_the_scores(api: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    def refuse(*_: Any, **__: Any) -> None:
+        raise AssertionError("a count needs no order, so no score history")
+
+    monkeypatch.setattr(RunStorage, "get_scores_for_list", refuse)
+    assert api.get("/api/jobs/count").json() == {"count": 5}
+    assert api.get("/api/jobs/countries").json()["total"] == 5
 
 
 def test_the_tier_is_judged_on_the_score_alone(api: Any) -> None:
