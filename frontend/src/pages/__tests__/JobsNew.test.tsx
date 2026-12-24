@@ -299,15 +299,31 @@ describe('Tout marquer comme vu', () => {
 })
 
 describe('the dashboard', () => {
-  it('says how many offers are new and leads to them', async () => {
+  it('says how many offers are left to review and leads to them', async () => {
     open('/')
-    expect(await screen.findByRole('link', { name: '2 nouvelles offres à découvrir' })).toHaveAttribute('href', '/jobs?view=new')
+    expect(await screen.findByRole('heading', { name: '2 offres à trier' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Commencer le tri' })).toHaveAttribute('href', '/jobs?view=new')
   })
 
-  it('says nothing when none is', async () => {
+  it('counts one less after an offer was opened', async () => {
+    open('/')
+    await userEvent.click(await screen.findByRole('link', { name: 'Commencer le tri' }))
+    await userEvent.click(await card('a'))
+    await waitFor(() => expect(seenCalls).toEqual(['a']))
+    await userEvent.click(screen.getByRole('link', { name: 'Tableau de bord' }))
+    expect(await screen.findByRole('heading', { name: '1 offre à trier' })).toBeInTheDocument()
+  })
+
+  it('says so when every offer was opened', async () => {
+    offers = [offer('c', { seenAt: EARLIER })]
+    open('/')
+    expect(await screen.findByRole('heading', { name: 'Vous avez tout vu' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Commencer le tri' })).not.toBeInTheDocument()
+  })
+
+  it('does not say so when no offer is listed', async () => {
     offers = []
     open('/')
-    await screen.findByText(/Dernière recherche/)
-    await waitFor(() => expect(screen.queryByRole('link', { name: /nouvelles? offres?/ })).not.toBeInTheDocument())
+    expect(await screen.findByRole('heading', { name: 'Aucune offre pertinente pour le moment' })).toBeInTheDocument()
   })
 })

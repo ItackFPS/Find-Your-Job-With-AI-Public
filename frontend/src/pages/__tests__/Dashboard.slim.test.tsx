@@ -1,4 +1,4 @@
-// Issue #345 F1b: the Dashboard is the Today card and the search button. The run's details (tiles,
+// Issue #345 F1b: the Dashboard is the triage card and the search button. The run's details (tiles,
 // stages, sources, countries, activity, errors, model name) live on Recherches; while a search
 // runs, the Dashboard shows one line that links there.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -51,13 +51,17 @@ describe('Dashboard — one screen (#345 F1b)', () => {
     }
   })
 
-  it('shows only the Today card and the button', async () => {
+  it('shows only the triage card and the button', async () => {
     liveEvent = event({ type: 'pipeline.snapshot', run_id: latest.id, status: 'completed', stage: '', stats })
     show()
-    expect(await screen.findByText('Aujourd’hui')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '2 offres à trier' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Lancer la recherche' })).toBeEnabled()
-    await screen.findByText('Développeur Python')
     const text = document.body.textContent ?? ''
+    // The recap, the best matches and the totals gave way to the count (owner 2026-12-24).
+    expect(text).toMatch(/Dernière recherche : \d{2}\/\d{2}\/\d{4}/)
+    expect(text).not.toContain('Meilleures correspondances')
+    expect(screen.queryByText('Développeur Python')).toBeNull()
+    expect(text).not.toContain('offres en base')
     expect(screen.queryByText('ÉTAPES DE LA RECHERCHE')).toBeNull()
     expect(screen.queryAllByRole('table')).toHaveLength(0)
     expect(text).not.toContain('paraphrase-multilingual-MiniLM-L12-v2')

@@ -243,7 +243,7 @@ plain CSS custom properties for theming (no CSS framework).
 
 | Route | Page | Shows |
 |---|---|---|
-| `/` | Dashboard | Today card (last search, top matches, source health, next run), search button, one-line progress while a search runs |
+| `/` | Dashboard | Offers left to review, by level, with the way to Nouveautés; last search and its source problems; search button; HelloWork scan; live view while a search runs |
 | `/pipeline` | Pipeline | Live run view via Server-Sent Events (stages, sources, countries, activity), run history with funnel chart, HelloWork scan history |
 | `/jobs` | Jobs | Filterable, paginated job list |
 | `/jobs/:id` | JobDetail | Full job detail, score explanation, application-status update |
