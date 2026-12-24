@@ -12,18 +12,18 @@ import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from pydantic import BaseModel, StrictBool
+from pydantic import AwareDatetime, BaseModel, StrictBool
 
 from src.api.card_facts import card_facts
 from src.api.schemas import ExplanationReason, JobDetailOut, JobExplanationOut, ProvenanceOut
 from src.models.job import Job
 from src.requirements.principal_skill import MAX_SKILL_CHARS, MAX_SKILL_WORDS, is_skill_label
 from src.storage.runs import RunStorage
-from src.storage.sqlite import Storage
+from src.storage.sqlite import Storage, seen_text
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -162,6 +162,11 @@ _VALID_APPLICATION_STATUSES: frozenset[str | None] = frozenset({
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/jobs", tags=["jobs"])
 
+NewOnly = Annotated[bool, Query(description="Only the offers the user has not opened yet.")]
+OpenedAt = Annotated[AwareDatetime | None, Query(
+    description="With new_only: also the offers seen since this time, so that a list being reviewed "
+                "keeps its offers and its pages.")]
+
 
 def _get_storages(request: Request) -> tuple[Storage, RunStorage]:
     s = Storage(db_path=request.app.state.db_path)
@@ -197,12 +202,15 @@ def list_jobs(
     tracked_only: bool = Query(
         default=False, description="Only the offers in the application tracker, whatever the run (issue #253).",
     ),
+    new_only: NewOnly = False,
+    opened_at: OpenedAt = None,
     limit: int = Query(default=50, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> list[JobDetailOut]:
     listing = _listed_jobs(
         request, source=source, country=country, department=department, remote=remote, q=q,
-        min_tier=min_tier, include_expired=include_expired, tracked_only=tracked_only, page=(offset, limit))
+        min_tier=min_tier, include_expired=include_expired, tracked_only=tracked_only,
+        new_only=new_only, opened_at=opened_at, page=(offset, limit))
     jobs, latest_run_id, off_sources = listing.jobs, listing.latest_run_id, listing.off_sources
     s, rs = _get_storages(request)
     try:
@@ -253,6 +261,8 @@ def _listed_jobs(
     min_tier: str | None = None,
     include_expired: bool = False,
     tracked_only: bool = False,
+    new_only: bool = False,
+    opened_at: datetime | None = None,
     page: tuple[int, int] | None = None,
     columns: tuple[str, ...] | None = None,
 ) -> _Listing:
@@ -335,6 +345,11 @@ def _listed_jobs(
                     ]
             if remote is not None:
                 fts_matches = [j for j in fts_matches if j.remote == remote]
+            if new_only:
+                fts_matches = [
+                    j for j in fts_matches
+                    if j.seen_at is None or (opened_at is not None and seen_text(j.seen_at) >= seen_text(opened_at))
+                ]
             # Department filter (Python extraction — no SQL column).
             if department is not None:
                 from src.pipeline.departments import extract_department_code
@@ -364,6 +379,8 @@ def _listed_jobs(
                     include_expired=include_expired,
                     exclude_ids=exclude_ids,
                     columns=columns,
+                    new_only=new_only,
+                    opened_at=opened_at,
                 )
                 if department is not None:
                     from src.pipeline.departments import extract_department_code
@@ -378,7 +395,7 @@ def _listed_jobs(
                     raw = _get_jobs_filtered(
                         s, source=source, country=country, remote=remote,
                         limit=5000, offset=0, include_expired=include_expired,
-                        exclude_ids=exclude_ids, columns=columns,
+                        exclude_ids=exclude_ids, columns=columns, new_only=new_only, opened_at=opened_at,
                     )
                     from src.pipeline.departments import extract_department_code
                     filtered = [
@@ -391,7 +408,7 @@ def _listed_jobs(
                         s, source=source, country=country, remote=remote,
                         limit=None if page is None else page[1], offset=0 if page is None else page[0],
                         include_expired=include_expired,
-                        exclude_ids=exclude_ids, columns=columns,
+                        exclude_ids=exclude_ids, columns=columns, new_only=new_only, opened_at=opened_at,
                     )
         return _Listing(jobs=jobs, latest_run_id=latest_run_id, run_scoped=run_job_ids is not None,
                         off_sources=off_sources)
@@ -415,19 +432,22 @@ def count_jobs(
     min_tier: str | None = Query(default=None),
     include_expired: bool = Query(default=False),
     tracked_only: bool = Query(default=False),
+    new_only: NewOnly = False,
+    opened_at: OpenedAt = None,
 ) -> JobCountOut:
     """How many offers ``GET /api/jobs`` lists for the same filters, all pages together (Phase B
     B7-C, P-017): the number a headline may announce is the number the list shows."""
     return JobCountOut(count=len(_all_listed(
         request, source=source, country=country, department=department, remote=remote, q=q, min_tier=min_tier,
-        include_expired=include_expired, tracked_only=tracked_only)))
+        include_expired=include_expired, tracked_only=tracked_only, new_only=new_only, opened_at=opened_at)))
 
 
 # The columns the count/facet/status consumers of ``_all_listed`` read (``id``, ``countries``,
 # the list length), plus the ones the listing itself filters on (``source``, ``location`` for the
-# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``) — no description or raw
-# payload to load and parse (issue #325).
-_COUNT_COLUMNS = ("id", "source", "countries", "location", "status", "content_hash", "remote", "discovered_at")
+# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``, ``seen_at``) and, for
+# "mark all as seen", ``first_seen_at`` — no description or raw payload to load and parse (issue #325).
+_COUNT_COLUMNS = ("id", "source", "countries", "location", "status", "content_hash", "remote", "discovered_at",
+                  "first_seen_at", "seen_at")
 
 
 def _all_listed(request: Request, **filters: Any) -> list[Job]:
@@ -447,6 +467,8 @@ def get_job_countries(
     min_tier: str | None = Query(default=None),
     include_expired: bool = Query(default=False),
     tracked_only: bool = Query(default=False),
+    new_only: NewOnly = False,
+    opened_at: OpenedAt = None,
 ) -> CountriesOut:
     """Offer counts per country over exactly the offers ``GET /api/jobs`` lists for the same
     filters, the country filter aside (issue #253: before, the total counted every offer of the run,
@@ -457,7 +479,8 @@ def get_job_countries(
     - ``facets``: per-country counts, plus ``_worldwide`` for offers that carry no country.
     """
     rows = _all_listed(request, source=source, remote=remote, q=q, min_tier=min_tier,
-                       include_expired=include_expired, tracked_only=tracked_only)
+                       include_expired=include_expired, tracked_only=tracked_only,
+                       new_only=new_only, opened_at=opened_at)
     counts: dict[str, int] = {}
     no_country = 0
     for job in rows:
@@ -792,6 +815,55 @@ def report_availability(job_id: str, body: AvailabilityIn, request: Request) -> 
         rs.close()
 
 
+@router.put("/{job_id}/seen", status_code=204)
+def mark_seen(job_id: str, request: Request) -> None:
+    """The user opened this offer: it is no longer new. The first date is kept."""
+    s, rs = _get_storages(request)
+    try:
+        if not s.mark_seen(job_id, datetime.now(UTC)):
+            raise HTTPException(status_code=404, detail="Job not found")
+    finally:
+        s.close()
+        rs.close()
+
+
+class MarkAllSeenIn(BaseModel):
+    # When the user's list was loaded: nothing that arrived later is marked.
+    stored_before: AwareDatetime
+    min_tier: Literal["exceptional", "excellent", "strong", "relevant", "low_priority"]
+
+
+class MarkedOut(BaseModel):
+    marked: int
+
+
+@router.post("/seen", response_model=MarkedOut)
+def mark_all_seen(body: MarkAllSeenIn, request: Request) -> MarkedOut:
+    """Mark the new offers listed for ``min_tier`` and stored up to ``stored_before`` as seen. An
+    offer below that tier was never shown and stays new.
+
+    409 when a search finished since: the list the user was looking at is no longer this one, and it
+    may now hold offers stored before that time that they never saw. The search is the one this very
+    listing comes from, so one that finishes during the request changes nothing."""
+    listing = _listed_jobs(request, min_tier=body.min_tier, new_only=True, columns=_COUNT_COLUMNS)
+    s, rs = _get_storages(request)
+    try:
+        run = rs.get_run(listing.latest_run_id) if listing.latest_run_id else None
+        if run and run.get("completed_at") and _utc(run["completed_at"]) > body.stored_before:
+            raise HTTPException(status_code=409, detail="A search finished since the list was loaded")
+        ids = [j.id for j in listing.jobs if _utc(j.first_seen_at or j.discovered_at) <= body.stored_before]
+        return MarkedOut(marked=s.mark_all_seen(ids, datetime.now(UTC)))
+    finally:
+        s.close()
+        rs.close()
+
+
+def _utc(value: str | datetime) -> datetime:
+    """A stored date, as UTC when it has no zone (rows from older versions)."""
+    when = datetime.fromisoformat(value) if isinstance(value, str) else value
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
+
+
 @router.patch("/{job_id}/application-status", response_model=JobDetailOut)
 def update_application_status(
     job_id: str,
@@ -957,6 +1029,8 @@ def _get_jobs_filtered(
     exclude_ids: set[str] | None = None,
     *,
     columns: tuple[str, ...] | None = None,
+    new_only: bool = False,
+    opened_at: datetime | None = None,
 ) -> list:
     """Filtered job query via SQLite. Builds a WHERE clause from the params.
 
@@ -968,6 +1042,8 @@ def _get_jobs_filtered(
     job_ids is supplied, ``limit`` is ignored and SQL pagination is NOT
     applied — the caller must paginate in Python AFTER structural filtering
     so that global score ordering is preserved across pages.
+
+    ``new_only``: only offers not seen yet, or seen since ``opened_at``.
 
     ``limit``: only used when ``job_ids`` is None (fallback path without a
     completed pipeline run).  Set to None to fetch without a SQL limit.
@@ -997,6 +1073,10 @@ def _get_jobs_filtered(
         params.append(1 if remote else 0)
     if not include_expired:
         conditions.append("status != 'expired'")
+    if new_only:
+        # Without ``opened_at`` the second comparison is NULL, never true.
+        conditions.append("(seen_at IS NULL OR seen_at >= ?)")
+        params.append(seen_text(opened_at) if opened_at else None)
     if exclude_ids:
         conditions.append(f"id NOT IN ({','.join('?' * len(exclude_ids))})")
         params.extend(sorted(exclude_ids))
@@ -1059,6 +1139,7 @@ def _job_to_job_detail_out(
         expired_at=j.expired_at,
         expiry_reason=j.expiry_reason,
         application_status=j.application_status,
+        is_new=j.seen_at is None,
         score=score_out,
         description=j.description,
         **card_facts(j, distance_cfg),
