@@ -442,6 +442,17 @@ class HelloWorkScanner:
                 self._last_scan_completed = False
                 return
 
+            refused = getattr(collector, "refused", None)
+            if refused and not result.jobs:
+                # The site refused the pages and nothing was read: a failure the user must see, not
+                # a completed scan with 0 offers. Any checkpoint is kept, as after an error.
+                logger.warning("HelloWork scan %s: access refused (HTTP %s).", scan_id, refused)
+                self.staging.fail_scan_run(
+                    scan_id, f"HelloWork refused access (HTTP {refused}): this scan could not read any offer.")
+                self._set_checkpoint_state_quietly(scan_id, "failed")
+                self._last_scan_completed = False
+                return
+
             stats_json = json.dumps({
                 "collector_errors": len(result.errors),
                 # The reasons, not only the count: a changed page format must be diagnosable from the UI.
