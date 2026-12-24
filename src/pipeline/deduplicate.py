@@ -113,6 +113,7 @@ def _norm_company(company: str | None) -> str:
 def intra_source_deduplicate(
     jobs: list[Job],
     progress_callback: Callable[[int, int], None] | None = None,
+    merged: dict[str, str] | None = None,
 ) -> list[Job]:
     """Remove duplicates within the same source.
 
@@ -125,9 +126,10 @@ def intra_source_deduplicate(
 
     ``progress_callback``, if given, is called ``(processed, total)`` after
     each job — purely observational, never affects which jobs are kept.
+    ``merged``, if given, receives ``{removed id: kept id}``.
     """
-    seen: set[tuple[str, str, str]] = set()
-    seen_intra_hashes: set[tuple[str, str]] = set()  # (source, content_hash)
+    seen: dict[tuple[str, str, str], str] = {}  # key -> kept id
+    seen_intra_hashes: dict[tuple[str, str], str] = {}  # (source, content_hash) -> kept id
     unique: list[Job] = []
     total = len(jobs)
     for i, job in enumerate(jobs, start=1):
@@ -150,16 +152,21 @@ def intra_source_deduplicate(
             if job.content_hash:
                 hash_key = (job.source, job.content_hash)
                 if hash_key in seen_intra_hashes:
+                    if merged is not None:
+                        merged[job.id] = seen_intra_hashes[hash_key]
                     continue  # location variant — skip
-                seen_intra_hashes.add(hash_key)
-            seen.add(key)
+                seen_intra_hashes[hash_key] = job.id
+            seen[key] = job.id
             unique.append(job)
+        elif merged is not None:
+            merged[job.id] = seen[key]
     return unique
 
 
 def cross_source_deduplicate(
     jobs: list[Job],
     progress_callback: Callable[[int, int], None] | None = None,
+    merged: dict[str, str] | None = None,
 ) -> list[Job]:
     """Remove near-duplicates across sources, preserving source attribution.
 
@@ -176,6 +183,7 @@ def cross_source_deduplicate(
 
     Source attribution: when a duplicate is found the duplicate's ``source`` is merged
     into the kept job's ``sources`` list; provenance is never silently lost.
+    ``merged``, if given, receives ``{removed id: kept id}``.
     """
     # Maps from dedup key → index in `unique` list, so we can locate the kept
     # job to merge source attribution.
@@ -220,6 +228,8 @@ def cross_source_deduplicate(
         if keeper_idx is not None:
             # Merge source attribution into the kept job.
             kept = unique[keeper_idx]
+            if merged is not None:
+                merged[job.id] = kept.id
             if job.source and job.source not in kept.sources:
                 kept.sources.append(job.source)
             # The listing scopes that found the duplicate (issue #287), for its other sources only:
@@ -227,10 +237,10 @@ def cross_source_deduplicate(
             # are not the kept offer's.
             lent = {src: keys for src, keys in job.listing_scopes.items() if src != kept.source and keys}
             if lent:
-                merged = dict(kept.listing_scopes)
+                scopes = dict(kept.listing_scopes)
                 for src, keys in lent.items():
-                    merged[src] = sorted(set(merged.get(src, [])) | set(keys))
-                kept.listing_scopes = merged
+                    scopes[src] = sorted(set(scopes.get(src, [])) | set(keys))
+                kept.listing_scopes = scopes
         else:
             # New unique job — record its index and initialize sources list.
             idx = len(unique)
@@ -252,6 +262,7 @@ def cross_source_deduplicate(
 def deduplicate_jobs(
     jobs: list[Job],
     progress_callback: Callable[[int, int], None] | None = None,
+    merged: dict[str, str] | None = None,
 ) -> tuple[list[Job], int]:
     """Full deduplication pipeline.
 
@@ -261,6 +272,9 @@ def deduplicate_jobs(
     onto one monotonic 0..total scale so callers never see "processed" reset
     partway through — purely observational bookkeeping, no effect on which
     jobs are removed.
+
+    ``merged``, if given, receives ``{removed id: id of the job kept in the end}``; an id
+    that is also kept is left out.
 
     Returns:
         (deduplicated_jobs, number_of_duplicates_removed)
@@ -272,15 +286,23 @@ def deduplicate_jobs(
         if progress_callback is not None:
             progress_callback(min(i, half), original_count)
 
-    jobs = intra_source_deduplicate(jobs, progress_callback=_intra_progress)
+    intra_merged: dict[str, str] = {}
+    cross_merged: dict[str, str] = {}
+    jobs = intra_source_deduplicate(jobs, progress_callback=_intra_progress, merged=intra_merged)
     after_intra = len(jobs)
 
     def _cross_progress(i: int, _total: int) -> None:
         if progress_callback is not None:
             progress_callback(min(half + i, original_count), original_count)
 
-    jobs = cross_source_deduplicate(jobs, progress_callback=_cross_progress)
+    jobs = cross_source_deduplicate(jobs, progress_callback=_cross_progress, merged=cross_merged)
     after_cross = len(jobs)
+    if merged is not None:
+        # An offer kept within its source can then be merged into another source's.
+        kept_ids = {job.id for job in jobs}
+        for removed, kept in [*intra_merged.items(), *cross_merged.items()]:
+            if removed not in kept_ids:
+                merged[removed] = cross_merged.get(kept, kept)
 
     intra_removed = original_count - after_intra
     cross_removed = after_intra - after_cross

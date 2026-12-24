@@ -192,7 +192,8 @@ JOBS_COLUMNS: dict[str, str] = {
     "missed_runs": "INTEGER NOT NULL DEFAULT 0",
     "expired_at": "TEXT",
     "expiry_reason": "TEXT",
-    # When the user first opened the offer or gave it a status; NULL: new to them. No search writes it.
+    # When the user first opened the offer or gave it a status; NULL: new to them. A search only
+    # copies it to the copy of the offer it keeps (``Storage.move_user_marks``).
     "seen_at": "TEXT",
 }
 

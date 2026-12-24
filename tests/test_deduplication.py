@@ -599,3 +599,27 @@ def test_a_same_source_tier3_merge_does_not_lend_its_scopes() -> None:
     assert len(result) == 1
     assert result[0].source_job_id == "A1"
     assert result[0].listing_scopes == {"greenhouse": ["acme"]}
+
+
+# ---------------------------------------------------------------------------
+# Which offer each removed copy was merged into (``merged``)
+# ---------------------------------------------------------------------------
+
+class TestMergedIds:
+    def test_a_copy_merged_twice_points_to_the_offer_kept_in_the_end(self):
+        best = _job(id="best", source="a", source_job_id="1", content_hash="h1")
+        kept_in_source = _job(id="mid", source="b", source_job_id="2", content_hash="h2")
+        variant = _job(id="old", source="b", source_job_id="3", content_hash="h2")
+        merged: dict[str, str] = {}
+        kept, _ = deduplicate_jobs([best, kept_in_source, variant], merged=merged)
+        assert [j.id for j in kept] == ["best"]
+        assert merged == {"old": "best", "mid": "best"}
+
+    def test_an_id_that_is_also_kept_is_left_out(self):
+        first = _job(id="k", source_job_id="1", content_hash="h1", title="One")
+        removed = _job(id="x", source_job_id="2", content_hash="h1", title="One")
+        kept_again = _job(id="x", source_job_id="2", content_hash="h2", title="Two")
+        merged: dict[str, str] = {}
+        kept, _ = deduplicate_jobs([first, removed, kept_again], merged=merged)
+        assert [j.id for j in kept] == ["k", "x"]
+        assert merged == {}

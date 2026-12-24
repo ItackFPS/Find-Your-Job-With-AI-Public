@@ -935,6 +935,41 @@ class Storage:
                     [seen_text(now), *chunk]).rowcount
         return marked
 
+    def move_user_marks(self, merged: Mapping[str, str]) -> int:
+        """Make the user's marks follow an offer whose kept copy changed. ``merged``:
+        ``{id of the copy no longer listed: id of the kept copy}``.
+
+        The kept copy takes the seen date and the application status it does not have; its own
+        always win. The status leaves the old copy, so the offer is tracked once; a status the kept
+        copy did not take stays where it is. Nothing happens when the kept copy is not stored or is
+        expired (the user reported it gone): lists hide it. One transaction. Returns how many
+        offers received a mark."""
+        conn = self._get_conn()
+        ids = list(merged)
+        marked: set[str] = set()
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            marked.update(r[0] for r in conn.execute(
+                f"SELECT id FROM jobs WHERE id IN ({','.join('?' * len(chunk))}) "
+                "AND (seen_at IS NOT NULL OR COALESCE(application_status, '') != '')", chunk))
+        received: set[str] = set()
+        with conn:
+            for old in (j for j in ids if j in marked):
+                kept = merged[old]
+                seen = conn.execute(
+                    "UPDATE jobs SET seen_at = (SELECT seen_at FROM jobs WHERE id = ?) "
+                    "WHERE id = ? AND status != 'expired' AND seen_at IS NULL", (old, kept)).rowcount
+                status = conn.execute(
+                    "UPDATE jobs SET application_status = (SELECT application_status FROM jobs WHERE id = ?) "
+                    "WHERE id = ? AND status != 'expired' AND COALESCE(application_status, '') = '' AND EXISTS "
+                    "(SELECT 1 FROM jobs WHERE id = ? AND COALESCE(application_status, '') != '')",
+                    (old, kept, old)).rowcount
+                if status:
+                    conn.execute("UPDATE jobs SET application_status = NULL WHERE id = ?", (old,))
+                if seen or status:
+                    received.add(kept)
+        return len(received)
+
     def erase_activity(self) -> dict[str, int]:
         """"Effacer mon activité" (owner decision 2026-12-08): every application status is
         cleared, every offer the user reported as no longer available is open again (the next

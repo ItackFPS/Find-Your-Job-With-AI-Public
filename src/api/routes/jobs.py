@@ -883,8 +883,8 @@ def update_application_status(
 ) -> JobDetailOut:
     """Persist the user's application status for a job.
 
-    This field is independent of the pipeline — reruns and deduplication
-    never touch it.  Valid values: null (clear), to_apply, applied,
+    Pipeline reruns never change it; when a run keeps another copy of the
+    offer, it moves to that copy.  Valid values: null (clear), to_apply, applied,
     waiting, interview, accepted, rejected, denied, withdrawn.
     """
     if body.application_status not in _VALID_APPLICATION_STATUSES:

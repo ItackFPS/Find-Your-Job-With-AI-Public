@@ -681,8 +681,9 @@ def run_pipeline(
         # Carried offers (issue #253) after every collected one, so a collected copy is the one kept.
         valid_jobs = sorted(valid_jobs, key=lambda j: (j.id in carried_ids,
                                                        source_rank.get(j.source, len(source_rank))))
+        merged_ids: dict[str, str] = {}  # removed copy -> kept copy
         deduped_jobs, duplicates_removed = deduplicate_jobs(
-            valid_jobs, progress_callback=lambda p, _t: _dedup_reporter(p)
+            valid_jobs, progress_callback=lambda p, _t: _dedup_reporter(p), merged=merged_ids,
         )
         stats.deduplicated = len(deduped_jobs)
         stats.stage_times["deduplicate"] = time.perf_counter() - _t_dedup
@@ -1140,6 +1141,18 @@ def run_pipeline(
         except Exception as exc:  # noqa: BLE001
             logger.warning("Expiry not applied: %s", exc)
         stats.stage_times["expiry"] = time.perf_counter() - _t_expiry
+
+        # An offer kept under another copy's id than before keeps what the user did with it
+        # (ADR 0039). Only for offers listed by this run: when the kept copy was rejected, the
+        # marks stay where they are. Like expiry, only once the run completed: until then the
+        # previous list, with the old copy, is the one shown. A failure is logged; the next run
+        # moves them.
+        try:
+            listed_ids = {job.id for job, _, _ in scored_with_breakdown}
+            storage.move_user_marks({old: new for old, new in merged_ids.items() if new in listed_ids})
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("User marks not moved to the kept copies: %s", exc)
+
         stats.post_seconds = round(time.perf_counter() - _t_post, 3)
 
         storage.close()
