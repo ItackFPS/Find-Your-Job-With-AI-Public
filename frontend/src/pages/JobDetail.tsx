@@ -6,7 +6,7 @@ import {
   type Job, type JobExplanation, type ExplanationReason,
 } from '../api/client'
 import { Button, Card, Chip, LoadingState, useToast } from '../components'
-import { daysAgo, formatDateTime, httpUrl } from '../utils'
+import { contractLabel, daysAgo, formatDateTime, httpUrl } from '../utils'
 
 function OverallScore({ score }: { score: number }) {
   const { t } = useTranslation()
@@ -67,9 +67,6 @@ export function MatchFactorsSection({ factors }: { factors: Record<string, numbe
     </Card>
   )
 }
-
-// Canonical Job.employment_type values (src/pipeline/normalize.py), shown in French.
-const EMPLOYMENT_TYPES = new Set(['full-time', 'part-time', 'contract', 'internship'])
 
 function ExplanationSection({ expl }: { expl: JobExplanation }) {
   const { t } = useTranslation()
@@ -274,7 +271,7 @@ function JobHeader({ job, overallScore }: { job: Job; overallScore: number | nul
         {job.remote && <Chip tone="accent">{t('jobDetail.header.remote')}</Chip>}
         {job.countries.map(c => <Chip key={c}>{c}</Chip>)}
         {job.employment_type && (
-          <Chip>{EMPLOYMENT_TYPES.has(job.employment_type) ? t(`jobDetail.employmentTypes.${job.employment_type}`) : job.employment_type}</Chip>
+          <Chip>{contractLabel(job.employment_type, t)}</Chip>
         )}
         {job.skills.map(sk => <Chip key={sk}>{sk}</Chip>)}
       </div>
