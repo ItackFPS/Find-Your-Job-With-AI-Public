@@ -76,7 +76,7 @@ describe('Jobs page list status (issue #253)', () => {
     renderJobs()
     listed = [job('t1', { status: 'expired', expiry_reason: 'stale', application_status: 'applied', source_off: true })]
     count = 1
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Candidatures suivies uniquement' }))
+    await userEvent.click(await screen.findByRole('tab', { name: /^Suivies/ }))
     expect(await screen.findByTestId('badge-expired')).toHaveTextContent('non vue depuis 30 jours')
     expect(screen.getByTestId('badge-source-off')).toBeInTheDocument()
     expect(calls.some(c => c.url === '/jobs' && c.params?.tracked_only === true)).toBe(true)
@@ -85,7 +85,7 @@ describe('Jobs page list status (issue #253)', () => {
 
   it('says why the tracked view is empty', async () => {
     renderJobs()
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Candidatures suivies uniquement' }))
+    await userEvent.click(await screen.findByRole('tab', { name: /^Suivies/ }))
     expect(await screen.findByText('Aucune offre dans le suivi des candidatures.')).toBeInTheDocument()
   })
 })

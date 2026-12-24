@@ -1,12 +1,14 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useParams, Link } from 'react-router-dom'
+import { useRef, type Ref } from 'react'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus,
   type Job, type JobExplanation, type ExplanationReason,
 } from '../api/client'
 import { Button, Card, Chip, LoadingState, useToast } from '../components'
-import { contractLabel, daysAgo, formatDateTime, httpUrl } from '../utils'
+import { contractLabel, daysAgo, distanceLabel, formatDateTime, httpUrl, placeLabel } from '../utils'
+import { useReviewKeys } from './jobs/useReviewKeys'
 
 function OverallScore({ score }: { score: number }) {
   const { t } = useTranslation()
@@ -129,16 +131,34 @@ const APPLICATION_STATUSES: { value: string | null; color: string }[] = [
   { value: 'withdrawn', color: 'var(--color-muted)' },
 ]
 
-function ApplicationStatusSection({ job }: { job: Job }) {
+/** After an offer changed: the list beside it, and every number that counts the list's offers. */
+function refreshList(queryClient: QueryClient) {
+  for (const key of ['jobs', 'jobs-count', 'job-countries', 'jobs-list-status']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
+
+/** Saves an offer's application status, for the button, the status list and the "a" key. */
+function useApplicationStatus(id: string) {
+  const { t } = useTranslation()
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const { mutate, isPending } = useMutation({
+    mutationFn: (status: string | null) => updateJobApplicationStatus(id, status),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['job', id], updated)
+      refreshList(queryClient)
+    },
+    onError: () => toast.show({ message: t('jobDetail.applicationStatus.failed'), tone: 'danger' }),
+  })
+  return { setStatus: mutate, isPending }
+}
+
+interface StatusProps { job: Job; setStatus: (status: string | null) => void; isPending: boolean }
+
+function ApplicationStatusSection({ job, setStatus, isPending }: StatusProps) {
   const { t } = useTranslation()
   const statusLabel = (value: string | null) => t(`jobDetail.applicationStatus.${value ?? 'none'}`)
-  const queryClient = useQueryClient()
-  const { mutate: setStatus, isPending } = useMutation({
-    mutationFn: (status: string | null) => updateJobApplicationStatus(job.id, status),
-    onSuccess: (updated) => {
-      queryClient.setQueryData(['job', job.id], updated)
-    },
-  })
 
   const current = APPLICATION_STATUSES.find(s => s.value === job.application_status) ?? APPLICATION_STATUSES[0]
 
@@ -213,7 +233,7 @@ export function AvailabilitySection({ job }: { job: Job }) {
     mutationFn: (available: boolean) => setJobAvailability(job.id, available),
     onSuccess: updated => {
       queryClient.setQueryData(['job', job.id], updated)
-      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      refreshList(queryClient)
     },
     onError: () => toast.show({ message: t('jobDetail.availability.failed'), tone: 'danger' }),
   })
@@ -243,19 +263,26 @@ export function AvailabilitySection({ job }: { job: Job }) {
   )
 }
 
-function JobHeader({ job, overallScore }: { job: Job; overallScore: number | null }) {
+/** The offer's page at its source, if it has one. */
+const originalLink = (job: Job) => httpUrl(job.apply_url) ?? httpUrl(job.canonical_url)
+
+function JobHeader({ job, overallScore, heading: Heading, linkRef, setStatus, isPending }: StatusProps & {
+  overallScore: number | null
+  heading: 'h1' | 'h2'
+  linkRef: Ref<HTMLAnchorElement>
+}) {
   const { t } = useTranslation()
   const age = daysAgo(job.published_at)
-  const originalUrl = httpUrl(job.apply_url) ?? httpUrl(job.canonical_url)
+  const originalUrl = originalLink(job)
 
   return (
     <Card style={{ marginBottom: 'var(--space-4)' }}>
       <div style={{ marginBottom: '0.75rem' }}>
-        <h1 style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 'var(--font-weight-bold)' }}>
+        <Heading style={{ margin: '0 0 0.35rem', fontSize: '1.35rem', fontWeight: 'var(--font-weight-bold)' }}>
           {job.title || t('jobDetail.header.noTitle')}
-        </h1>
+        </Heading>
         <div style={{ fontSize: '0.88rem', color: 'var(--color-muted)' }}>
-          {[job.company, job.location].filter(Boolean).join(' · ')}
+          {[job.company, placeLabel(job), distanceLabel(job)].filter(Boolean).join(' · ')}
           {age !== null ? t('jobDetail.header.daysAgo', { days: age }) : ''}
           {' · '}<SeenOn job={job} />
         </div>
@@ -282,27 +309,22 @@ function JobHeader({ job, overallScore }: { job: Job; overallScore: number | nul
         </div>
       )}
 
-      {originalUrl && (
-        <div>
+      <div style={{ display: 'flex', gap: 'var(--space-2)', flexWrap: 'wrap', alignItems: 'center' }}>
+        {originalUrl && (
           <a
+            ref={linkRef}
             href={originalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            style={{
-              background: 'var(--color-accent)',
-              color: 'var(--color-on-accent)',
-              borderRadius: 'var(--radius-md)',
-              padding: '0.45rem 1rem',
-              textDecoration: 'none',
-              fontSize: '0.88rem',
-              fontWeight: 'var(--font-weight-semibold)',
-              display: 'inline-block',
-            }}
+            className="fyj-btn fyj-btn--primary"
           >
             {t('jobDetail.header.viewOriginal')}
           </a>
-        </div>
-      )}
+        )}
+        {!job.application_status && (
+          <Button disabled={isPending} onClick={() => setStatus('to_apply')}>{t('jobDetail.applicationStatus.to_apply')}</Button>
+        )}
+      </div>
     </Card>
   )
 }
@@ -316,8 +338,6 @@ function DescriptionSection({ description }: { description: string }) {
         lineHeight: '1.65',
         color: 'var(--color-muted)',
         whiteSpace: 'pre-wrap',
-        maxHeight: '500px',
-        overflow: 'auto',
         marginTop: 'var(--space-3)',
       }}>
         {description}
@@ -326,27 +346,33 @@ function DescriptionSection({ description }: { description: string }) {
   )
 }
 
-export default function JobDetail() {
+/** One offer. `backTo` is the list's address when the offer takes the list's place. */
+export default function JobDetail({ id, backTo }: { id: string; backTo?: string }) {
   const { t } = useTranslation()
-  const { id } = useParams<{ id: string }>()
+  const { search } = useLocation()   // the list's filters
+  const linkRef = useRef<HTMLAnchorElement>(null)
+  const { setStatus, isPending } = useApplicationStatus(id)
 
   const { data: job, isLoading: jobLoading, error: jobError } = useQuery({
     queryKey: ['job', id],
-    queryFn: () => getJob(id!),
-    enabled: !!id,
+    queryFn: () => getJob(id),
   })
 
   const { data: expl, isLoading: explLoading } = useQuery({
     queryKey: ['job-explanation', id],
-    queryFn: () => getJobExplanation(id!),
-    enabled: !!id,
+    queryFn: () => getJobExplanation(id),
+  })
+
+  useReviewKeys({
+    onOriginal: () => linkRef.current?.click(),
+    onApply: () => { if (job && !job.application_status && !isPending) setStatus('to_apply') },
   })
 
   if (jobLoading) return <LoadingState />
   if (jobError) return (
     <div style={{ padding: '2rem' }}>
       <div style={{ color: 'var(--color-error)', marginBottom: '1rem' }}>{t('jobDetail.notFound')}</div>
-      <Link to="/jobs" style={{ color: 'var(--color-accent)' }}>{t('jobDetail.backToJobs')}</Link>
+      <Link to={backTo ?? `/jobs${search}`} style={{ color: 'var(--color-accent)' }}>{t('jobDetail.backToJobs')}</Link>
     </div>
   )
   if (!job) return null
@@ -359,15 +385,20 @@ export default function JobDetail() {
 
   return (
     <div>
-      <div style={{ marginBottom: '1rem' }}>
-        <Link to="/jobs" style={{ color: 'var(--color-muted)', textDecoration: 'none', fontSize: '0.85rem' }}>{t('jobDetail.breadcrumb')}</Link>
-      </div>
+      {backTo && (
+        <div style={{ marginBottom: '1rem' }}>
+          <Link to={backTo} style={{ color: 'var(--color-muted)', textDecoration: 'none', fontSize: '0.85rem' }}>{t('jobDetail.breadcrumb')}</Link>
+        </div>
+      )}
 
-      <JobHeader job={job} overallScore={overallScore} />
+      <JobHeader
+        job={job} overallScore={overallScore} heading={backTo ? 'h1' : 'h2'} linkRef={linkRef}
+        setStatus={setStatus} isPending={isPending}
+      />
 
       <AvailabilitySection job={job} />
 
-      <ApplicationStatusSection job={job} />
+      <ApplicationStatusSection job={job} setStatus={setStatus} isPending={isPending} />
 
 
       {!explLoading && expl && <ExplanationSection expl={expl} />}

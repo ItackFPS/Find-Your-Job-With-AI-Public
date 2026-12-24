@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Job } from '../../api/client'
 import { distanceLabel, jobFacts, placeLabel } from '../../utils'
@@ -29,17 +29,24 @@ function Score({ value }: { value: number }) {
 }
 
 /** One offer of the list: enough to decide whether to open it. */
-export function JobCard({ job }: { job: Job }) {
+export function JobCard({ job, selected = false }: { job: Job; selected?: boolean }) {
   const { t } = useTranslation()
+  const { search } = useLocation()   // the filters stay in the address
+  const border = selected ? 'var(--color-accent)' : 'var(--color-border)'
   const finalScore = job.score?.final_score ?? null
   // Without a distance, the place is the first fact below: it is not repeated here.
   const place = distanceLabel(job) ? placeLabel(job) : null
   return (
     <Link
-      to={`/jobs/${job.id}`}
-      style={cardStyle}
+      to={{ pathname: `/jobs/${job.id}`, search }}
+      aria-current={selected || undefined}
+      style={{
+        ...cardStyle,
+        borderColor: border,
+        ...(selected && { background: 'color-mix(in srgb, var(--color-accent) 8%, var(--color-surface))' }),
+      }}
       onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-      onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
+      onMouseLeave={e => (e.currentTarget.style.borderColor = border)}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
         <span style={{ ...oneLine, fontWeight: 'var(--font-weight-semibold)', fontSize: '0.95rem' }}>
