@@ -1,7 +1,7 @@
 """Deterministic scoring layer.
 
-Scores jobs based on 5 user-fit components, weighted by explicit priority
-order: location, domain relevance, skills, seniority, and experience.
+Scores jobs based on 4 user-fit components, weighted by explicit priority
+order: location, domain relevance, skills and level.
 No machine learning in MVP.
 """
 
@@ -23,6 +23,7 @@ from src.pipeline.domain_vocabulary import (
     resolve_domains,
     title_has_stem_set,
 )
+from src.pipeline.level_wording import wording_level
 from src.pipeline.location_distance import assess as assess_location
 from src.pipeline.location_distance import describe as describe_location
 from src.pipeline.location_distance import distance_config
@@ -102,10 +103,16 @@ logger = logging.getLogger(__name__)
 # calibration pass against several live pipeline runs made AFTER both fixes
 # are deployed — do not hand-adjust these from this single simulated data
 # point.
+#
+# 2026-12-24 (ADR 0041): 80/72/65 became 84/75/67. The level factor, the new
+# weights and the 0.10 bonus raised most scores by a few points; on the same 360
+# listed offers these cutoffs keep the share of each tier close to what it was
+# (62/101/54/40 before, 61/99/56/58 after). 60 did not move: it decides what is
+# shown. The percentiles above describe the scores of that time.
 _TIER_THRESHOLDS: tuple[tuple[int, str], ...] = (
-    (80, "exceptional"),
-    (72, "excellent"),
-    (65, "strong"),
+    (84, "exceptional"),
+    (75, "excellent"),
+    (67, "strong"),
     (60, "relevant"),
 )
 _DEFAULT_TIER = "low_priority"
@@ -124,9 +131,9 @@ def score_to_tier(score_100: int) -> str:
     the calibration methodology and reference data).
 
     Tiers (score_100 lower bound, inclusive):
-        exceptional  >= 80
-        excellent    >= 72
-        strong       >= 65
+        exceptional  >= 84
+        excellent    >= 75
+        strong       >= 67
         relevant     >= 60
         low_priority  < 60
 
@@ -636,6 +643,7 @@ def build_scoring_config(
         if lvl == "graduate" and v2_targets:
             pref_keywords.append("entry level")   # v1 "entry_level" is folded into "graduate"
     seniority_cfg["preferred_level_keywords"] = pref_keywords
+    scoring_config["scoring"].setdefault("level_fit", {})["use_wording"] = _targets_beginners(profile)
 
     # Inject preferred countries so location scoring can
     # differentiate France-preferred jobs from other EU jobs.
@@ -742,6 +750,20 @@ def build_scoring_config(
     return scoring_config
 
 
+def _targets_beginners(profile: JobSearchProfile) -> bool:
+    """True when the highest target level is junior or below (the stretch level does not count):
+    only then does "débutant accepté" make an offer a better fit. No target level: False."""
+    from src.models.levels import CAREER_RANK, V1_PREFERRED_TO_LEVEL
+    from src.requirements.career_level import uses_career_targets
+
+    if uses_career_targets(profile):
+        levels = list(getattr(getattr(profile, "targets", None), "levels", None) or [])
+    else:
+        levels = [V1_PREFERRED_TO_LEVEL.get(lvl, "") for lvl in profile.experience.preferred_levels]
+    ranks = [CAREER_RANK[lvl] for lvl in levels if lvl in CAREER_RANK]
+    return bool(ranks) and max(ranks) <= CAREER_RANK["junior"]
+
+
 def _get_float(
     config: dict[str, Any],
     path: str,
@@ -785,25 +807,14 @@ def _get_keywords(
 def _compute_factors(
     job: Job, config: dict[str, Any], gate_result: GateResult | None = None
 ) -> dict[str, float]:
-    """Compute the 5 user-fit factors for a single job.
+    """Compute the 4 user-fit factors for a single job.
 
-    ``domain_relevance`` and ``seniority_match`` are "confirmed dealbreaker"
+    ``domain_relevance`` and ``level_fit`` are "confirmed dealbreaker"
     factors: hitting their bottom value (0.05 / 0.0 respectively) triggers a
     gate in ``_apply_weights`` that caps/multiplies the whole composite score,
-    on top of losing their own weight share. The other three (location,
-    skills, experience) are pure "matter of degree" factors with no gate.
+    on top of losing their own weight share. The other two (location, skills)
+    are pure "matter of degree" factors with no gate.
     """
-    # Structured seniority data (e.g. a board's job_level field), passed to
-    # _score_seniority_match as a fallback only — an explicit signal in the
-    # job title always takes precedence. See _score_seniority_match's
-    # docstring for why (source-supplied level facets are coarser and less
-    # reliable than the posting's own title).
-    job_level: str | None = (
-        job.raw_payload.get("job_level")
-        if isinstance(job.raw_payload, dict)
-        else None
-    )
-
     domain_relevance = _score_domain_relevance(job.title, job.description, config)
     distance_cfg = _distance_cfg(config)
 
@@ -814,8 +825,7 @@ def _compute_factors(
         ),
         "domain_relevance": domain_relevance,
         "skills_match": _score_skills_match(job, config, domain_relevance),
-        "seniority_match": _score_seniority_match(job.title, config, job_level=job_level),
-        "experience_fit": _score_experience_fit(job, config, gate_result),
+        "level_fit": _score_level_fit(job, config, gate_result),
     }
 
 
@@ -828,8 +838,8 @@ def _domain_gate_fired(factors: dict[str, float], config: dict[str, Any]) -> boo
 
 
 def _seniority_gate_fired(factors: dict[str, float]) -> bool:
-    """True if seniority_match is a confirmed mismatch."""
-    return factors.get("seniority_match", 1.0) == 0.0
+    """True if the title states a level above the targets (the only way to a 0.0 level)."""
+    return factors.get("level_fit", 1.0) == 0.0
 
 
 def _gate_fired(factors: dict[str, float], config: dict[str, Any]) -> bool:
@@ -841,14 +851,23 @@ def _gate_fired(factors: dict[str, float], config: dict[str, Any]) -> bool:
 
 
 def _scoring_weights(config: dict[str, Any]) -> dict[str, float]:
-    """The five factor weights (config values with their defaults)."""
+    """The four factor weights (config values with their defaults)."""
     return {
-        "location_fit": _get_float(config, "scoring.location_fit.weight", 0.30),
+        "location_fit": _get_float(config, "scoring.location_fit.weight", 0.35),
         "domain_relevance": _get_float(config, "scoring.domain_relevance.weight", 0.25),
-        "skills_match": _get_float(config, "scoring.skills_match.weight", 0.20),
-        "seniority_match": _get_float(config, "scoring.seniority_match.weight", 0.15),
-        "experience_fit": _get_float(config, "scoring.experience_fit.weight", 0.10),
+        "skills_match": _get_float(config, "scoring.skills_match.weight", 0.25),
+        "level_fit": _get_float(config, "scoring.level_fit.weight", _old_level_weight(config)),
     }
+
+
+def _old_level_weight(config: dict[str, Any]) -> float:
+    """The level weight of a file without ``level_fit.weight``: an edited file from before ADR 0041
+    keeps the share it gave to ``seniority_match`` and ``experience_fit`` together."""
+    scoring = config.get("scoring", {})
+    if any((scoring.get(old) or {}).get("weight") is not None for old in ("seniority_match", "experience_fit")):
+        return (_get_float(config, "scoring.seniority_match.weight", 0.15)
+                + _get_float(config, "scoring.experience_fit.weight", 0.10))
+    return 0.15
 
 
 def _distance_cfg(config: dict[str, Any]) -> dict[str, Any] | None:
@@ -857,11 +876,14 @@ def _distance_cfg(config: dict[str, Any]) -> dict[str, Any] | None:
     return cfg if isinstance(cfg, dict) and cfg.get("home") else None
 
 
+_COMPRESS_ABOVE = 0.90
+
+
 def _location_bonus(job: Job, config: dict[str, Any]) -> float:
     """The location bonus added before the gates. v1: ``top_location_bonus`` for the single
     top-preferred location. Distance model: ``top_location_bonus × (1 − d/R)`` for on-site/
     hybrid offers inside the radius (see src/pipeline/location_distance.py)."""
-    bonus = _get_float(config, "scoring.gates.top_location_bonus", 0.08)
+    bonus = _get_float(config, "scoring.gates.top_location_bonus", 0.10)
     distance_cfg = _distance_cfg(config)
     if distance_cfg:
         return bonus * assess_location(job, distance_cfg).proximity
@@ -870,19 +892,29 @@ def _location_bonus(job: Job, config: dict[str, Any]) -> float:
     return bonus if is_top else 0.0
 
 
+def _compress_top(score: float, config: dict[str, Any]) -> float:
+    """Weights plus the location bonus can pass 1.0. Scores above 0.90 are squeezed so that a perfect
+    offer with the full bonus gets exactly 1.0: cutting at 1.0 made the best nearby offers tie."""
+    room = 1.0 - _COMPRESS_ABOVE
+    if score <= _COMPRESS_ABOVE:
+        return score
+    full_bonus = max(_get_float(config, "scoring.gates.top_location_bonus", 0.10), 0.0)
+    return _COMPRESS_ABOVE + (score - _COMPRESS_ABOVE) * room / (room + full_bonus)
+
+
 def _apply_weights(
     factors: dict[str, float],
     config: dict[str, Any],
     is_top_preferred_location: bool = False,
     location_bonus: float | None = None,
 ) -> float:
-    """Combine the 5 factor scores into a single 0-1 score.
+    """Combine the 4 factor scores into a single 0-1 score.
 
-    This is a hybrid model: additive weighting for the three "matter of
-    degree" factors (location, skills, experience), plus two explicit
-    multiplicative gates for the "confirmed dealbreaker" factors (domain,
-    seniority) — a confirmed mismatch on either must not be compensable by
-    the other factors, which a pure weighted average would otherwise allow.
+    This is a hybrid model: additive weighting, plus two explicit
+    multiplicative gates for the "confirmed dealbreaker" factors (domain, and
+    a level above the targets) — a confirmed mismatch on either must not be
+    compensable by the other factors, which a pure weighted average would
+    otherwise allow. Last, ``_compress_top`` keeps the result within 1.0.
 
     Top-preferred-location bonus: adds a small fixed bonus to ``base``
     before the domain/seniority gates, for the single job resolving to the
@@ -904,7 +936,7 @@ def _apply_weights(
 
     if location_bonus is None:
         location_bonus = (
-            _get_float(config, "scoring.gates.top_location_bonus", 0.08) if is_top_preferred_location else 0.0)
+            _get_float(config, "scoring.gates.top_location_bonus", 0.10) if is_top_preferred_location else 0.0)
     if location_bonus:
         base = base + location_bonus
 
@@ -916,7 +948,7 @@ def _apply_weights(
         seniority_multiplier = _get_float(config, "scoring.gates.seniority_multiplier", 0.55)
         base = base * seniority_multiplier
 
-    return min(max(base, 0.0), 1.0)
+    return min(max(_compress_top(base, config), 0.0), 1.0)
 
 
 def _detect_language_penalty(job: Job, config: dict[str, Any]) -> float:
@@ -1030,7 +1062,7 @@ class ScoreExplanation:
     domain_cap_applied: bool             # the cap actually lowered the score (pre-gate above the cap)
     seniority_gate_fired: bool
     seniority_multiplier: float | None
-    composite: float                     # after weights + bonus + gates, before penalties
+    composite: float                     # after weights + bonus + gates + _compress_top, before penalties
     penalties: dict[str, float]          # education / skill / experience / language (fractions)
     final: float                         # == score_job(...)
     location_match: dict[str, Any] | None  # the resolved location preference, if any
@@ -1119,7 +1151,7 @@ def score_jobs_with_breakdown(
     """Score all jobs, returning (job, score, factor_breakdown) sorted by score (descending).
 
     The factor_breakdown dict maps each scoring dimension (location_fit,
-    domain_relevance, skills_match, seniority_match, experience_fit) to its
+    domain_relevance, skills_match, level_fit) to its
     raw factor value before weighting/gating.  This is used by the API layer
     to persist and display explainable score breakdowns.
 
@@ -1222,7 +1254,7 @@ def _location_preference_score(match: LocationMatch) -> float:
     ``preferred`` entry, decaying 0.03 per lower priority position (floored
     at 0.70); ``acceptable`` entries are capped 0.15 below the equivalent
     ``preferred`` score. Deliberately simple — a bounded linear decay, not a
-    second scoring subsystem: the location_fit weight (0.30) already does
+    second scoring subsystem: the location_fit weight (0.35) already does
     the real work, this only orders preferences among themselves.
     """
     base = 1.0 if match.status == "preferred" else 0.85
@@ -1413,6 +1445,38 @@ def _score_location_fit(
     return 0.75 if is_remote else 0.65
 
 
+def _level_setting(config: dict[str, Any], old_section: str, name: str, default: float) -> float:
+    """``level_fit.<name>``, else the same setting where files from before ADR 0041 hold it."""
+    return _get_float(config, f"scoring.level_fit.{name}", _get_float(config, f"scoring.{old_section}.{name}", default))
+
+
+def _score_level_fit(job: Job, config: dict[str, Any], gate_result: GateResult | None = None) -> float:
+    """How well the level the offer wants fits the targets (ADR 0041), from the strongest evidence:
+
+    1. a title above the targets: 0.0, which also fires the seniority gate;
+    2. the years the offer asks for: ``_score_experience_fit``'s curve;
+    3. a title at a target level: ``_score_seniority_match``'s value;
+    4. the words of the offer ("débutant accepté"), for a person who targets junior or below;
+    5. else neutral.
+    """
+    # A board's own level field: a fallback for a title that says nothing (_score_seniority_match).
+    job_level = job.raw_payload.get("job_level") if isinstance(job.raw_payload, dict) else None
+    title_score = _score_seniority_match(job.title, config, job_level=job_level)
+    if title_score == 0.0:
+        return 0.0
+    if gate_result is not None and gate_result.min_experience_years is not None:
+        return _score_experience_fit(job, config, gate_result)
+    if title_score != 0.5:
+        return title_score
+    if config.get("scoring", {}).get("level_fit", {}).get("use_wording") is True:
+        wording = wording_level(job.title, job.description)
+        if wording == "entry":
+            return _get_float(config, "scoring.level_fit.entry_score", 0.9)
+        if wording == "experienced":
+            return _get_float(config, "scoring.level_fit.experienced_score", 0.3)
+    return _score_experience_fit(job, config, None)
+
+
 def _score_seniority_match(
     title: str | None,
     config: dict[str, Any],
@@ -1489,7 +1553,7 @@ def _seniority_text_score(
     matches = sum(1 for keyword in keywords if _norm_text(keyword) in text_norm)
 
     if matches > 0:
-        bonus = _get_float(config, "scoring.seniority_match.junior_bonus", 1.2)
+        bonus = _level_setting(config, "seniority_match", "junior_bonus", 1.2)
         return min(matches * bonus, 1.0)
 
     if find_seniority_indicators(text):
@@ -1551,13 +1615,13 @@ def _score_experience_fit(
         years = int(gate_result.min_experience_years)
 
     if years is None:
-        return _get_float(config, "scoring.experience_fit.unknown_score", 0.50)
+        return _level_setting(config, "experience_fit", "unknown_score", 0.50)
 
     if years <= 1:
         return 1.0
 
-    decay = _get_float(config, "scoring.experience_fit.decay_per_year", 0.15)
-    floor = _get_float(config, "scoring.experience_fit.floor", 0.15)
+    decay = _level_setting(config, "experience_fit", "decay_per_year", 0.15)
+    floor = _level_setting(config, "experience_fit", "floor", 0.15)
     return max(floor, min(1.0, 1.0 - decay * (years - 1)))
 
 

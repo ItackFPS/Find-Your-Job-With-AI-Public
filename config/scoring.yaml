@@ -2,15 +2,13 @@
 #
 # The final score answers "how good is this job for THIS user's actual
 # preferences?", weighted by explicit priority order: location > domain
-# relevance > skills > seniority > experience. It is a hybrid model:
-# additive weighting for the three "matter of degree" factors (location,
-# skills, experience) plus two explicit multiplicative gates (under `gates:`
-# below) for the two "confirmed dealbreaker" factors (domain, seniority) — a
-# *confirmed* mismatch on either must not be compensable by the others.
+# relevance, skills > level. It is a hybrid model: additive weighting plus
+# two explicit multiplicative gates (under `gates:` below) for the two
+# "confirmed dealbreakers" (another line of work, a level above the targets) —
+# a *confirmed* mismatch on either must not be compensable by the others.
 #
 # Weights sum to 1.0 and match the user's stated priority order:
-#   location_fit=0.30, domain_relevance=0.25, skills_match=0.20,
-#   seniority_match=0.15, experience_fit=0.10
+#   location_fit=0.35, domain_relevance=0.25, skills_match=0.25, level_fit=0.15
 
 # The order of the Offres list only (the dashboard's best matches are its first offers): an old offer
 # loses a little of its score there, so that recent offers come before equally good old ones. No
@@ -22,7 +20,7 @@ list_order:
 
 scoring:
   location_fit:
-    weight: 0.30
+    weight: 0.35
     # location_preferences (Location Priority feature, 2026-09-10) is
     # injected at runtime by the orchestrator from
     # profile.geography.location_preferences — an ORDERED list of
@@ -52,7 +50,7 @@ scoring:
     confirmed_wrong_score: 0.05
 
   skills_match:
-    weight: 0.20
+    weight: 0.25
     # Real postings mention ~3-7 relevant skills, never most of a 10+ item
     # profile list — capping the match-fraction denominator at 5 means
     # matching 5 of the profile's skills is already full credit, instead of
@@ -95,59 +93,26 @@ scoring:
     # to 0.0 to disable. domain_vocabulary itself is injected, not set here.
     domain_vocab_bonus: 0.12
 
-  seniority_match:
+  level_fit:
+    # How well the level the offer wants fits the targets (ADR 0041), from the
+    # strongest evidence the offer gives: a title above the targets (0.0, which
+    # also fires the gate below), the years it asks for, a title at a target
+    # level, its wording, else neutral. A file from before ADR 0041 holds two
+    # sections instead, seniority_match and experience_fit: they still work.
     weight: 0.15
+    # A target level in the title: min(1, junior_bonus x matches).
     junior_bonus: 1.2
-    entry_level_bonus: 1.2
-    # preferred_level_keywords is injected at runtime from
-    # profile.experience.preferred_levels + French synonyms (and "intern"/
-    # "trainee" aliased onto "internship" — see orchestrator.py).
-
-  experience_fit:
-    # Phase 3 (2026-09-10): weight deliberately LEFT AT 0.10, not reduced to
-    # 0.05. The original audit's case for cutting the weight measured this
-    # factor's contribution to real score spread at only ~0.1pt — but that
-    # measurement was taken while unknown_score=0.80 sat so close to the
-    # ceiling (1.0) that 98.3% of jobs (everyone with no stated years) were
-    # nearly indistinguishable from a perfect 0-1yr match. Fixing
-    # unknown_score to a genuine neutral (below) alone raised this factor's
-    # real stdev 3.5x (0.0144 -> 0.0505) and its weighted contribution from
-    # ~0.14pt to ~0.51pt at the SAME weight — most of the "near-constant"
-    # problem was a semantics bug, not a weight problem. The residual low
-    # variance that remains (98.3% of real jobs still land on the identical
-    # neutral value) is a genuine missing-data fact — postings just rarely
-    # state a years requirement — and no weight change can manufacture
-    # discriminating power the data doesn't contain. Cutting the weight
-    # further would only suppress the signal for the 1.7% of jobs that DO
-    # state a real requirement, without fixing anything.
-    weight: 0.10
-    # years<=1 -> 1.0; years>=2 -> max(floor, 1.0 - decay_per_year*(years-1))
+    # Stated years: years<=1 -> 1.0; years>=2 -> max(floor, 1.0 - decay_per_year*(years-1))
     # (2yr=0.85, 3yr=0.70, 4yr=0.55, 5yr=0.40, 6yr=0.25, 7+yr floor=0.15).
-    # This stated-years curve is UNCHANGED by Phase 3 — only unknown_score
-    # (below) was revisited.
     decay_per_year: 0.15
     floor: 0.15
-    # unknown_score: "unknown" means the requirements-extraction stage found
-    # NO years-of-experience statement in the posting at all (absence of
-    # evidence) — 96.5%+ of real jobs. The previous value (0.80) was an
-    # empirical PROXY: real unknown-experience jobs' junior-signal rate
-    # statistically resembled stated-2yr jobs more than stated-3yr jobs, so
-    # unknown was placed near the top of the curve as if that correlation
-    # were itself positive evidence for the individual job. That conflates
-    # "correlates with junior-friendly on average" with "IS junior-friendly"
-    # for any single posting, and it made "we don't know" score higher than
-    # confirmed real evidence (a stated, SATISFIED 2-3yr requirement) for
-    # the vast majority of the entire job pool — unearned inflation of
-    # exactly the kind the rest of this redesign corrected elsewhere.
-    # unknown_score is now a genuine neutral midpoint (0.5), matching the
-    # SAME "no evidence -> neutral" convention already used by
-    # skills_match's 0.5 (no target_skills configured) and
-    # seniority_match's 0.5 (no seniority signal in the title) — not a new,
-    # separately-justified constant. This deliberately means an unknown-
-    # experience job now scores BELOW a job that explicitly, confirmedly
-    # states a satisfied 2-3yr requirement (0.85/0.70) — a considered
-    # consequence, not an oversight: confirmed real evidence should outrank
-    # a guess, in either direction.
+    # Wording without a number of years, read only when the highest target level is
+    # junior or below: "débutant accepté" and "expérience significative". It ranks,
+    # it never rejects an offer.
+    entry_score: 0.9
+    experienced_score: 0.3
+    # No evidence is neutral, not favourable: a stated and satisfied 2 or 3 years
+    # must rank above "we don't know".
     unknown_score: 0.50
 
   language:
@@ -169,8 +134,7 @@ scoring:
     # score. This is NOT yet the final end-to-end ceiling — see the
     # Pass 5 note below.
     domain_cap: 0.40
-    # Fires only when seniority_match == 0.0 (a wrong-seniority keyword with
-    # no preferred-level match). Guarantees the det+semantic composite
+    # Fires only when level_fit == 0.0 (a title above the target levels). Guarantees the det+semantic composite
     # <= 0.94*0.55 + 0.06*1.0 = 0.577 even at a hypothetical maximum
     # semantic score. Same Pass 5 caveat as domain_cap above.
     seniority_multiplier: 0.55
@@ -187,36 +151,16 @@ scoring:
     # therefore accurate end-to-end again, not just at the det+semantic
     # layer.
     #
-    # Location Priority Calibration audit (2026-09-12): the configured
-    # priority is location > domain > skills > seniority > experience, but
-    # with the weights/ranges above a maximal skills_match swing (0.20 x
-    # ~0.60 range = 0.12) could equal or exceed location_fit's weighted gap
-    # between most adjacent tiers — live-code proof: a Var job with zero
-    # explicit skill matches (0.83) lost to an otherwise-identical
-    # Remote-France job with a perfect skill match (0.905). Reweighting
-    # location high enough to fix this (~0.80 of the whole budget) or
-    # narrowing skills_match's range enough (down to ~0.075-0.225) were both
-    # evaluated and rejected: either destroys far more real differentiation
-    # than it protects. top_location_bonus is added to the weighted base in
-    # _apply_weights, BEFORE domain_cap/seniority_multiplier above, so both
-    # gates stay fully authoritative (a domain-gated job's bonus is entirely
-    # absorbed by the min() cap; a seniority-gated job keeps only
-    # bonus*seniority_multiplier of it — a few hundredths of a point).
-    # Applies ONLY to the single job whose location matches the profile's
-    # highest-priority status="preferred" location_preferences entry (see
-    # src.pipeline.scoring._is_top_preferred_location) — deliberately NOT
-    # every "preferred"-status entry (this profile's "remote_france" entry
-    # is also status="preferred" but at a lower list priority, and does not
-    # receive this bonus) and deliberately NOT a hard rejection or a
-    # guarantee for every location-tier boundary: Remote-France vs
-    # Acceptable/Paris/Outside-France remain ordinary "matter of degree"
-    # comparisons, unchanged, where a large enough skill difference may
-    # still tip the balance — only the user's single explicit top choice is
-    # protected. Sized so a top-preferred-location job's worst realistic
-    # case (skills_match at its zero-match fallback floor) still beats the
-    # best realistic case (skills_match at 1.0) of the next-highest location
-    # tier (Remote-France), with a small safety margin: 0.905 - 0.830 =
-    # 0.075, rounded up to 0.08.
-    top_location_bonus: 0.08
+    # Location comes first in the user's priorities, but the weights alone do not
+    # guarantee it: an offer at the top location with no matching skill lost to a
+    # remote one with every skill. This bonus is added to the weighted base BEFORE
+    # the two gates above, so both stay authoritative. It goes only to the single
+    # highest-priority "preferred" location (src.pipeline.scoring.
+    # _is_top_preferred_location), or, with the distance model, in proportion to how
+    # near the offer is. Sized on that case, with the weights above:
+    #   remote, every skill:   0.35 x 0.85 + 0.25 x 1.00 = 0.5475
+    #   top location, none:    0.35 x 1.00 + 0.25 x 0.40 = 0.4500
+    # a gap of 0.0975, rounded up to 0.10.
+    top_location_bonus: 0.10
 
 # Maximum possible score is 1.0 (normalized)

@@ -1038,14 +1038,13 @@ class TestSkillsMatchRoleContextFallback:
 
     def test_full_factor_computation_unaffected_for_other_factors(self):
         """(6) Running the full _compute_factors pipeline (which now threads
-        domain_relevance into skills_match) must leave location_fit,
-        seniority_match, and experience_fit byte-for-byte identical to
+        domain_relevance into skills_match) must leave location_fit
+        and level_fit byte-for-byte identical to
         computing them directly — Phase 2 must not touch any other factor."""
         from src.pipeline.scoring import (
             _compute_factors,
-            _score_experience_fit,
+            _score_level_fit,
             _score_location_fit,
-            _score_seniority_match,
         )
 
         job = _job(
@@ -1060,12 +1059,10 @@ class TestSkillsMatchRoleContextFallback:
         expected_location = _score_location_fit(
             job.location, job.countries, job.work_mode, job.remote, job.department, cfg
         )
-        expected_seniority = _score_seniority_match(job.title, cfg)
-        expected_experience = _score_experience_fit(job, cfg)
+        expected_level = _score_level_fit(job, cfg)
 
         assert factors["location_fit"] == expected_location
-        assert factors["seniority_match"] == expected_seniority
-        assert factors["experience_fit"] == expected_experience
+        assert factors["level_fit"] == expected_level
         # And skills_match did receive the fallback (domain_relevance=1.0 for this title).
         assert factors["domain_relevance"] == 1.0
         assert factors["skills_match"] == pytest.approx(0.40, abs=1e-6)

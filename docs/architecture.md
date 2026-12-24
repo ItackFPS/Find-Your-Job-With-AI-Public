@@ -182,22 +182,26 @@ Individually toggleable via `profile.matching.education_hard_constraint`,
 
 ## Scoring Architecture (Phase 1/5)
 
-`src/pipeline/scoring.py` computes a weighted composite from five factors, then applies
+`src/pipeline/scoring.py` computes a weighted composite from four factors, then applies
 hard gates:
 
 | Factor | Default weight |
 |---|---|
-| `location_fit` | 0.30 |
+| `location_fit` | 0.35 |
 | `domain_relevance` | 0.25 |
-| `skills_match` | 0.20 |
-| `seniority_match` | 0.15 |
-| `experience_fit` | 0.10 |
+| `skills_match` | 0.25 |
+| `level_fit` | 0.15 |
+
+`level_fit` ([ADR 0041](adr/0041-level-factor.md)) reads the title, then the years asked, then the wording
+of the offer (`src/pipeline/level_wording.py`), which only ranks and never rejects.
 
 - **Domain gate**: `domain_relevance ≤ 0.05` caps the composite at `domain_cap` (0.40).
-- **Seniority gate**: `seniority_match == 0.0` multiplies the composite by
+- **Seniority gate**: `level_fit == 0.0` (a title above the target levels) multiplies the composite by
   `seniority_multiplier` (0.55).
-- `score_to_tier()` classifies the final score into `exceptional` (≥80), `excellent`
-  (≥72), `strong` (≥65), `relevant` (≥60), or `low_priority`. This is the single
+- **Top of the scale**: after the gates, scores above 0.90 are compressed so that a perfect offer with the
+  full location bonus (0.10) gets exactly 1.0 and the best offers do not tie.
+- `score_to_tier()` classifies the final score into `exceptional` (≥84), `excellent`
+  (≥75), `strong` (≥67), `relevant` (≥60), or `low_priority`. This is the single
   canonical implementation; other consumers import it, except
   `frontend/src/utils/scoreToTier.ts`, a documented manual mirror kept in sync by hand.
 

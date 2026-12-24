@@ -22,19 +22,19 @@ class TestScoreToTierBoundaries:
     @pytest.mark.parametrize(
         "score_100,expected",
         [
-            # exceptional: >= 80
+            # exceptional: >= 84
             (100, "exceptional"),
-            (80, "exceptional"),
+            (84, "exceptional"),
             # just below exceptional -> excellent
-            (79, "excellent"),
-            # excellent: >= 72
-            (72, "excellent"),
+            (83, "excellent"),
+            # excellent: >= 75
+            (75, "excellent"),
             # just below excellent -> strong
-            (71, "strong"),
-            # strong: >= 65
-            (65, "strong"),
+            (74, "strong"),
+            # strong: >= 67
+            (67, "strong"),
             # just below strong -> relevant
-            (64, "relevant"),
+            (66, "relevant"),
             # relevant: >= 60
             (60, "relevant"),
             # just below relevant -> low_priority

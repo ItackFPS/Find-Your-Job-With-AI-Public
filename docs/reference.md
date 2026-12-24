@@ -49,19 +49,24 @@ and soft penalties on top.
 
 | Factor | Default weight | Priority |
 |---|---|---|
-| `location_fit` | 0.30 | Highest |
+| `location_fit` | 0.35 | Highest |
 | `domain_relevance` | 0.25 | |
-| `skills_match` | 0.20 | |
-| `seniority_match` | 0.15 | |
-| `experience_fit` | 0.10 | Lowest |
+| `skills_match` | 0.25 | |
+| `level_fit` | 0.15 | Lowest |
+
+`level_fit` uses the strongest evidence the offer gives about the level it wants: a title above your target
+levels (0), the years it asks for, a title at one of your levels (1), then its wording ("débutant accepté" 0.9,
+"expérience significative" 0.3), else 0.5. The wording is read only when your highest target level is junior or
+below, and it never rejects an offer. A `scoring.yaml` edited before this factor existed keeps working: its
+`seniority_match` and `experience_fit` weights are added together.
 
 ### Hard gates (applied to the weighted composite)
 
 - **Domain gate** — if `domain_relevance` is at or below the "confirmed wrong domain"
   threshold (0.05), the composite score is capped at `domain_cap` (0.40 by default),
   regardless of how well other factors scored.
-- **Seniority gate** — if `seniority_match` is exactly 0 (a confirmed seniority
-  mismatch), the composite is multiplied by `seniority_multiplier` (0.55 by default).
+- **Seniority gate** — if `level_fit` is exactly 0 (a title above your target
+  levels), the composite is multiplied by `seniority_multiplier` (0.55 by default).
 
 ### The requirements gate (separate from the weighted score)
 

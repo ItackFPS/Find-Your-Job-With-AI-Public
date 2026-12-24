@@ -45,3 +45,4 @@ is the source of truth and the ADR must be updated or superseded.
 | [0038](0038-collect-at-sign-in.md) | HelloWork is collected once a day at Windows sign-in when the user adds the startup shortcut; searches stay manual |
 | [0039](0039-seen-offers.md) | The app remembers which offers were opened, per offer and for display only: the Nouveautés view; erased with the activity |
 | [0040](0040-list-order-by-age.md) | The offers list is ordered by score less a penalty for age (up to 0.10 at 30 days); scores and tiers do not change |
+| [0041](0041-level-factor.md) | One level factor, read from the title, the years asked and the wording, replaces seniority and experience; new weights, tier limits and top of the scale (amends 0003 and 0005) |

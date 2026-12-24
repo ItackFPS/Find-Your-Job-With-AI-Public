@@ -42,7 +42,8 @@ function ReasonList({ title, reasons }: { title: string; reasons: ExplanationRea
 }
 
 // Factors with a translated label (jobDetail.factors.<key>); any other key shows as sent.
-const KNOWN_FACTORS = new Set(['location_fit', 'domain_relevance', 'skills_match', 'seniority_match', 'experience_fit'])
+// seniority_match and experience_fit: searches stored before level_fit replaced them (ADR 0041).
+const KNOWN_FACTORS = new Set(['location_fit', 'domain_relevance', 'skills_match', 'level_fit', 'seniority_match', 'experience_fit'])
 
 export function MatchFactorsSection({ factors }: { factors: Record<string, number> | undefined | null }) {
   const { t } = useTranslation()
