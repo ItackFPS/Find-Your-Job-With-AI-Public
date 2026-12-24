@@ -1,19 +1,48 @@
-import { useState, useEffect, useId, useRef } from 'react'
+import { useState, useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listJobs, getJobCountries, countJobs, getListStatus } from '../api/client'
 import { useTranslation } from 'react-i18next'
+import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Button, EmptyState, ListStatusNotice, LoadingState } from '../components'
 import { FiltersMenu } from './jobs/FiltersMenu'
 import { JobCard } from './jobs/JobCard'
 import { useJobsParams } from './jobs/useJobsParams'
+import { useReviewKeys } from './jobs/useReviewKeys'
 import { ViewTabs } from './jobs/ViewTabs'
+import JobDetail from './JobDetail'
 
 const PAGE = 50
+
+// From this width the offer is read beside the list; below, it takes the list's place.
+const WIDE = '(min-width: 1100px)'
+
+/** Keeps the list's place when an offer replaces it: the offer starts at the top of the window,
+ *  and coming back returns to the same point of the list. */
+function useListScroll(replacedBy: string | undefined) {
+  const saved = useRef(0)
+  const wasReplaced = useRef(false)
+  useLayoutEffect(() => {
+    const page = document.documentElement
+    if (replacedBy !== undefined) page.scrollTop = 0
+    else if (wasReplaced.current) page.scrollTop = saved.current
+    wasReplaced.current = replacedBy !== undefined
+    if (replacedBy !== undefined) return
+    const onScroll = () => { saved.current = page.scrollTop }
+    document.addEventListener('scroll', onScroll)
+    return () => document.removeEventListener('scroll', onScroll)
+  }, [replacedBy])
+}
 
 export default function Jobs() {
   const { t } = useTranslation()
   const { params, set, clear, activeFilters } = useJobsParams()
   const { view, q, offset } = params
+  const navigate = useNavigate()
+  const { search } = useLocation()
+  const openId = useMatch('/jobs/:id')?.params.id
+  const wide = useMediaQuery(WIDE)
+  useListScroll(wide ? undefined : openId)
   const panelId = useId()
   const [inputQ, setInputQ] = useState(q)   // the text being typed; `q` is what the list uses
   const appliedQ = useRef(q)
@@ -70,6 +99,26 @@ export default function Jobs() {
   // switched-off and expired offers.
   const { data: listStatus } = useQuery({ queryKey: ['jobs-list-status'], queryFn: getListStatus })
 
+  const list = useRef<HTMLDivElement>(null)
+  const movedByKey = useRef(false)
+  useReviewKeys({
+    onMove: delta => {
+      if (!jobs?.length) return
+      const at = jobs.findIndex(job => job.id === openId)
+      const next = jobs[at === -1 ? 0 : at + delta]
+      if (!next) return
+      movedByKey.current = true
+      // Only the first move adds a step to the history, so Back returns to the list.
+      void navigate({ pathname: `/jobs/${next.id}`, search }, { replace: openId !== undefined })
+    },
+  })
+  // Focusing the card also scrolls it into view.
+  useEffect(() => {
+    if (!movedByKey.current) return
+    movedByKey.current = false
+    list.current?.querySelector<HTMLElement>('[aria-current]')?.focus()
+  }, [openId])
+
   const filtered = q !== '' || activeFilters > 0
   const switchedOff = Object.values(listStatus?.source_off ?? {}).reduce((a, b) => a + b, 0)
   // An empty list says why (issue #253).
@@ -80,8 +129,13 @@ export default function Jobs() {
             : t('jobs.empty')
   const hasNext = typeof listTotal === 'number' ? offset + PAGE < listTotal : !!jobs && jobs.length === PAGE
 
+  if (openId !== undefined && !wide) return <JobDetail key={openId} id={openId} backTo={`/jobs${search}`} />
+
+  // Wide: the page fills the window (less the main area's padding) and each pane scrolls alone.
+  // The list's 4px leave room for a card's focus ring.
+  const pane: React.CSSProperties = { overflowY: 'auto', minHeight: 0 }
   return (
-    <div>
+    <div style={wide ? { height: 'calc(100vh - 3rem)', display: 'flex', flexDirection: 'column' } : undefined}>
       <div style={{ display: 'flex', gap: 'var(--space-2) var(--space-4)', flexWrap: 'wrap', alignItems: 'center', marginBottom: 'var(--space-2)' }}>
         <h1 style={{ margin: 0, fontSize: 'var(--font-size-xl)', fontWeight: 'var(--font-weight-bold)' }}>{t('jobs.title')}</h1>
         <div style={{ display: 'flex', gap: 'var(--space-2)', alignItems: 'center', flex: 1, justifyContent: 'flex-end' }}>
@@ -108,55 +162,75 @@ export default function Jobs() {
         <ViewTabs view={view} counts={counts} panelId={panelId} onSelect={next => set({ view: next })} />
       </div>
 
-      <div id={panelId} role="tabpanel" aria-label={t(`jobs.views.${view}`)}>
       {view === 'all' && <ListStatusNotice status={listStatus} />}
 
-      {isLoading && <LoadingState compact />}
-      {error && <div style={{ color: 'var(--color-error)' }}>{t('jobs.loadError')}</div>}
+      <div style={wide ? { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '360px minmax(0, 1fr)', gap: 'var(--space-4)' } : undefined}>
+        <div
+          ref={list}
+          key={`${view}-${offset}`}
+          id={panelId}
+          role="tabpanel"
+          aria-label={t(`jobs.views.${view}`)}
+          style={wide ? { ...pane, padding: '4px var(--space-2) 0 4px', margin: '-4px 0 0 -4px' } : undefined}
+        >
 
-      {jobs && jobs.length === 0 && (
-        <EmptyState message={emptyMessage} />
-      )}
+          {isLoading && <LoadingState compact />}
+          {error && <div style={{ color: 'var(--color-error)' }}>{t('jobs.loadError')}</div>}
 
-      {jobs && jobs.map(job => <JobCard key={job.id} job={job} />)}
+          {jobs && jobs.length === 0 && (
+            <EmptyState message={emptyMessage} />
+          )}
 
-      {jobs && (hasNext || offset > 0) && (
-        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '1rem' }}>
-          <button
-            onClick={() => set({ offset: Math.max(0, offset - PAGE) })}
-            disabled={offset === 0}
-            style={{
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.4rem 1rem',
-              color: offset === 0 ? 'var(--color-border)' : 'var(--color-text)',
-              cursor: offset === 0 ? 'not-allowed' : 'pointer',
-              fontSize: '0.85rem',
-            }}
-          >
-            {t('jobs.prev')}
-          </button>
-          <span style={{ lineHeight: '2rem', fontSize: '0.82rem', color: 'var(--color-muted)' }}>
-            {offset + 1}–{offset + (jobs?.length || 0)}{typeof listTotal === 'number' ? ` / ${listTotal}` : ''}
-          </span>
-          <button
-            onClick={() => set({ offset: offset + PAGE })}
-            disabled={!hasNext}
-            style={{
-              background: 'var(--color-surface)',
-              border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.4rem 1rem',
-              color: !hasNext ? 'var(--color-border)' : 'var(--color-text)',
-              cursor: !hasNext ? 'not-allowed' : 'pointer',
-              fontSize: '0.85rem',
-            }}
-          >
-            {t('jobs.next')}
-          </button>
+          {jobs && jobs.map(job => <JobCard key={job.id} job={job} selected={job.id === openId} />)}
+
+          {jobs && (hasNext || offset > 0) && (
+            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '1rem' }}>
+              <button
+                onClick={() => set({ offset: Math.max(0, offset - PAGE) })}
+                disabled={offset === 0}
+                style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.4rem 1rem',
+                  color: offset === 0 ? 'var(--color-border)' : 'var(--color-text)',
+                  cursor: offset === 0 ? 'not-allowed' : 'pointer',
+                  fontSize: '0.85rem',
+                }}
+              >
+                {t('jobs.prev')}
+              </button>
+              <span style={{ lineHeight: '2rem', fontSize: '0.82rem', color: 'var(--color-muted)' }}>
+                {offset + 1}–{offset + (jobs?.length || 0)}{typeof listTotal === 'number' ? ` / ${listTotal}` : ''}
+              </span>
+              <button
+                onClick={() => set({ offset: offset + PAGE })}
+                disabled={!hasNext}
+                style={{
+                  background: 'var(--color-surface)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-sm)',
+                  padding: '0.4rem 1rem',
+                  color: !hasNext ? 'var(--color-border)' : 'var(--color-text)',
+                  cursor: !hasNext ? 'not-allowed' : 'pointer',
+                  fontSize: '0.85rem',
+                }}
+              >
+                {t('jobs.next')}
+              </button>
+            </div>
+          )}
         </div>
-      )}
+        {wide && (
+          <section key={openId ?? ''} aria-label={t('jobs.offerPane')} style={pane}>
+            {openId !== undefined ? <JobDetail id={openId} /> : (
+              <div style={{ textAlign: 'center', color: 'var(--color-muted)', padding: 'var(--space-12) var(--space-4)' }}>
+                <p style={{ margin: '0 0 var(--space-2)', color: 'var(--color-text)' }}>{t('jobs.chooseOffer')}</p>
+                <p style={{ margin: 0, fontSize: 'var(--font-size-sm)' }}>{t('jobs.keys')}</p>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   )

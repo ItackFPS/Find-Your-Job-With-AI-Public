@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import Dashboard from './pages/Dashboard'
 import Jobs from './pages/Jobs'
-import JobDetail from './pages/JobDetail'
 import Profile from './pages/Profile'
 import Pipeline from './pages/Pipeline'
 import Skills from './pages/Skills'
@@ -30,8 +29,8 @@ export default function App() {
           <Route path="/welcome" element={<Onboarding />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/pipeline" element={<Pipeline />} />
-          <Route path="/jobs" element={<Jobs />} />
-          <Route path="/jobs/:id" element={<JobDetail />} />
+          {/* Jobs shows the offer itself, beside its list: the list stays mounted. */}
+          <Route path="/jobs" element={<Jobs />}><Route path=":id" element={null} /></Route>
           <Route path="/stats" element={<Navigate to="/skills" replace />} />
           <Route path="/review" element={<Navigate to="/" replace />} />
           <Route path="/skills" element={<Skills />} />

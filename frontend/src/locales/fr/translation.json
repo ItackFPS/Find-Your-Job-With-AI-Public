@@ -287,6 +287,9 @@
     "prev": "← Précédent",
     "next": "Suivant →",
     "includeExpired": "Inclure les offres expirées",
+    "offerPane": "Offre",
+    "chooseOffer": "Choisissez une offre",
+    "keys": "Touches : j et k pour passer d’une offre à l’autre, o pour ouvrir l’original, a pour marquer « À postuler ».",
     "views": { "label": "Listes d’offres", "all": "Toutes", "tracked": "Suivies" },
     "emptyTracked": "Aucune offre dans le suivi des candidatures.",
     "emptyFiltered": "Aucune offre ne correspond à ces filtres. Effacez-les pour tout voir.",
@@ -326,7 +329,8 @@
       "accepted": "Acceptée",
       "rejected": "Refusée",
       "denied": "Déclinée",
-      "withdrawn": "Retirée"
+      "withdrawn": "Retirée",
+      "failed": "Le statut n’a pas été enregistré."
     },
     "header": {
       "noTitle": "(sans titre)",
