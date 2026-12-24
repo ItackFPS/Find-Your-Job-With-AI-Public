@@ -68,6 +68,12 @@ Start Menu shortcut) and `docs/lab/` were removed. The synthetic offer files und
 `tests/fixtures/evaluation/datasets/` stay as test fixtures (`tests/dataset_fixture.py`).
 [ADR 0007](adr/0007-evaluation-harness-outside-production-path.md) is kept for history.
 
+## Order of the offers list
+
+`GET /api/jobs` orders the visible run's offers by final score less an age penalty
+(`src/pipeline/list_order.py`), when the list is read: recent offers come before equally good older
+ones, and no stored score or tier changes ([ADR 0040](adr/0040-list-order-by-age.md)).
+
 ## Seen offers
 
 `jobs.seen_at` is the time the user first opened an offer or gave it an application status; without
@@ -272,7 +278,7 @@ the local file (`src/config_files.py`).
 | `config/profile.yaml` | Candidate profile: target domains, skills, geography, contract types, seniority/experience bounds, languages, requirements-gate toggles |
 | `config/sources.yaml` | Job sources: name, type, URL, active flag, per-source settings |
 | `config/filters.yaml` | Hard constraints: domain/contract keywords, seniority exclusions, title exclusions, remote scope |
-| `config/scoring.yaml` | Score weights and gate thresholds |
+| `config/scoring.yaml` | Score weights and gate thresholds; the age penalty of the list order (`list_order`) |
 | `config/semantic_config.yaml` | Embedding model, similarity weight/threshold, normalization anchors |
 | `config/schedules.yaml` | The two manual schedules (search, HelloWork scan) that record executions |
 | `config/retention.yaml` | Pipeline-run history retention policy |
