@@ -12,6 +12,13 @@
 #   location_fit=0.30, domain_relevance=0.25, skills_match=0.20,
 #   seniority_match=0.15, experience_fit=0.10
 
+# The order of the Offres list only: an old offer loses a little of its score there, so that recent
+# offers come before equally good old ones. No displayed score or tier changes.
+list_order:
+  free_days: 3        # no penalty up to this age, in days
+  full_days: 30       # the age, in days, at which the penalty stops growing
+  max_penalty: 0.10   # the most an offer can lose, on the 0-1 score (0 turns this off)
+
 scoring:
   location_fit:
     weight: 0.30

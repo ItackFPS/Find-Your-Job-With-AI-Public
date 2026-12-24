@@ -44,3 +44,4 @@ is the source of truth and the ADR must be updated or superseded.
 | [0037](0037-every-source-on-manual-searches-simpler-privacy.md) | Every configured source is on (no freeze, no opt-in), searches start by hand, the wizard and Paramètres are simplified, the model downloads at start (amended by 0038) |
 | [0038](0038-collect-at-sign-in.md) | HelloWork is collected once a day at Windows sign-in when the user adds the startup shortcut; searches stay manual |
 | [0039](0039-seen-offers.md) | The app remembers which offers were opened, per offer and for display only: the Nouveautés view; erased with the activity |
+| [0040](0040-list-order-by-age.md) | The offers list is ordered by score less a penalty for age (up to 0.10 at 30 days); scores and tiers do not change |

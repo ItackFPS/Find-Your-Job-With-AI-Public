@@ -21,6 +21,7 @@ from pydantic import AwareDatetime, BaseModel, StrictBool
 from src.api.card_facts import card_facts
 from src.api.schemas import ExplanationReason, JobDetailOut, JobExplanationOut, ProvenanceOut
 from src.models.job import Job
+from src.pipeline.list_order import load_list_order_config, order_jobs
 from src.requirements.principal_skill import MAX_SKILL_CHARS, MAX_SKILL_WORDS, is_skill_label
 from src.storage.runs import RunStorage
 from src.storage.sqlite import Storage, seen_text
@@ -284,6 +285,7 @@ def _listed_jobs(
         latest_run_id = latest_run["id"] if latest_run else None
 
         run_job_ids: list[str] | None = None
+        run_scores: dict[str, dict[str, Any]] | None = None
         if latest_run_id:
             run_job_ids = rs.get_job_ids_for_run(latest_run_id)
             # A source turned back on since the visible run shows its offers at once (#253): the
@@ -388,6 +390,13 @@ def _listed_jobs(
                         j for j in raw
                         if extract_department_code(j.location or "", j.countries) == department
                     ]
+                if not personal_view:
+                    # Recent offers before equally good older ones: the order only (ADR 0040).
+                    if run_scores is None:
+                        run_scores = rs.get_scores_for_list(run_job_ids, latest_run_id)
+                    final = {jid: float(row.get("final_score") or 0.0) for jid, row in run_scores.items()}
+                    order_cfg = load_list_order_config(Path(getattr(request.app.state, "config_dir", "config")))
+                    raw = order_jobs(raw, final, datetime.now(UTC).date(), order_cfg)
                 jobs = raw if page is None else raw[page[0]: page[0] + page[1]]
             else:
                 # No completed run — use SQL pagination with discovered_at order.
@@ -444,10 +453,10 @@ def count_jobs(
 
 # The columns the count/facet/status consumers of ``_all_listed`` read (``id``, ``countries``,
 # the list length), plus the ones the listing itself filters on (``source``, ``location`` for the
-# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``, ``seen_at``) and, for
-# "mark all as seen", ``first_seen_at`` — no description or raw payload to load and parse (issue #325).
+# department, ``status``, ``content_hash``, ``remote``, ``discovered_at``, ``seen_at``), orders by
+# age with (``published_at``, ``first_seen_at``) and, for "mark all as seen", ``first_seen_at`` — no description or raw payload to load and parse (issue #325).
 _COUNT_COLUMNS = ("id", "source", "countries", "location", "status", "content_hash", "remote", "discovered_at",
-                  "first_seen_at", "seen_at")
+                  "published_at", "first_seen_at", "seen_at")
 
 
 def _all_listed(request: Request, **filters: Any) -> list[Job]:
