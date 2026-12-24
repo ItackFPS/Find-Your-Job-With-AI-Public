@@ -1,227 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { listJobs, getAllDepartments, getJobCountries, getProfile, countJobs, getListStatus, type Job, type CountryFacet, type LocationPreference } from '../api/client'
-import { Link } from 'react-router-dom'
+import { listJobs, getAllDepartments, getJobCountries, countJobs, getListStatus, type CountryFacet } from '../api/client'
 import { useTranslation } from 'react-i18next'
-import { Chip, EmptyState, ListStatusNotice, LoadingState, Ring } from '../components'
-import { daysAgo, getSourceBadge, locationBadge } from '../utils'
-
-// ---------------------------------------------------------------------------
-// Tier presentation — labels/colors only; the tier VALUE itself always comes
-// from the backend (job.score.tier, via the canonical score_to_tier()).
-// ---------------------------------------------------------------------------
+import { EmptyState, ListStatusNotice, LoadingState } from '../components'
+import { JobCard } from './jobs/JobCard'
 
 const TIER_ORDER = ['exceptional', 'excellent', 'strong', 'relevant', 'low_priority'] as const
-type Tier = typeof TIER_ORDER[number]
-
-// Labels come from the translations (tiers.<tier>).
-const TIER_META: Record<Tier, { color: string }> = {
-  exceptional: { color: 'var(--color-accent)' },
-  excellent: { color: 'var(--color-info)' },
-  strong: { color: 'var(--color-tier-strong)' },
-  relevant: { color: 'var(--color-warning)' },
-  low_priority: { color: 'var(--color-muted)' },
-}
-
-function TierBadge({ tier }: { tier: string | null }) {
-  const { t } = useTranslation()
-  const meta = tier && tier in TIER_META ? TIER_META[tier as Tier] : null
-  if (!meta) return null
-  return (
-    <span
-      style={{
-        fontSize: '0.68rem', fontWeight: 'var(--font-weight-bold)',
-        color: meta.color, border: `1px solid ${meta.color}`,
-        borderRadius: 'var(--radius-sm)', padding: '0.1rem 0.4rem',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {t(`tiers.${tier}`)}
-    </span>
-  )
-}
-
-const LOCATION_KIND_COLOR: Record<string, string> = {
-  preferred: 'var(--color-accent)',
-  paca: 'var(--color-info)',
-  'france-remote': 'var(--color-success)',
-  'international-remote': 'var(--color-tier-strong)',
-  other: 'var(--color-muted)',
-}
-
-function LocationBadgeChip({ job, locationPreferences, departmentNames }: {
-  job: Job
-  locationPreferences: LocationPreference[]
-  departmentNames: Record<string, string>
-}) {
-  const badge = locationBadge(job, locationPreferences, departmentNames)
-  const color = LOCATION_KIND_COLOR[badge.kind]
-  return (
-    <span style={{ fontSize: '0.78rem', color, fontWeight: badge.kind === 'preferred' ? 'var(--font-weight-semibold)' : undefined }}>
-      {badge.label}
-    </span>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// RelevantSkills — the target skills (from the profile) this job actually
-// mentions, mirroring the explanation engine's "Mentions relevant skills"
-// positive reason exactly (src/pipeline/explain.py::_matched_skills: a
-// diacritic-insensitive substring match against the job's title + first
-// 3000 chars of its description). The job's own tagged `skills` field is
-// often empty even when the description clearly mentions a target skill —
-// matching the real text, like the backend does, is what actually finds it.
-// ---------------------------------------------------------------------------
-
-// Mirrors src/pipeline/explain.py::_norm (NFD + strip combining marks,
-// category "Mn") for the same accent-insensitive matching.
-function normalizeForMatch(text: string): string {
-  return text.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase()
-}
-
-function matchedSkills(job: Job, targetSkills: string[]): string[] {
-  const text = normalizeForMatch(`${job.title ?? ''} ${(job.description ?? '').slice(0, 3000)}`)
-  const matches = targetSkills.filter(s => text.includes(normalizeForMatch(s)))
-  // The profile can hold case-variant duplicates (e.g. "Docker" and "docker"
-  // — TagList's own dedup check is case-sensitive), which would otherwise
-  // render as two identical-looking chips once lowercased for display.
-  const seen = new Set<string>()
-  return matches.filter(s => {
-    const key = s.toLowerCase()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
-}
-
-function RelevantSkills({ job, targetSkills }: { job: Job; targetSkills: string[] }) {
-  const matched = matchedSkills(job, targetSkills)
-  if (matched.length === 0) return null
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
-      {matched.slice(0, 3).map(s => <Chip key={s}>{s.toLowerCase()}</Chip>)}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// ScoreBar
-// ---------------------------------------------------------------------------
-
-function ScoreBar({ value }: { value: number }) {
-  const pct = Math.round(value * 100)
-  const color = pct >= 70 ? 'var(--color-success)' : pct >= 40 ? 'var(--color-warning)' : 'var(--color-muted)'
-  return (
-    <Ring value={pct} color={color} size={46} strokeWidth={5}>
-      <span style={{ fontSize: '0.8rem', fontWeight: 'var(--font-weight-bold)' }}>{pct}</span>
-    </Ring>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// SourceAvatar — small colored initial badge for a job's source
-// ---------------------------------------------------------------------------
-
-function SourceAvatar({ source }: { source: string }) {
-  const badge = getSourceBadge(source)
-  return (
-    <div
-      title={source}
-      style={{
-        width: '32px',
-        height: '32px',
-        borderRadius: '50%',
-        background: badge.color,
-        color: '#fff',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: '0.68rem',
-        fontWeight: 'var(--font-weight-bold)',
-        flexShrink: 0,
-      }}
-    >
-      {badge.label}
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
-// JobCard
-// ---------------------------------------------------------------------------
-
-const cardLinkStyle: React.CSSProperties = {
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-border)',
-  borderRadius: 'var(--radius-lg)',
-  padding: '1rem 1.25rem',
-  marginBottom: '0.6rem',
-  textDecoration: 'none',
-  display: 'block',
-  color: 'inherit',
-  transition: 'border-color 0.15s',
-}
-
-function JobCard({ job, targetSkills, locationPreferences, departmentNames }: {
-  job: Job
-  targetSkills: string[]
-  locationPreferences: LocationPreference[]
-  departmentNames: Record<string, string>
-}) {
-  const finalScore = job.score?.final_score ?? null
-  const tier = job.score?.tier ?? null
-  const { t } = useTranslation()
-  const age = daysAgo(job.published_at)
-  return (
-    <Link
-      to={`/jobs/${job.id}`}
-      style={cardLinkStyle}
-      onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-accent)')}
-      onMouseLeave={e => (e.currentTarget.style.borderColor = 'var(--color-border)')}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
-          <SourceAvatar source={job.source} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 'var(--font-weight-semibold)', fontSize: '0.95rem', marginBottom: '0.2rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {job.title || t('jobs.noTitle')}
-            </div>
-            <div style={{ fontSize: '0.82rem', color: 'var(--color-muted)', display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-              <span>{[job.company].filter(Boolean).join(' · ')}</span>
-              <LocationBadgeChip job={job} locationPreferences={locationPreferences} departmentNames={departmentNames} />
-            </div>
-          </div>
-        </div>
-        {finalScore !== null && <ScoreBar value={finalScore} />}
-      </div>
-
-      <RelevantSkills job={job} targetSkills={targetSkills} />
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: '0.85rem', gap: '0.5rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          {/* Issue #253: the tracked view lists offers that left the main list, and say why. */}
-          {job.status === 'expired' && (
-            <span data-testid="badge-expired" style={{ fontSize: '0.75rem', color: 'var(--color-warning)' }}>
-              {job.expiry_reason === 'stale' ? t('jobs.badge.stale') : t('jobs.badge.expired')}
-            </span>
-          )}
-          {job.source_off && (
-            <span data-testid="badge-source-off" style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>
-              {t('jobs.badge.sourceOff')}
-            </span>
-          )}
-          <TierBadge tier={tier} />
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-        <div style={{ fontSize: '0.75rem', color: 'var(--color-muted)' }}>
-          {job.source}{age !== null ? t('jobs.daysAgo', { days: age }) : ''}
-        </div>
-      </div>
-    </Link>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Jobs page
@@ -285,14 +69,6 @@ export default function Jobs() {
   })
   const totalJobCount = countriesData?.total ?? null
   const countryFacets: CountryFacet[] = countriesData?.facets ?? []
-
-  // Loaded once for the "Mentions relevant skills" line on each card.
-  const { data: profile } = useQuery({ queryKey: ['profile'], queryFn: getProfile, staleTime: 60_000 })
-  const targetSkills = profile?.target_skills ?? []
-  const locationPreferences = profile?.geography.location_preferences ?? []
-  const departmentNames: Record<string, string> = Object.fromEntries(
-    (allDepartments ?? []).map(d => [d.code, d.name])
-  )
 
   const listFilters = {
     ...filters,
@@ -466,15 +242,7 @@ export default function Jobs() {
         <EmptyState message={emptyMessage} />
       )}
 
-      {jobs && jobs.map(job => (
-        <JobCard
-          key={job.id}
-          job={job}
-          targetSkills={targetSkills}
-          locationPreferences={locationPreferences}
-          departmentNames={departmentNames}
-        />
-      ))}
+      {jobs && jobs.map(job => <JobCard key={job.id} job={job} />)}
 
       {jobs && (hasNext || offset > 0) && (
         <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '1rem' }}>

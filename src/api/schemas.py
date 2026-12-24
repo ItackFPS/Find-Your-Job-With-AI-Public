@@ -401,6 +401,12 @@ class JobDetailOut(JobOut):
     provenance: list[ProvenanceOut] = []
     # Issue #253: its source is off now (the tracked view still lists it).
     source_off: bool = False
+    # Card facts (src/api/card_facts.py), empty without a saved home: road distance estimated from
+    # it, resolved place, and "remote" | "hybrid" | None.
+    distance_km: int | None = None
+    distance_approximate: bool = False
+    place_name: str | None = None
+    remote_kind: str | None = None
 
 
 class ExplanationReason(BaseModel):

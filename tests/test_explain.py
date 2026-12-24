@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 import pytest
 
 from src.models.job import Job
-from src.models.profile import ExperiencePreferences, GeographyPreferences, JobSearchProfile
+from src.models.profile import ExperiencePreferences, GeographyPreferences, HomePlace, JobSearchProfile
 from src.pipeline.explain import generate_explanation
 
 
@@ -531,3 +531,55 @@ class TestPrimaRegression:
         assert not rejected.positive_reasons
 
 
+
+
+# ---------------------------------------------------------------------------
+# Distance from home (card facts and explanation use the same assessment)
+# ---------------------------------------------------------------------------
+
+class TestDistanceReason:
+    PLACE = "Situé en France : correspond à votre lieu préféré"
+
+    @staticmethod
+    def _reasons(profile, home: bool = True, **job) -> tuple[list[str], list[str], int | None]:
+        from src.pipeline.location_distance import assess, distance_config
+
+        geography = GeographyPreferences(
+            preferred_countries=["France"], max_distance_km=50,
+            home=HomePlace(name="Lyon", insee="69123", lat=45.76, lon=4.84, department="69",
+                           precision="commune") if home else None)
+        profile = profile.model_copy(update={"geography": geography})
+        offer = make_job(**{"remote": False, "work_mode": "on_site", **job})
+        cfg = distance_config(profile)
+        road_km = assess(offer, cfg).road_km if cfg else None
+        result = generate_explanation(offer, profile, "passed")
+        return ([r.text for r in result.positive_reasons], [r.text for r in result.concerns],
+                None if road_km is None else round(road_km))
+
+    def test_inside_the_radius(self, profile):
+        positive, _, km = self._reasons(profile, location="Villeurbanne (69)")
+        assert f"À {km} km de chez vous (estimation)" in positive
+        assert self.PLACE not in positive
+
+    def test_a_departement_is_said_to_be_approximate(self, profile):
+        positive, _, km = self._reasons(profile, location=None, department="69")
+        assert f"À environ {km} km de chez vous (estimation)" in positive
+
+    def test_beyond_the_radius_is_a_concern(self, profile):
+        positive, concerns, km = self._reasons(profile, location="Paris (75)")
+        assert f"À {km} km de chez vous (estimation), au-delà de vos 50 km" in concerns
+        assert self.PLACE not in positive
+
+    def test_a_fully_remote_offer_has_no_distance(self, profile):
+        positive, concerns, _ = self._reasons(profile, location="Paris (75)", remote=True, work_mode="remote")
+        assert self.PLACE in positive
+        assert not any("km de chez vous" in text for text in positive + concerns)
+
+    def test_work_permit_wording_does_not_hide_the_distance(self, profile):
+        _, concerns, km = self._reasons(
+            profile, location="Paris (75)", description="On site. You must be eligible to work in the EU.")
+        assert f"À {km} km de chez vous (estimation), au-delà de vos 50 km" in concerns
+
+    def test_without_a_home_the_country_is_named(self, profile):
+        positive, _, _ = self._reasons(profile, home=False, location="Lyon")
+        assert self.PLACE in positive

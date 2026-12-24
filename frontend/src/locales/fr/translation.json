@@ -250,18 +250,6 @@
       "run": "Pour chercher tout de suite, cliquez sur <b>Lancer la recherche</b>. La première exécution télécharge une seule fois le modèle local de rapprochement (environ 470 Mo). Aucune donnée d’offre n’est envoyée à un service d’IA dans le cloud."
     }
   },
-  "tiers": {
-    "exceptional": "Exceptionnelle",
-    "excellent": "Excellente",
-    "strong": "Solide",
-    "relevant": "Pertinente",
-    "low_priority": "Priorité basse"
-  },
-  "location": {
-    "franceRemote": "France · Télétravail",
-    "internationalRemote": "International · Télétravail",
-    "unknown": "Lieu inconnu"
-  },
   "jobs": {
     "filters": {
       "country": "Pays",
@@ -271,7 +259,7 @@
     },
     "title": "Offres",
     "noTitle": "(sans titre)",
-    "daysAgo": " · il y a {days, number} j",
+    "facts": { "remote": "Télétravail", "hybrid": "Hybride", "today": "aujourd’hui", "days": "{days, number} j" },
     "search": "Rechercher des offres…",
     "allCountries": "Tous les pays",
     "allCountriesCount": "Tous les pays ({count, number})",

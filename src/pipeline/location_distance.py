@@ -48,7 +48,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 from src.geo.places import (
     COMMUNE,
@@ -188,6 +188,41 @@ def assess(job: Any, cfg: dict[str, Any]) -> LocationAssessment:
     return LocationAssessment(place, road_km, within, remote, accepted, round(score, 6), proximity)
 
 
+# "pas de télétravail possible", "télétravail partiel non prévu": telework is named to refuse it.
+_NO_TELEWORK_RE = re.compile(
+    r"\b(?:pas|aucun|sans)\s+(?:de\s+|d['’]\s*)?t[ée]l[ée]travail\b"
+    r"|\bt[ée]l[ée]travail\s+(?:\w+\s+){0,2}(?:impossible\b|n['’]est\s+pas\b"
+    r"|non\s+(?:possible|propos|pr[ée]vu|autoris|envisag|n[ée]goci))", re.I)
+
+
+def _offered_remote(job: Any) -> bool:
+    """The offer itself is remote: its flag, its work mode or its location says so."""
+    return bool(job.remote) or (job.work_mode or "").lower() == "remote" or bool(
+        _REMOTE_LOCATION_RE.search(job.location or ""))
+
+
+def remote_label(job: Any, a: LocationAssessment) -> Literal["remote", "hybrid"] | None:
+    """What an offer says about working from home, for display: None when on site or not said.
+
+    Stricter than ``a.remote.kind``, which answers "could this be done from here?": work-permit
+    wording or a "work from anywhere two weeks a year" perk gives an on-site offer a remote kind.
+    """
+    if (job.work_mode or "").lower() == "hybrid":
+        return "hybrid"
+    if a.remote.kind == HYBRID:
+        refused = _NO_TELEWORK_RE.search(f"{job.title or ''}\n{job.description or ''}")
+        return None if refused else "hybrid"
+    return "remote" if _offered_remote(job) else None
+
+
+def is_approximate(a: LocationAssessment, cfg: dict[str, Any]) -> bool:
+    """True when the distance rests on a département centre or on a commune chosen among homonyms."""
+    if a.place is None:
+        return False
+    return (a.place.precision == DEPARTMENT or cfg["home"].get("precision") == DEPARTMENT
+            or (a.place.precision == COMMUNE and a.place.confidence != "exact"))
+
+
 def _nearest_department_km(place: Place, home: dict[str, Any]) -> float | None:
     """Road distance from home to the centre of the region's nearest département."""
     return min((distance_km((home["lat"], home["lon"]), (d.lat, d.lon)) * ROAD_FACTOR
@@ -234,9 +269,7 @@ def remote_policy_exclusion(job: Any, a: LocationAssessment) -> bool:
     """
     if a.remote.kind != REMOTE_RESTRICTED or a.place is not None:
         return False
-    actually_remote = bool(job.remote) or (job.work_mode or "").lower() == "remote" or bool(
-        _REMOTE_LOCATION_RE.search(job.location or ""))
-    if not actually_remote:
+    if not _offered_remote(job):
         return False
     text = " ".join((job.title or "", job.location or "", job.description or ""))
     if _FRENCH_REMOTE_MARKER_RE.search(text):

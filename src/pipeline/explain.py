@@ -456,6 +456,24 @@ def _append_positive_highlights(
         ))
 
 
+def _distance_reason(job: Job, profile: JobSearchProfile) -> ExplanationReason | None:
+    """The estimated distance from home, a concern beyond the chosen radius. None when it is unknown
+    or does not matter (no saved home, unknown place, fully remote offer)."""
+    from src.pipeline.location_distance import assess, distance_config, is_approximate, remote_label
+
+    cfg = distance_config(profile)
+    if cfg is None:
+        return None
+    a = assess(job, cfg)
+    if a.road_km is None or remote_label(job, a) == "remote":
+        return None
+    about = "environ " if is_approximate(a, cfg) else ""
+    text = f"À {about}{round(a.road_km)} km de chez vous (estimation)"
+    if a.within_radius:
+        return ExplanationReason(emoji="🟢", text=text, kind="positive")
+    return ExplanationReason(emoji="🟡", text=f"{text}, au-delà de vos {cfg['max_distance_km']} km", kind="concern")
+
+
 # ---------------------------------------------------------------------------
 # Acceptance explanations
 # ---------------------------------------------------------------------------
@@ -589,8 +607,11 @@ def _explain_acceptance(
     job_countries = job.countries or []
     preferred_lower = {c.lower() for c in profile.geography.preferred_countries}
     job_location_lower = (job.location or "").lower()
+    distance = _distance_reason(job, profile)
 
-    if job_countries:
+    if distance is not None:
+        (positive if distance.kind == "positive" else concerns).append(distance)
+    elif job_countries:
         matched_preferred = any(c.lower() in preferred_lower for c in job_countries)
         display_countries = ", ".join(job_countries)
         if matched_preferred:

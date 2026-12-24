@@ -269,6 +269,11 @@ export interface Job {
   provenance?: Provenance[]
   // Issue #253: its source is off now (the tracked view still lists it).
   source_off?: boolean
+  // Card facts, empty without a saved home: road distance estimated from it, place, remote mode.
+  distance_km?: number | null
+  distance_approximate?: boolean
+  place_name?: string | null
+  remote_kind?: 'remote' | 'hybrid' | null
 }
 
 export interface Dashboard {
