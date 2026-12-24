@@ -416,7 +416,7 @@ class RunStorage:
         completed run. Never a score of a running run, or of a run whose list was not kept."""
         if not job_ids:
             return {}
-        out = self.get_latest_scores_for_jobs(job_ids, completed_only=True)
+        out: dict[str, dict[str, Any]] = {}
         if run_id:
             conn = self._get_conn()
             for i in range(0, len(job_ids), 500):
@@ -430,6 +430,9 @@ class RunStorage:
                     d = dict(row)
                     d["score_breakdown"] = json.loads(d.pop("score_breakdown_json", "{}"))
                     out[d["job_id"]] = d
+        # Older runs are read only for the jobs this run did not score: most lists have none, and
+        # their cost must not grow with the number of past runs.
+        out.update(self.get_latest_scores_for_jobs([j for j in job_ids if j not in out], completed_only=True))
         return out
 
     def get_latest_scores_for_jobs(self, job_ids: list[str], completed_only: bool = False) -> dict[str, dict[str, Any]]:
@@ -438,26 +441,35 @@ class RunStorage:
         Returns a dict mapping job_id → score row (same shape as
         ``get_job_latest_score``).  Missing job_ids are absent from the result.
         Avoids N individual queries when loading a list of jobs.
+
+        The latest row is picked on narrow columns, so the score breakdowns of older runs are never
+        loaded. CROSS JOIN fixes the join order (SQLite never reorders it): start from the jobs
+        asked for, not from every score of every run. Two rows of one job in the same run: the
+        first one stored.
         """
         if not job_ids:
             return {}
         conn = self._get_conn()
         placeholders = ",".join("?" * len(job_ids))
         rows = conn.execute(
-            f"""SELECT js.*, pr.started_at as run_started_at
-                FROM job_scores js
-                JOIN pipeline_runs pr ON js.run_id = pr.id
-                WHERE js.job_id IN ({placeholders}){" AND pr.status = 'completed'" if completed_only else ""}
-                ORDER BY pr.started_at DESC""",
+            f"""WITH ranked AS (
+                    SELECT js.rowid AS score_rowid, pr.started_at AS run_started_at,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY js.job_id ORDER BY pr.started_at DESC, js.rowid) AS position
+                    FROM job_scores js
+                    CROSS JOIN pipeline_runs pr ON js.run_id = pr.id
+                    WHERE js.job_id IN ({placeholders}){" AND pr.status = 'completed'" if completed_only else ""}
+                )
+                SELECT js.*, ranked.run_started_at
+                FROM ranked JOIN job_scores js ON js.rowid = ranked.score_rowid
+                WHERE ranked.position = 1""",
             job_ids,
         ).fetchall()
         result: dict[str, dict[str, Any]] = {}
         for row in rows:
             d = dict(row)
-            jid = d["job_id"]
-            if jid not in result:  # keep first row per job_id (highest started_at)
-                d["score_breakdown"] = json.loads(d.pop("score_breakdown_json", "{}"))
-                result[jid] = d
+            d["score_breakdown"] = json.loads(d.pop("score_breakdown_json", "{}"))
+            result[d["job_id"]] = d
         return result
 
     def get_job_ids_for_run(self, run_id: str) -> list[str]:

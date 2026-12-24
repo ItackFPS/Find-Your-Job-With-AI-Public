@@ -304,9 +304,10 @@ def test_process_alive_checks_creation_time():
 def test_job_kills_child_and_grandchild_on_close(tmp_path):
     marker = tmp_path / "grandchild.pid"
     script = (
-        "import subprocess, sys, time, pathlib\n"
+        "import os, subprocess, sys, time, pathlib\n"
         "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
-        f"pathlib.Path(r'{marker}').write_text(str(g.pid))\n"
+        f"pathlib.Path(r'{marker}.tmp').write_text(str(g.pid))\n"
+        f"os.replace(r'{marker}.tmp', r'{marker}')\n"  # the marker never exists without the pid
         "time.sleep(60)\n"
     )
     job = JobObject()
