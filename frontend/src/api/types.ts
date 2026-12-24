@@ -273,6 +273,7 @@ export interface Job {
   distance_km?: number | null
   distance_approximate?: boolean
   place_name?: string | null
+  is_new?: boolean   // not opened yet, and without an application status
   remote_kind?: 'remote' | 'hybrid' | null
 }
 

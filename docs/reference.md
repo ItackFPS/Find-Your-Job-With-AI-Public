@@ -256,7 +256,8 @@ grouped by route module in `src/api/routes/`:
   `GET /api/pipeline/events` (SSE), `GET /api/pipeline/runs/{id}/jobs`
 - **jobs** — `GET /api/jobs`, `GET /api/jobs/{id}`, `GET /api/jobs/{id}/explanation`,
   `PATCH /api/jobs/{id}/application-status`, `GET /api/jobs/stats`,
-  `GET /api/jobs/countries`
+  `GET /api/jobs/countries`, `PUT /api/jobs/{id}/seen`, `POST /api/jobs/seen` (409 when a search
+  finished after `stored_before`); `new_only` and `opened_at` list the offers not seen yet
 - **dashboard** — `GET /api/dashboard`
 - **esco** — `GET /api/esco/skills`, `GET /api/esco/occupations`
 - **departments** — `GET /api/departments`, `GET /api/departments/all`

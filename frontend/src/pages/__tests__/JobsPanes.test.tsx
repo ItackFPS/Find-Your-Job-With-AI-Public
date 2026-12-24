@@ -16,11 +16,11 @@ const gets: string[] = []
 const patches: { url: string; body: unknown }[] = []
 vi.mock('axios', () => {
   const client = {
-    get: async (url: string) => {
+    get: async (url: string, config?: { params?: { new_only?: boolean } }) => {
       gets.push(url)
       if (url === '/settings/onboarding') return { data: { started: true, step: 0, completed: true } }
       if (url === '/jobs') return { data: offers }
-      if (url === '/jobs/count') return { data: { count: offers.length } }
+      if (url === '/jobs/count') return { data: { count: config?.params?.new_only ? 0 : offers.length } }
       if (url === '/jobs/countries') return { data: { total: offers.length, facets: [] } }
       if (/^\/jobs\/[^/]+\/explanation$/.test(url)) return { data: explanation }
       const offer = offers.find(o => url === `/jobs/${o.id}`)

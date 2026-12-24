@@ -78,6 +78,7 @@ function NavEntry({ to, label, icon, end }: (typeof NAV_ITEMS)[number]) {
     <NavLink
       to={to}
       end={end}
+      state={{ reopen: true }}   // choosing the page again opens it anew (see pages/Jobs.tsx)
       style={({ isActive }) => ({
         display: 'flex',
         alignItems: 'center',

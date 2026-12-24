@@ -1,15 +1,17 @@
 import { useState, useEffect, useId, useLayoutEffect, useRef } from 'react'
-import { useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { Link, useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { listJobs, getJobCountries, countJobs, getListStatus } from '../api/client'
 import { useTranslation } from 'react-i18next'
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import { Button, EmptyState, ListStatusNotice, LoadingState } from '../components'
 import { FiltersMenu } from './jobs/FiltersMenu'
 import { JobCard } from './jobs/JobCard'
-import { useJobsParams } from './jobs/useJobsParams'
+import { MarkAllSeen } from './jobs/MarkAllSeen'
+import { useJobsParams, type JobView } from './jobs/useJobsParams'
 import { useReviewKeys } from './jobs/useReviewKeys'
 import { ViewTabs } from './jobs/ViewTabs'
+import { refreshList } from './jobs/refreshList'
 import JobDetail from './JobDetail'
 
 const PAGE = 50
@@ -49,10 +51,23 @@ function useKeepFiltersOnBack(openId: string | undefined, search: string) {
   }, [byHistory, navigate, openId, search])
 }
 
+/** The offers page. Choosing it again in the menu opens it anew: the offers seen since leave
+ *  "Nouveautés". Moving between the list and an offer does not, nor does Back. */
 export default function Jobs() {
+  const { state, key } = useLocation()
+  const back = useNavigationType() === 'POP'
+  const [visit, setVisit] = useState(key)
+  if (!back && (state as { reopen?: boolean } | null)?.reopen && key !== visit) setVisit(key)
+  return <JobsVisit key={visit} />
+}
+
+function JobsVisit() {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const { params, set, clear, activeFilters } = useJobsParams()
-  const { view, q, offset } = params
+  const { q, offset } = params
+  // "Nouveautés" keeps the offers opened since this time, so the list never shifts under the cursor.
+  const [openedAt, setOpenedAt] = useState(() => new Date().toISOString())
   const navigate = useNavigate()
   const { search } = useLocation()
   const openId = useMatch('/jobs/:id')?.params.id
@@ -88,19 +103,35 @@ export default function Jobs() {
     q: q || undefined,
     include_expired: params.expired || undefined,
   }
-  const viewFilter = { tracked_only: view === 'tracked' || undefined }
+  const placeFilters = { ...filters, country: params.country || undefined, department: params.department || undefined }
+  const newFilters = { ...placeFilters, new_only: true }
+  // Always read when the page opens: it decides the view shown.
+  const { data: newTotal, isFetchedAfterMount: newCounted } = useQuery({
+    queryKey: ['jobs-count', newFilters], queryFn: () => countJobs(newFilters), refetchOnMount: 'always',
+  })
+  // Without a view in the address: "Nouveautés" when it holds something, else "Toutes". Chosen once,
+  // so that emptying the view does not switch it.
+  const [chosen, setChosen] = useState<JobView>()
+  if (chosen === undefined && newCounted) setChosen(newTotal ? 'new' : 'all')
+  const view = params.view ?? chosen
+
+  const viewFilter = {
+    tracked_only: view === 'tracked' || undefined,
+    ...(view === 'new' && { new_only: true, opened_at: openedAt }),
+  }
   const countryFilters = { ...filters, ...viewFilter }
   const { data: countries } = useQuery({
     queryKey: ['job-countries', countryFilters],
     queryFn: () => getJobCountries(countryFilters),
     staleTime: 60_000,
+    enabled: view !== undefined,
   })
 
-  const placeFilters = { ...filters, country: params.country || undefined, department: params.department || undefined }
   const listFilters = { ...placeFilters, ...viewFilter }
-  const { data: jobs, isLoading, error } = useQuery({
+  const { data: jobs, isPending, error } = useQuery({
     queryKey: ['jobs', listFilters, offset],
     queryFn: () => listJobs({ ...listFilters, limit: PAGE, offset }),
+    enabled: view !== undefined,
   })
   // All pages together, for the tabs, and so "Suivant" stops at the last page (issue #253).
   const allFilters = { ...placeFilters, tracked_only: undefined }
@@ -109,8 +140,12 @@ export default function Jobs() {
   const { data: trackedTotal } = useQuery({
     queryKey: ['jobs-count', trackedFilters], queryFn: () => countJobs(trackedFilters),
   })
-  const counts = { all: allTotal, tracked: trackedTotal }
-  const listTotal = counts[view]
+  const counts = { new: newTotal, all: allTotal, tracked: trackedTotal }
+  // The offers opened during this visit are still listed, but no longer counted as new.
+  const { data: visitTotal } = useQuery({
+    queryKey: ['jobs-count', listFilters], queryFn: () => countJobs(listFilters), enabled: view === 'new',
+  })
+  const listTotal = view === 'new' ? visitTotal : view && counts[view]
   // Why the main list holds what it holds (issue #253): kept list, incomplete sources, carried,
   // switched-off and expired offers.
   const { data: listStatus } = useQuery({ queryKey: ['jobs-list-status'], queryFn: getListStatus })
@@ -157,8 +192,11 @@ export default function Jobs() {
 
   const filtered = q !== '' || activeFilters > 0
   const switchedOff = Object.values(listStatus?.source_off ?? {}).reduce((a, b) => a + b, 0)
+  // Nothing new while the app holds offers; without any offer the reasons below apply.
+  const allSeen = view === 'new' && !filtered && allTotal !== 0
   // An empty list says why (issue #253).
   const emptyMessage = filtered ? t('jobs.emptyFiltered')
+    : allSeen ? t('jobs.emptyNew')
     : view === 'tracked' ? t('jobs.emptyTracked')
         : listStatus && !listStatus.visible_run_id ? t('jobs.emptyNoRun')
           : switchedOff > 0 ? t('jobs.emptySourcesOff', { count: switchedOff })
@@ -194,29 +232,43 @@ export default function Jobs() {
         </div>
       </div>
 
-      <div style={{ marginBottom: 'var(--space-4)' }}>
+      <div style={{ marginBottom: 'var(--space-4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         <ViewTabs view={view} counts={counts} panelId={panelId} onSelect={next => set({ view: next })} />
+        {view === 'new' && !filtered && inputQ === '' && jobs && !!newTotal && (
+          <MarkAllSeen
+            count={newTotal}
+            openedAt={openedAt}
+            minTier={params.tier}
+            onListChanged={() => {
+              setOpenedAt(new Date(Date.now() + 1).toISOString())   // after the offers just marked
+              refreshList(queryClient)
+            }}
+          />
+        )}
       </div>
 
-      {view === 'all' && <ListStatusNotice status={listStatus} />}
+      {(view === 'all' || view === 'new') && <ListStatusNotice status={listStatus} problemsOnly={view === 'new'} />}
 
       <div style={wide ? { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '360px minmax(0, 1fr)', gap: 'var(--space-4)' } : undefined}>
         <div
           ref={list}
           id={panelId}
           role="tabpanel"
-          aria-label={t(`jobs.views.${view}`)}
+          aria-label={view && t(`jobs.views.${view}`)}
           style={wide ? { ...pane, padding: '4px var(--space-2) 0 4px', margin: '-4px 0 0 -4px' } : undefined}
         >
 
-          {isLoading && <LoadingState compact />}
+          {isPending && <LoadingState compact />}
           {error && <div style={{ color: 'var(--color-error)' }}>{t('jobs.loadError')}</div>}
 
           {jobs && jobs.length === 0 && (
-            <EmptyState message={emptyMessage} />
+            <EmptyState
+              message={emptyMessage}
+              action={allSeen && <Link to="/jobs?view=all" style={{ color: 'var(--color-accent)' }}>{t('jobs.seeAll')}</Link>}
+            />
           )}
 
-          {jobs && jobs.map(job => <JobCard key={job.id} job={job} selected={job.id === openId} />)}
+          {jobs && jobs.map(job => <JobCard key={job.id} job={job} selected={job.id === openId} dimmed={view === 'new' && job.is_new === false} />)}
 
           {jobs && (hasNext || offset > 0) && (
             <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', marginTop: '1rem' }}>

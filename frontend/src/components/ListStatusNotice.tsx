@@ -17,10 +17,17 @@ function reasonText(t: (key: string, o?: Record<string, unknown>) => string, nam
 
 /** Why the main list holds what it holds (issue #253): the previous list kept, sources that came
  *  back incomplete, offers carried from earlier searches, offers hidden because their source is off,
- *  and expired offers. Renders nothing when there is nothing to explain. */
-export function ListStatusNotice({ status }: { status: ListStatus | null | undefined }) {
+ *  and expired offers. Renders nothing when there is nothing to explain. `problemsOnly`: only what
+ *  may be missing, without the numbers that describe the whole list. */
+export function ListStatusNotice({ status: full, problemsOnly = false }: {
+  status: ListStatus | null | undefined
+  problemsOnly?: boolean
+}) {
   const { t } = useTranslation()
-  if (!status) return null
+  if (!full) return null
+  const status = problemsOnly
+    ? { ...full, carried_by_source: {}, restored_by_source: {}, source_off: {}, expired: {} }
+    : full
   const incomplete = Object.entries(status.incomplete_sources ?? {})
   const carried = Object.values(status.carried_by_source ?? {}).reduce((a, b) => a + b, 0)
   const restored = Object.entries(status.restored_by_source ?? {})

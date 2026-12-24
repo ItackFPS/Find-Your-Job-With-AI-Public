@@ -68,6 +68,12 @@ Start Menu shortcut) and `docs/lab/` were removed. The synthetic offer files und
 `tests/fixtures/evaluation/datasets/` stay as test fixtures (`tests/dataset_fixture.py`).
 [ADR 0007](adr/0007-evaluation-harness-outside-production-path.md) is kept for history.
 
+## Seen offers
+
+`jobs.seen_at` is the time the user first opened an offer or gave it an application status; without
+it the offer is new. The Offres page opens on **Nouveautés** when it holds something. Only the job
+API and the page read it: no filter, score or order does ([ADR 0039](adr/0039-seen-offers.md)).
+
 ## Removed: Erase my activity
 
 The in-app erasure (`src/privacy/`: Paramètres › Effacer mon activité, `/api/privacy/erase`, the

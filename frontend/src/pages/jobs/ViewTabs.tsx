@@ -1,26 +1,25 @@
 import { useTranslation } from 'react-i18next'
-import type { JobsParams } from './useJobsParams'
-
-type View = JobsParams['view']
+import type { JobView } from './useJobsParams'
 
 /** The offer views, each with the number of offers it holds. Arrow keys move between them. */
 export function ViewTabs({ view, counts, panelId, onSelect }: {
-  view: View
-  counts: Record<View, number | undefined>
+  view: JobView | undefined   // undefined while the page chooses
+  counts: Record<JobView, number | undefined>
   panelId: string
-  onSelect: (view: View) => void
+  onSelect: (view: JobView) => void
 }) {
   const { t, i18n } = useTranslation()
-  const tabs: [View, string][] = [['all', t('jobs.views.all')], ['tracked', t('jobs.views.tracked')]]
+  const tabs: [JobView, string][] = [['new', t('jobs.views.new')], ['all', t('jobs.views.all')], ['tracked', t('jobs.views.tracked')]]
 
   function onKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    const at = tabs.findIndex(([key]) => key === view)
+    const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')]
+    const at = buttons.findIndex(button => button === e.target)
     const next = (at + step + tabs.length) % tabs.length
     onSelect(tabs[next][0])
-    e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next].focus()
+    buttons[next].focus()
   }
 
   return (
@@ -35,7 +34,7 @@ export function ViewTabs({ view, counts, panelId, onSelect }: {
             role="tab"
             aria-selected={selected}
             aria-controls={panelId}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (!view && key === 'new') ? 0 : -1}
             onClick={() => onSelect(key)}
             style={{
               minHeight: 'var(--target-min)', padding: '0 var(--space-3)', border: 'none', background: 'transparent',

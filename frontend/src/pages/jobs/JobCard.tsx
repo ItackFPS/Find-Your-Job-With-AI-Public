@@ -29,7 +29,11 @@ function Score({ value }: { value: number }) {
 }
 
 /** One offer of the list: enough to decide whether to open it. */
-export function JobCard({ job, selected = false }: { job: Job; selected?: boolean }) {
+export function JobCard({ job, selected = false, dimmed = false }: {
+  job: Job
+  selected?: boolean
+  dimmed?: boolean   // opened during this visit: it keeps its place, less visible
+}) {
   const { t } = useTranslation()
   const { search } = useLocation()   // the filters stay in the address
   const border = selected ? 'var(--color-accent)' : 'var(--color-border)'
@@ -49,7 +53,14 @@ export function JobCard({ job, selected = false }: { job: Job; selected?: boolea
       onMouseLeave={e => (e.currentTarget.style.borderColor = border)}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem' }}>
-        <span style={{ ...oneLine, fontWeight: 'var(--font-weight-semibold)', fontSize: '0.95rem' }}>
+        <span style={{
+          ...oneLine, fontSize: '0.95rem',
+          fontWeight: dimmed ? 'var(--font-weight-normal)' : 'var(--font-weight-semibold)',
+          color: dimmed ? 'var(--color-muted)' : undefined,
+        }}>
+          {job.is_new && (
+            <span role="img" aria-label={t('jobs.newOffer')} style={{ color: 'var(--color-accent)', marginRight: '0.4rem', fontSize: '0.7rem', verticalAlign: '0.1rem' }}>●</span>
+          )}
           {job.title || t('jobs.noTitle')}
         </span>
         {finalScore !== null && <Score value={finalScore} />}
@@ -57,7 +68,9 @@ export function JobCard({ job, selected = false }: { job: Job; selected?: boolea
       <div style={{ ...oneLine, fontSize: '0.82rem', color: 'var(--color-muted)', marginTop: '0.1rem' }}>
         {[job.company, place].filter(Boolean).join(' · ')}
       </div>
-      <div style={{ fontSize: '0.82rem', marginTop: '0.15rem' }}>{jobFacts(job, t).join(' · ')}</div>
+      <div style={{ fontSize: '0.82rem', marginTop: '0.15rem', color: dimmed ? 'var(--color-muted)' : undefined }}>
+        {[...jobFacts(job, t), dimmed && t('jobs.seen')].filter(Boolean).join(' · ')}
+      </div>
       {/* Issue #253: the tracked view lists offers that left the main list, and say why. */}
       {(job.status === 'expired' || job.source_off) && (
         <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.75rem', marginTop: '0.2rem' }}>
