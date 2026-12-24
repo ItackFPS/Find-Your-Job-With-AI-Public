@@ -110,6 +110,8 @@ from src.scan_control import RateLimited
 
 logger = logging.getLogger(__name__)
 
+_REFUSED_STATUS_CODES = (401, 403)  # the site answers, and says no
+
 _BASE_URL = "https://www.hellowork.com"
 _METIER_URL = _BASE_URL + "/fr-fr/emploi/metier_{slug}.html"
 # A metier's region facet page (#307): robots-allowed (no query string), same ItemList JSON-LD,
@@ -253,6 +255,8 @@ class HelloWorkCollector(BaseCollector):
         self.max_jobs_per_slug: int = int(cfg.get("max_jobs_per_slug", 3))
         self.max_jobs: int | None = cfg.get("max_jobs")
         self.max_detail_pages: int = int(cfg.get("max_detail_pages", DEFAULT_MAX_DETAIL_PAGES))
+        # HTTP status of a refused category or listing page (_REFUSED_STATUS_CODES), per run.
+        self.refused: int | None = None
         # Set per run by _plan_depth() (#322).
         self._per_listing_cap: int = self.max_jobs_per_slug
         self._detail_budget: int | None = None
@@ -307,6 +311,7 @@ class HelloWorkCollector(BaseCollector):
         # Set when a background scan (stop_on_rate_limit) meets a 429: collection stops at
         # once and the slug in progress is not checked off, so the resume re-fetches it.
         self.rate_limited = None
+        self.refused = None
 
         metier_slugs, discovery_errors = self._resolve_metier_slugs()
         errors.extend(discovery_errors)
@@ -363,6 +368,7 @@ class HelloWorkCollector(BaseCollector):
                         continue
                     errors.append(f"HelloWork: failed to list jobs for {where}: {exc}")
                     if region is None:
+                        self._note_refusal(exc)
                         slug_unreadable = True
                         break
                     continue
@@ -501,6 +507,11 @@ class HelloWorkCollector(BaseCollector):
             fetched_for_slug += 1
         return False
 
+    def _note_refusal(self, exc: Exception) -> None:
+        """Remember that the site refused a page every offer behind it depends on."""
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in _REFUSED_STATUS_CODES:
+            self.refused = exc.response.status_code
+
     def _resolve_metier_slugs(self) -> tuple[list[str], list[str]]:
         """Return the deduplicated metier slug list (domain taxonomy + explicit), and any errors."""
         errors: list[str] = []
@@ -517,6 +528,7 @@ class HelloWorkCollector(BaseCollector):
                 break
             except (httpx.HTTPError, RuntimeError) as exc:
                 errors.append(f"HelloWork: failed to load domain taxonomy for '{domain}': {exc}")
+                self._note_refusal(exc)
                 continue
 
             slugs = _METIER_SLUG_RE.findall(response.text)

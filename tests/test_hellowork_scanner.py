@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 from src.collectors.base import CollectorResult
+from src.hellowork.scanner import HelloWorkScanner
 from src.hellowork.staging import HelloWorkStagingStorage
 
 
@@ -917,3 +919,66 @@ class TestDayScan:
         staging.save_scan_checkpoint("s", ["a"], state="paused")
         assert scanner.paused_today() is True
         assert scanner.paused_today(datetime.now(UTC) + timedelta(days=1)) is False
+
+
+class TestRefusedScan:
+    """The site answers 403 to every page: the scan read nothing and must not pass for a completed one."""
+
+    FETCH = "src.collectors.hellowork.HelloWorkCollector._fetch_with_retry"
+    WAIT = "src.collectors.hellowork.HelloWorkCollector._enforce_rate_limit"
+
+    @staticmethod
+    def _answer(status: int):
+        def fetch(_self, url, *_args, **_kwargs):
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError(
+                f"Client error '{status}' for url '{url}'", request=request,
+                response=httpx.Response(status, request=request))
+        return fetch
+
+    def _scan(self, staging, config: dict[str, Any], status: int = 403) -> HelloWorkScanner:
+        scanner = HelloWorkScanner(config=config, staging=staging)
+        with patch(self.WAIT), patch(self.FETCH, autospec=True, side_effect=self._answer(status)):
+            scanner.run_scan()
+        return scanner
+
+    @pytest.mark.parametrize("config", [{"domains": ["informatique"]}, {"metier_slugs": ["dev-a", "dev-b"]}])
+    def test_a_refused_scan_is_failed_and_says_why(self, staging, config) -> None:
+        scanner = self._scan(staging, config)
+        row = staging.list_scan_runs()[0]
+        assert row["status"] == "failed"
+        assert row["error"].startswith("HelloWork refused access (HTTP 403)")
+        assert scanner.last_scan_completed() is False
+        assert scanner.done_today() is False
+
+    def test_a_missing_page_is_not_a_refusal(self, staging) -> None:
+        self._scan(staging, {"metier_slugs": ["dev-a"]}, status=404)
+        assert staging.list_scan_runs()[0]["status"] == "completed"
+
+    def test_a_refusal_after_offers_were_read_keeps_the_scan_completed(self, staging) -> None:
+        from tests.test_hellowork_collector import _detail_html, _html_response, _listing_html
+
+        url = "https://www.hellowork.com/fr-fr/emplois/101.html"
+
+        def fetch(self_collector, requested, *args, **kwargs):
+            if "metier_dev-a" in requested:
+                return _html_response(_listing_html([url]))
+            if requested == url:
+                return _html_response(_detail_html(title="Dev 101"))
+            return self._answer(403)(self_collector, requested)
+
+        scanner = HelloWorkScanner(config={"metier_slugs": ["dev-a", "dev-b"]}, staging=staging)
+        with patch(self.WAIT), patch(self.FETCH, autospec=True, side_effect=fetch):
+            scanner.run_scan()
+        row = staging.list_scan_runs()[0]
+        assert (row["status"], row["jobs_found"]) == ("completed", 1)
+
+    def test_a_refused_resume_keeps_the_progress_already_made(self, staging) -> None:
+        scanner = HelloWorkScanner(config={"metier_slugs": ["dev-a", "dev-b"]}, staging=staging)
+        staging.create_scan_run("earlier")
+        staging.save_scan_checkpoint("earlier", ["dev-a"], fingerprint=scanner._config_fingerprint(),
+                                     jobs_found=4, jobs_new=4, state="interrupted")
+        with patch(self.WAIT), patch(self.FETCH, autospec=True, side_effect=self._answer(403)):
+            scanner.run_scan()
+        assert staging.list_scan_runs()[0]["status"] == "failed"
+        assert json.loads(staging.get_scan_checkpoint()["completed_slugs_json"]) == ["dev-a"]
