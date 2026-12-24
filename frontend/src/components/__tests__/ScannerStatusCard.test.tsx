@@ -190,3 +190,46 @@ describe('ScannerStatusCard — before any scan', () => {
     expect(screen.getByText('Inactif')).toBeTruthy()
   })
 })
+
+// One line while nothing runs (owner 2026-12-24); a scan under way or left unfinished keeps the card.
+describe('ScannerStatusCard — one line at rest', () => {
+  const completed = { ...pausedStatus.last_scan, status: 'completed', jobs_found: 30, jobs_new: 5 }
+  const idle = { ...pausedStatus, state: 'idle', last_scan: completed }
+  function show(status: Record<string, unknown>, triggerFn = vi.fn().mockResolvedValue({ scan_id: 'scan-new' })) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <ScannerStatusCard
+          name="HelloWork scan" queryKey="hellowork-status" triggerFn={triggerFn} pauseFn={vi.fn()}
+          resumeFn={vi.fn()} status={status as never} avgDurationSeconds={null}
+        />
+      </QueryClientProvider>,
+    )
+    return triggerFn
+  }
+
+  it.each([
+    ['a completed scan', completed, '30 trouvées · 5 nouvelles'],
+    ['a refused scan', { ...completed, status: 'failed', error: 'HelloWork refused access (HTTP 403)' }, 'HelloWork a refusé l’accès'],
+    ['no scan yet', null, 'Aucune collecte pour l’instant.'],
+  ])('sums up %s, with the way to start one', (_, last_scan, text) => {
+    show({ ...idle, last_scan })
+    expect(screen.getByTestId('scanner-line')).toHaveTextContent(text)
+    expect(screen.getByRole('button', { name: 'Lancer la collecte' })).toBeEnabled()
+  })
+
+  it('gives way to the card as soon as a scan is asked for', async () => {
+    const triggerFn = show(idle)
+    await userEvent.click(screen.getByRole('button', { name: 'Lancer la collecte' }))
+    expect(triggerFn).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Démarrage…' })).toBeDisabled())
+    expect(screen.queryByTestId('scanner-line')).toBeNull()
+    expect(screen.getByText('Recherche en cours…')).toBeInTheDocument()
+  })
+
+  it.each(['running', 'pausing', 'paused', 'interrupted', 'rate_limited'])('keeps the card for a %s scan', state => {
+    show({ ...pausedStatus, state, is_scanning: state === 'running' || state === 'pausing' })
+    expect(screen.queryByTestId('scanner-line')).toBeNull()
+    expect(screen.getByText('HelloWork scan')).toBeInTheDocument()
+  })
+})

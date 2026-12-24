@@ -10,6 +10,7 @@ import { formatDateTime } from '../utils'
 import {
   scannerControl, scannerProgressLabel, startHoldEnded, type StartHold,
 } from '../utils/scannerControl'
+import { Button } from './Button'
 import { Card } from './Card'
 import { ProgressBar } from './ProgressBar'
 import { StatusBadge } from './StatusBadge'
@@ -138,6 +139,30 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
     estimate = { pct, etaLabel }
   }
 
+  const lastScanText = !scan ? t('dashboard.scanner.noScans')
+    : scan.status === 'completed'
+      ? t('dashboard.scanner.foundNew', { found: scan.jobs_found, new: scan.jobs_new })
+      : t(scan.status === 'failed' && scan.error?.startsWith('HelloWork refused access')
+          ? 'dashboard.scanner.refused' : 'dashboard.scanner.lastAttempt',
+        { date: formatDateTime(scan.started_at) })
+
+  // Nothing runs and nothing is left to resume: one line is enough (owner 2026-12-24).
+  if (control.state === 'idle' && !isActivelyScanning) {
+    return (
+      <div data-testid="scanner-line" style={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2) var(--space-5)',
+        borderTop: '1px solid var(--color-border)', paddingTop: 'var(--space-4)',
+      }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-1) var(--space-3)', flex: '1 1 16rem', minWidth: 0 }}>
+          <span style={{ fontWeight: 'var(--font-weight-semibold)' }}>{name}</span>
+          <StatusBadge status={scan?.status ?? 'idle'} />
+          <span style={{ fontSize: 'var(--font-size-sm)', color: scan?.status === 'failed' ? 'var(--color-warning)' : 'var(--color-muted)' }}>{lastScanText}</span>
+        </div>
+        <Button onClick={onControl} disabled={!controlEnabled}>{control.label}</Button>
+      </div>
+    )
+  }
+
   return (
     <Card>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 'var(--space-3)' }}>
@@ -185,16 +210,8 @@ export function ScannerStatusCard({ name, queryKey, triggerFn, pauseFn, resumeFn
               : t('dashboard.scanner.interrupted')}
           {progressLabel ? ` · ${progressLabel}` : ''}
         </div>
-      ) : scan ? (
-        <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>
-          {scan.status === 'completed'
-            ? t('dashboard.scanner.foundNew', { found: scan.jobs_found, new: scan.jobs_new })
-            : t(scan.status === 'failed' && scan.error?.startsWith('HelloWork refused access')
-                ? 'dashboard.scanner.refused' : 'dashboard.scanner.lastAttempt',
-              { date: formatDateTime(scan.started_at) })}
-        </div>
       ) : (
-        <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{t('dashboard.scanner.noScans')}</div>
+        <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-muted)' }}>{lastScanText}</div>
       )}
     </Card>
   )
