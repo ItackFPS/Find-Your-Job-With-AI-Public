@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 
 export interface ReviewKeys {
-  onMove?: (delta: 1 | -1) => void   // j or ArrowDown, k or ArrowUp
+  onMove?: (delta: 1 | -1) => void   // j, k, and the arrows unless `arrows` is false
+  arrows?: boolean                   // false where the arrows scroll what is being read
   onOriginal?: () => void            // o
   onApply?: () => void               // a
 }
@@ -16,10 +17,10 @@ export function useReviewKeys(handlers: ReviewKeys) {
     function onKeyDown(e: KeyboardEvent) {
       if (e.defaultPrevented || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
       if (e.target instanceof Element && e.target.closest(TYPING)) return
-      const { onMove, onOriginal, onApply } = latest.current
+      const { onMove, arrows = true, onOriginal, onApply } = latest.current
       const key = e.key.toLowerCase()
-      const action = key === 'j' || key === 'arrowdown' ? onMove && (() => onMove(1))
-        : key === 'k' || key === 'arrowup' ? onMove && (() => onMove(-1))
+      const action = key === 'j' || (arrows && key === 'arrowdown') ? onMove && (() => onMove(1))
+        : key === 'k' || (arrows && key === 'arrowup') ? onMove && (() => onMove(-1))
           : key === 'o' ? onOriginal
             : key === 'a' ? onApply : undefined
       if (!action) return

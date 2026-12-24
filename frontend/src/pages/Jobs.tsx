@@ -1,5 +1,5 @@
 import { useState, useEffect, useId, useLayoutEffect, useRef } from 'react'
-import { useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { listJobs, getJobCountries, countJobs, getListStatus } from '../api/client'
 import { useTranslation } from 'react-i18next'
@@ -34,6 +34,21 @@ function useListScroll(replacedBy: string | undefined) {
   }, [replacedBy])
 }
 
+/** Going back from an offer to the list keeps the filters changed beside the offer: the list's own
+ *  step in the history still has the earlier ones. */
+function useKeepFiltersOnBack(openId: string | undefined, search: string) {
+  const navigate = useNavigate()
+  const byHistory = useNavigationType() === 'POP'
+  const before = useRef({ openId, search })
+  useLayoutEffect(() => {
+    const { openId: wasOpen, search: kept } = before.current
+    before.current = { openId, search }
+    if (byHistory && wasOpen !== undefined && openId === undefined && search !== kept) {
+      void navigate({ search: kept }, { replace: true })
+    }
+  }, [byHistory, navigate, openId, search])
+}
+
 export default function Jobs() {
   const { t } = useTranslation()
   const { params, set, clear, activeFilters } = useJobsParams()
@@ -43,6 +58,7 @@ export default function Jobs() {
   const openId = useMatch('/jobs/:id')?.params.id
   const wide = useMediaQuery(WIDE)
   useListScroll(wide ? undefined : openId)
+  useKeepFiltersOnBack(openId, search)
   const panelId = useId()
   const [inputQ, setInputQ] = useState(q)   // the text being typed; `q` is what the list uses
   const appliedQ = useRef(q)
@@ -99,13 +115,30 @@ export default function Jobs() {
   // switched-off and expired offers.
   const { data: listStatus } = useQuery({ queryKey: ['jobs-list-status'], queryFn: getListStatus })
 
+  // The page asked for no longer exists (fewer offers since, or an old address): show the last one.
+  useEffect(() => {
+    if (typeof listTotal !== 'number' || offset === 0 || offset < listTotal) return
+    set({ offset: Math.max(0, Math.ceil(listTotal / PAGE) - 1) * PAGE })
+  }, [listTotal, offset, set])
+
   const list = useRef<HTMLDivElement>(null)
+  // Where the open offer was, for when it leaves this same list (reported unavailable, new search).
+  const listKey = JSON.stringify([listFilters, offset])
+  const lastPlace = useRef({ listKey: '', id: '', index: 0 })
+  useEffect(() => {
+    const index = jobs?.findIndex(job => job.id === openId) ?? -1
+    if (openId !== undefined && index !== -1) lastPlace.current = { listKey, id: openId, index }
+  }, [jobs, listKey, openId])
   const movedByKey = useRef(false)
   useReviewKeys({
+    arrows: wide,
     onMove: delta => {
       if (!jobs?.length) return
       const at = jobs.findIndex(job => job.id === openId)
-      const next = jobs[at === -1 ? 0 : at + delta]
+      const last = lastPlace.current
+      const left = at === -1 && last.id === openId && last.listKey === listKey
+      // The offer after one that left has taken its place.
+      const next = jobs[left ? last.index + Math.min(delta, 0) : at === -1 ? 0 : at + delta]
       if (!next) return
       movedByKey.current = true
       // Only the first move adds a step to the history, so Back returns to the list.
@@ -118,6 +151,9 @@ export default function Jobs() {
     movedByKey.current = false
     list.current?.querySelector<HTMLElement>('[aria-current]')?.focus()
   }, [openId])
+
+  // Another view or page starts at its top.
+  useEffect(() => { if (list.current) list.current.scrollTop = 0 }, [view, offset])
 
   const filtered = q !== '' || activeFilters > 0
   const switchedOff = Object.values(listStatus?.source_off ?? {}).reduce((a, b) => a + b, 0)
@@ -167,7 +203,6 @@ export default function Jobs() {
       <div style={wide ? { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '360px minmax(0, 1fr)', gap: 'var(--space-4)' } : undefined}>
         <div
           ref={list}
-          key={`${view}-${offset}`}
           id={panelId}
           role="tabpanel"
           aria-label={t(`jobs.views.${view}`)}

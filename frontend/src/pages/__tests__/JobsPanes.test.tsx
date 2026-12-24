@@ -24,7 +24,13 @@ vi.mock('axios', () => {
       if (url === '/jobs/countries') return { data: { total: offers.length, facets: [] } }
       if (/^\/jobs\/[^/]+\/explanation$/.test(url)) return { data: explanation }
       const offer = offers.find(o => url === `/jobs/${o.id}`)
-      return { data: offer ?? null }
+      if (!offer) throw new Error('404')
+      return { data: offer }
+    },
+    post: async (url: string) => {   // reported as no longer available: it leaves the list
+      const offer = offers.find(o => url.startsWith(`/jobs/${o.id}/`))!
+      offers = offers.filter(o => o !== offer)
+      return { data: { ...offer, status: 'expired', expiry_reason: 'user_report' } }
     },
     patch: async (url: string, body: unknown) => {
       patches.push({ url, body })
@@ -129,7 +135,64 @@ describe('narrow window', () => {
   })
 })
 
+describe('an offer that leaves the list', () => {
+  it.each([['j', 'd'], ['k', 'b']])('keeps the place in the list: %s opens offer %s', async (key, expected) => {
+    offers = ['a', 'b', 'c', 'd', 'e'].map(id => offer(id))
+    open('/jobs/c')
+    await shown('c')
+    expect(await screen.findByRole('tab', { name: 'Toutes 5' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Plus disponible ?' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Offre c/ })).not.toBeInTheDocument())
+    expect(await screen.findByRole('tab', { name: 'Toutes 4' })).toBeInTheDocument()
+    await userEvent.keyboard(key)
+    expect(address).toBe(`/jobs/${expected}`)
+  })
+})
+
+describe('the address', () => {
+  it('Back to the list keeps filters changed beside the open offer', async () => {
+    open('/jobs')
+    await userEvent.click(await card('b'))
+    await userEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+    await userEvent.selectOptions(screen.getByLabelText('Niveau de correspondance minimum'), 'strong')
+    await userEvent.type(screen.getByRole('searchbox'), 'linux')
+    await waitFor(() => expect(address).toBe('/jobs/b?q=linux&tier=strong'))
+    goBack()
+    await waitFor(() => expect(address).toBe('/jobs?q=linux&tier=strong'))
+    expect(screen.getByRole('searchbox')).toHaveValue('linux')
+  })
+
+  it('a page past the end shows the last page', async () => {
+    open('/jobs?offset=500')
+    await waitFor(() => expect(address).toBe('/jobs'))
+    expect(await card('a')).toBeInTheDocument()
+  })
+
+  it('an unknown offer leads back to the filtered list', async () => {
+    open('/jobs/zzz?tier=strong')
+    expect(await screen.findByRole('link', { name: '← Retour aux offres' })).toHaveAttribute('href', '/jobs?tier=strong')
+  })
+})
+
 describe('review keys', () => {
+  it('leaves the arrows to scrolling on a narrow window', async () => {
+    windowWidth(900)
+    open('/jobs/a')
+    await shown('a')
+    await userEvent.keyboard('{ArrowDown}')
+    expect(address).toBe('/jobs/a')
+    await userEvent.keyboard('j')
+    expect(address).toBe('/jobs/b')
+  })
+
+  it('does nothing behind the open filters menu', async () => {
+    open('/jobs')
+    await card('a')
+    await userEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+    await userEvent.keyboard('{ArrowDown}j')
+    expect(address).toBe('/jobs')
+  })
+
   it.each([['j', 'k'], ['{ArrowDown}', '{ArrowUp}']])('%s and %s move through the list and stop at its ends', async (next, previous) => {
     open('/jobs')
     await card('a')

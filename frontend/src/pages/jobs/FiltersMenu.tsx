@@ -50,8 +50,9 @@ export function FiltersMenu({ params, set, activeFilters, countries }: {
       ref={root}
       style={{ position: 'relative' }}
       onKeyDown={e => {
-        if (e.key !== 'Escape' || !open) return
-        e.stopPropagation()
+        if (!open) return
+        e.stopPropagation()   // the review keys must not act behind the open menu
+        if (e.key !== 'Escape') return
         setOpen(false)
         button.current?.focus()
       }}

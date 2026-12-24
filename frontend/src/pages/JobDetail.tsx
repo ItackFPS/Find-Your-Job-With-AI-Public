@@ -1,6 +1,6 @@
 import { useRef, type Ref } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   getJob, getJobExplanation, setJobAvailability, updateJobApplicationStatus,
@@ -131,6 +131,13 @@ const APPLICATION_STATUSES: { value: string | null; color: string }[] = [
   { value: 'withdrawn', color: 'var(--color-muted)' },
 ]
 
+/** After an offer changed: the list beside it, and every number that counts the list's offers. */
+function refreshList(queryClient: QueryClient) {
+  for (const key of ['jobs', 'jobs-count', 'job-countries', 'jobs-list-status']) {
+    void queryClient.invalidateQueries({ queryKey: [key] })
+  }
+}
+
 /** Saves an offer's application status, for the button, the status list and the "a" key. */
 function useApplicationStatus(id: string) {
   const { t } = useTranslation()
@@ -140,9 +147,7 @@ function useApplicationStatus(id: string) {
     mutationFn: (status: string | null) => updateJobApplicationStatus(id, status),
     onSuccess: (updated) => {
       queryClient.setQueryData(['job', id], updated)
-      // The tracked view beside the offer, and the tab counts.
-      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
-      void queryClient.invalidateQueries({ queryKey: ['jobs-count'] })
+      refreshList(queryClient)
     },
     onError: () => toast.show({ message: t('jobDetail.applicationStatus.failed'), tone: 'danger' }),
   })
@@ -228,7 +233,7 @@ export function AvailabilitySection({ job }: { job: Job }) {
     mutationFn: (available: boolean) => setJobAvailability(job.id, available),
     onSuccess: updated => {
       queryClient.setQueryData(['job', job.id], updated)
-      void queryClient.invalidateQueries({ queryKey: ['jobs'] })
+      refreshList(queryClient)
     },
     onError: () => toast.show({ message: t('jobDetail.availability.failed'), tone: 'danger' }),
   })
@@ -344,6 +349,7 @@ function DescriptionSection({ description }: { description: string }) {
 /** One offer. `backTo` is the list's address when the offer takes the list's place. */
 export default function JobDetail({ id, backTo }: { id: string; backTo?: string }) {
   const { t } = useTranslation()
+  const { search } = useLocation()   // the list's filters
   const linkRef = useRef<HTMLAnchorElement>(null)
   const { setStatus, isPending } = useApplicationStatus(id)
 
@@ -366,7 +372,7 @@ export default function JobDetail({ id, backTo }: { id: string; backTo?: string 
   if (jobError) return (
     <div style={{ padding: '2rem' }}>
       <div style={{ color: 'var(--color-error)', marginBottom: '1rem' }}>{t('jobDetail.notFound')}</div>
-      <Link to={backTo ?? '/jobs'} style={{ color: 'var(--color-accent)' }}>{t('jobDetail.backToJobs')}</Link>
+      <Link to={backTo ?? `/jobs${search}`} style={{ color: 'var(--color-accent)' }}>{t('jobDetail.backToJobs')}</Link>
     </div>
   )
   if (!job) return null
