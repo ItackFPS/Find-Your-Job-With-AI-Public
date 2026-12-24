@@ -386,7 +386,10 @@ def test_tray_launcher_restarts_a_crashed_backend_once(tmp_path, monkeypatch):
     t.start()
     try:
         deadline = time.monotonic() + 60
-        while "backend" not in launcher.children or core.probe_backend(port, 0.5) is not Backend.OURS:
+        # launcher.port, not only an answer: until the launcher itself has seen the backend ready,
+        # a kill is a failed start ("exited during startup"), which it rightly does not restart
+        while launcher.port is None or core.probe_backend(port, 0.5) is not Backend.OURS:
+            assert t.is_alive(), "the launcher stopped before the backend was ready"
             assert time.monotonic() < deadline, "backend never started"
             time.sleep(0.2)
         first = launcher.children["backend"]
@@ -397,6 +400,7 @@ def test_tray_launcher_restarts_a_crashed_backend_once(tmp_path, monkeypatch):
             if current is not None and current is not first and \
                     core.probe_backend(port, 0.5) is Backend.OURS:
                 break
+            assert t.is_alive(), "the launcher stopped instead of restarting the backend"
             assert time.monotonic() < deadline, "backend was not restarted"
             time.sleep(0.2)
         while not notes:  # the notification follows the readiness check
