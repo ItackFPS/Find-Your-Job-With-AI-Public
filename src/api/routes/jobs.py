@@ -814,7 +814,8 @@ class AvailabilityIn(BaseModel):
 @router.post("/{job_id}/availability", response_model=JobDetailOut)
 def report_availability(job_id: str, body: AvailabilityIn, request: Request) -> JobDetailOut:
     """The user reports an offer as no longer available (``available: false``; it is marked
-    expired and stays so even if a source lists it again), or available after all (issue #86)."""
+    expired and stays so even if a source lists it again; the next searches also leave out its copies
+    from other sources), or available after all (issue #86)."""
     s, rs = _get_storages(request)
     try:
         if not s.set_reported_expired(job_id, expired=not body.available, now=datetime.now(UTC)):

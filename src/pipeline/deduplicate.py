@@ -315,3 +315,23 @@ def deduplicate_jobs(
         total_removed,
     )
     return jobs, total_removed
+
+
+def copies_of_reported(jobs: list[Job], reported: list[Job]) -> set[str]:
+    """Ids of the ``jobs`` that are another copy, by the rules above, of an offer the user reported
+    gone (``reported``, latest report first). The reported offers' own ids are never returned.
+
+    A copy published after the report is a new posting: the report says nothing about it.
+    """
+    by_id = {job.id: job for job in reported}
+    merged: dict[str, str] = {}
+    deduplicate_jobs([*reported, *(job for job in jobs if job.id not in by_id)], merged=merged)
+    copies: set[str] = set()
+    for job in jobs:
+        offer = by_id.get(merged.get(job.id, ""))
+        if offer is None or job.id in by_id:
+            continue
+        if job.published_at and offer.expired_at and job.published_at > offer.expired_at:
+            continue
+        copies.add(job.id)
+    return copies

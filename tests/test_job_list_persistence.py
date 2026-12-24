@@ -416,3 +416,57 @@ def test_a_run_that_fails_after_storage_moves_no_mark(board, monkeypatch) -> Non
     assert _row(board.db, "alpha-1")["application_status"] is None    # stored, then the run failed
     assert _listed(board.db) == {"beta": 1}
     assert _row(board.db, "beta-1")["application_status"] == "applied"
+
+
+# -- an offer the user reported gone stays gone, whichever source lists it -------------------------
+
+def _report(db: str, source_job_id: str, gone: bool = True) -> None:
+    from src.storage.sqlite import Storage
+
+    s = Storage(db_path=db)
+    try:
+        assert s.set_reported_expired(_row(db, source_job_id)["id"], gone, datetime.now(UTC))
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("still_collected", [True, False], ids=["still-collected", "no-longer-collected"])
+@pytest.mark.parametrize(("reported", "other"), [("alpha", "beta"), ("beta", "alpha")])
+def test_another_sources_copy_of_a_reported_offer_is_not_listed(
+        board, reported: str, other: str, still_collected: bool) -> None:  # noqa: ANN001
+    first = [_copy(reported, 1)]
+    board(**{reported: first})
+    _report(board.db, f"{reported}-1")
+
+    run = board(**{other: [_copy(other, 1), _copy(other, 2)], reported: first if still_collected else []})
+    assert _listed(board.db) == {other: 1}                # only the other, unrelated offer
+    assert run["deduplication_removed"] == 1                 # counted, not silently lost
+
+
+def test_a_copy_already_stored_leaves_the_list_too(board) -> None:  # noqa: ANN001
+    """Both copies were stored as two offers, then the reported one's source renamed it."""
+    board(alpha=[_copy("alpha", 1, title="Python Developer one")], beta=[_copy("beta", 1)])
+    assert _listed(board.db) == {"alpha": 1, "beta": 1}
+    board(alpha=[_copy("alpha", 1)], beta=[])
+    _report(board.db, "alpha-1")
+    board()                                               # beta's copy is only carried
+    assert _listed(board.db) == {}
+
+
+def test_the_copy_is_listed_again_once_the_report_is_undone(board) -> None:  # noqa: ANN001
+    board(alpha=[_copy("alpha", 1)])
+    _report(board.db, "alpha-1")
+    board(beta=[_copy("beta", 1)])
+    assert _listed(board.db) == {}
+    _report(board.db, "alpha-1", gone=False)
+    board(beta=[_copy("beta", 1)])
+    assert sum(_listed(board.db).values()) == 1
+
+
+def test_an_offer_published_after_the_report_is_a_new_one(board) -> None:  # noqa: ANN001
+    """The employer posts the same job again later: the old report says nothing about it."""
+    board(alpha=[_copy("alpha", 1)])
+    _report(board.db, "alpha-1")
+    later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    board(beta=[_copy("beta", 1, published_at=later)])
+    assert _listed(board.db) == {"beta": 1}

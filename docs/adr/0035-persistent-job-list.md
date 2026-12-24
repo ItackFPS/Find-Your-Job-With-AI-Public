@@ -25,7 +25,9 @@ the other hand, never expired.
      source collected it for `expire_after_days_unseen` days
      (`stale`, default 30, `config/retention.yaml`), whatever its source;
   2. its source is off (inactive in `sources.yaml`, a removed type, or switched off by the user);
-  3. the user hid it;
+  3. the user hid it: an offer reported as no longer available stays out, and so do its copies from
+     other listings (the deduplication rules), unless a copy was published after the report
+     (added 2026-12-24);
   4. the current profile rejects it;
   5. it is shown in the outside-criteria lane instead.
   Expiry is reversible when the offer is collected again. Nothing is deleted.
