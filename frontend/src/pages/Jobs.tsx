@@ -52,11 +52,12 @@ function useKeepFiltersOnBack(openId: string | undefined, search: string) {
 }
 
 /** The offers page. Choosing it again in the menu opens it anew: the offers seen since leave
- *  "Nouveautés". Moving between the list and an offer does not. */
+ *  "Nouveautés". Moving between the list and an offer does not, nor does Back. */
 export default function Jobs() {
   const { state, key } = useLocation()
+  const back = useNavigationType() === 'POP'
   const [visit, setVisit] = useState(key)
-  if ((state as { reopen?: boolean } | null)?.reopen && key !== visit) setVisit(key)
+  if (!back && (state as { reopen?: boolean } | null)?.reopen && key !== visit) setVisit(key)
   return <JobsVisit key={visit} />
 }
 
@@ -191,9 +192,11 @@ function JobsVisit() {
 
   const filtered = q !== '' || activeFilters > 0
   const switchedOff = Object.values(listStatus?.source_off ?? {}).reduce((a, b) => a + b, 0)
+  // Nothing new while the app holds offers; without any offer the reasons below apply.
+  const allSeen = view === 'new' && !filtered && allTotal !== 0
   // An empty list says why (issue #253).
   const emptyMessage = filtered ? t('jobs.emptyFiltered')
-    : view === 'new' ? t('jobs.emptyNew')
+    : allSeen ? t('jobs.emptyNew')
     : view === 'tracked' ? t('jobs.emptyTracked')
         : listStatus && !listStatus.visible_run_id ? t('jobs.emptyNoRun')
           : switchedOff > 0 ? t('jobs.emptySourcesOff', { count: switchedOff })
@@ -231,7 +234,7 @@ function JobsVisit() {
 
       <div style={{ marginBottom: 'var(--space-4)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--space-2)', flexWrap: 'wrap' }}>
         <ViewTabs view={view} counts={counts} panelId={panelId} onSelect={next => set({ view: next })} />
-        {view === 'new' && !filtered && inputQ === '' && !!newTotal && (
+        {view === 'new' && !filtered && inputQ === '' && jobs && !!newTotal && (
           <MarkAllSeen
             count={newTotal}
             openedAt={openedAt}
@@ -244,7 +247,7 @@ function JobsVisit() {
         )}
       </div>
 
-      {view === 'all' && <ListStatusNotice status={listStatus} />}
+      {(view === 'all' || view === 'new') && <ListStatusNotice status={listStatus} problemsOnly={view === 'new'} />}
 
       <div style={wide ? { flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: '360px minmax(0, 1fr)', gap: 'var(--space-4)' } : undefined}>
         <div
@@ -261,7 +264,7 @@ function JobsVisit() {
           {jobs && jobs.length === 0 && (
             <EmptyState
               message={emptyMessage}
-              action={view === 'new' && !filtered && <Link to="/jobs?view=all" style={{ color: 'var(--color-accent)' }}>{t('jobs.seeAll')}</Link>}
+              action={allSeen && <Link to="/jobs?view=all" style={{ color: 'var(--color-accent)' }}>{t('jobs.seeAll')}</Link>}
             />
           )}
 

@@ -72,6 +72,7 @@ describe('Dashboard — one screen (#345 F1b)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Effacer mon activité' }))
     const dialog = screen.getByRole('alertdialog', { name: 'Confirmer l’effacement' })
     expect(dialog).toHaveTextContent('Les offres collectées et votre profil restent.')
+    expect(dialog).toHaveTextContent('toutes les offres redeviennent nouvelles')
     await userEvent.click(screen.getByRole('button', { name: 'Effacer' }))
     expect(await screen.findByText('Activité effacée : 2 statuts de candidature, 1 offre signalée rouverte.')).toBeInTheDocument()
     expect(screen.queryByRole('alertdialog')).toBeNull()

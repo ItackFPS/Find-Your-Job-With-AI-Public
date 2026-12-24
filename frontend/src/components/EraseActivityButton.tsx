@@ -7,8 +7,8 @@ import { useToast } from './toastContext'
 
 /**
  * "Effacer mon activité" (owner decision 2026-12-08), at the bottom right of the dashboard: after
- * a confirmation, clears every application status and reopens every offer the user reported as
- * no longer available. Collected offers and the profile stay.
+ * a confirmation, clears every application status, reopens every offer the user reported as
+ * no longer available and forgets which offers were opened. Collected offers and the profile stay.
  */
 export function EraseActivityButton() {
   const { t } = useTranslation()

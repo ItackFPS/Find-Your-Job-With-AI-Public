@@ -18,8 +18,9 @@ told them apart, so every visit started again from the top of the same list.
   stored later is marked, and the server answers 409 when a search finished since.
 - **Personal data.** `seen_at` is listed in `src/storage/data_classes.py` and cleared by "Effacer mon
   activité".
-- **First start.** Offers more than 7 days old at the update are marked seen, once, after a backup, so
-  that the view does not open on the whole history.
+- **First start.** Offers more than 7 days old at the update are marked seen, once, so that the view
+  does not open on the whole history (`src/storage/migrations.py`; as for every data
+  migration, a large database is copied first).
 
 ## Consequences
 - An offer opened by mistake cannot be made new again.

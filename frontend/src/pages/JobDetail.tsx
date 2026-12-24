@@ -157,6 +157,11 @@ function useMarkSeen(job: Job | undefined) {
       const seen = (o: Job) => (o.id === id ? { ...o, is_new: false } : o)
       queryClient.setQueryData<Job>(['job', id], o => o && seen(o))
       queryClient.setQueriesData<Job[]>({ queryKey: ['jobs'] }, list => list?.map(seen))
+      // A list still on its way was read before the offer was seen: ask again.
+      if (queryClient.isFetching({ queryKey: ['jobs'] })) {
+        void queryClient.cancelQueries({ queryKey: ['jobs'] })
+          .then(() => queryClient.invalidateQueries({ queryKey: ['jobs'] }))
+      }
       void queryClient.invalidateQueries({ queryKey: ['jobs-count'] })
     },
   })

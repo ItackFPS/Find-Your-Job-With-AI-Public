@@ -161,7 +161,7 @@
     "erase": {
       "action": "Effacer mon activité",
       "confirmTitle": "Confirmer l’effacement",
-      "confirm": "Effacer tous vos statuts de candidature et rouvrir les offres que vous avez signalées comme plus disponibles ? Les offres collectées et votre profil restent. C’est irréversible.",
+      "confirm": "Effacer tous vos statuts de candidature et rouvrir les offres que vous avez signalées comme plus disponibles ? L’app oublie aussi lesquelles vous avez ouvertes : toutes les offres redeviennent nouvelles. Les offres collectées et votre profil restent. C’est irréversible.",
       "confirmYes": "Effacer",
       "cancel": "Annuler",
       "done": "Activité effacée : {statuses, plural, =0 {aucun statut} one {# statut de candidature} other {# statuts de candidature}}, {reports, plural, =0 {aucune offre signalée} one {# offre signalée rouverte} other {# offres signalées rouvertes}}.",

@@ -2,18 +2,20 @@
 // seen, with the same rules as src/api/routes/jobs.py.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect } from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '../../components'
 import App from '../../App'
 import { dashboard, explanation, job as base } from '../../test/apiFixtures'
 import type { Job } from '../../api/client'
 
-interface Stored extends Job { seenAt: string | null }
+interface Stored extends Job { seenAt: string | null; storedAt: string }
 let offers: Stored[] = []
 let broken = ''           // an offer whose page fails to load
+let listBroken = false
+let listAnswer: Promise<void> | undefined   // holds the list's answer back
 let markAllStatus = 200
 let listStatus: Record<string, unknown> = {}
 const seenCalls: string[] = []
@@ -30,7 +32,12 @@ vi.mock('axios', () => {
     get: async (url: string, config?: { params?: Params }) => {
       if (url === '/settings/onboarding') return { data: { started: true, step: 0, completed: true } }
       if (url === '/dashboard') return { data: dashboard }
-      if (url === '/jobs') return { data: listed(config?.params) }
+      if (url === '/jobs') {
+        if (listBroken) throw new Error('500')
+        const data = listed(config?.params)
+        await listAnswer
+        return { data }
+      }
       if (url === '/jobs/count') return { data: { count: listed(config?.params).length } }
       if (url === '/jobs/countries') return { data: { total: listed(config?.params).length, facets: [] } }
       if (url === '/jobs/list-status') return { data: listStatus }
@@ -49,7 +56,7 @@ vi.mock('axios', () => {
     post: async (_url: string, body: { stored_before: string; min_tier: string }) => {
       markAllCalls.push(body)
       if (markAllStatus !== 200) throw Object.assign(new Error('refused'), { response: { status: markAllStatus } })
-      const fresh = offers.filter(o => o.seenAt === null)
+      const fresh = offers.filter(o => o.seenAt === null && o.storedAt <= body.stored_before)
       fresh.forEach(o => { o.seenAt = now() })
       return { data: { marked: fresh.length } }
     },
@@ -62,12 +69,14 @@ class FakeEventSource { onopen = null; onmessage = null; onerror = null; close()
 
 const EARLIER = '2026-12-01T08:00:00.000Z'
 const offer = (id: string, extra: Partial<Stored> = {}): Stored =>
-  ({ ...base, id, title: `Offre ${id}`, place_name: 'Lyon', distance_km: 12, application_status: null, seenAt: null, ...extra })
+  ({ ...base, id, title: `Offre ${id}`, place_name: 'Lyon', distance_km: 12, application_status: null, seenAt: null, storedAt: EARLIER, ...extra })
 
 let address = ''
+let back = () => {}
 function Address() {
   const { pathname, search } = useLocation()
-  useEffect(() => { address = pathname + search })
+  const navigate = useNavigate()
+  useEffect(() => { address = pathname + search; back = () => { void navigate(-1) } })
   return null
 }
 const open = (url: string) => render(
@@ -82,6 +91,8 @@ const tab = (name: string) => screen.findByRole('tab', { name })
 beforeEach(() => {
   offers = [offer('a'), offer('b'), offer('c', { seenAt: EARLIER })]
   broken = ''
+  listBroken = false
+  listAnswer = undefined
   markAllStatus = 200
   listStatus = { visible_run_id: 'r1' }
   seenCalls.length = 0
@@ -161,6 +172,56 @@ describe('opening an offer', () => {
   })
 })
 
+describe('details found in review', () => {
+  it('going back through an earlier visit does not open the page anew', async () => {
+    open('/')
+    const menu = () => userEvent.click(screen.getByRole('link', { name: 'Offres' }))
+    await screen.findByText(/Dernière recherche/)
+    await menu()
+    await userEvent.click(await card('a'))
+    await waitFor(() => expect(seenCalls).toEqual(['a']))
+    await menu()
+    await waitFor(() => expect(cards()).toEqual(['b']))
+    await userEvent.click(await card('b'))
+    await tab('Nouveautés 0')
+    for (const at of ['/jobs', '/jobs/a', '/jobs']) {
+      act(() => back())
+      await waitFor(() => expect(address).toBe(at))
+    }
+    expect(await tab('Nouveautés 0')).toHaveAttribute('aria-selected', 'true')
+    expect(cards()).toEqual(['b'])
+  })
+
+  it('dims an offer seen before the list arrived', async () => {
+    let answer = () => {}
+    listAnswer = new Promise(resolve => { answer = resolve })
+    open('/jobs/a?view=new')
+    await tab('Nouveautés 1')
+    listAnswer = undefined
+    act(() => answer())
+    await waitFor(async () => expect(await card('a')).toHaveTextContent('vue'))
+    expect(cards()).toEqual(['a', 'b'])
+  })
+
+  it.each([
+    [{ visible_run_id: null }, /Aucune recherche n’a encore abouti/],
+    [{ visible_run_id: 'r1', source_off: { indeed: 4 } }, /4 offres sont masquées/],
+  ])('an empty app is not "tout vu": %o', async (status, message) => {
+    offers = []
+    listStatus = status
+    open('/jobs?view=new')
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(screen.queryByText('Vous avez tout vu.')).not.toBeInTheDocument()
+  })
+
+  it('warns in Nouveautés that a search was incomplete, without the numbers of the whole list', async () => {
+    listStatus = { visible_run_id: 'r1', incomplete_sources: { hellowork: 'failed' }, carried_by_source: { hellowork: 12 } }
+    open('/jobs')
+    expect(await screen.findByTestId('list-status-incomplete')).toHaveTextContent('hellowork a échoué')
+    expect(screen.queryByTestId('list-status-carried')).not.toBeInTheDocument()
+  })
+})
+
 describe('Tout marquer comme vu', () => {
   const button = () => screen.queryByRole('button', { name: /Tout marquer comme vu/ })
 
@@ -182,6 +243,24 @@ describe('Tout marquer comme vu', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Voir toutes les offres' }))
     expect(address).toBe('/jobs?view=all')
     await waitFor(() => expect(cards()).toEqual(['a', 'b', 'c']))
+  })
+
+  it('is absent when the list could not be shown', async () => {
+    listBroken = true
+    open('/jobs')
+    await screen.findByText(/Impossible de charger les offres/)
+    expect(await tab('Nouveautés 2')).toBeInTheDocument()
+    expect(button()).not.toBeInTheDocument()
+  })
+
+  it('closes its question when some offers stay new', async () => {
+    offers.push(offer('d', { storedAt: '2999-01-01T00:00:00.000Z' }))
+    open('/jobs')
+    await userEvent.click(await screen.findByRole('button', { name: /Tout marquer comme vu/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    expect(await screen.findByRole('button', { name: 'Tout marquer comme vu (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(cards()).toEqual(['d']))
   })
 
   it('can be cancelled', async () => {

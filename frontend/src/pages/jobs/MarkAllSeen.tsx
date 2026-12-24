@@ -17,7 +17,10 @@ export function MarkAllSeen({ count, openedAt, minTier, onListChanged }: {
   const [confirming, setConfirming] = useState(false)
   const { mutate, isPending } = useMutation({
     mutationFn: () => markAllSeen(openedAt, minTier),
-    onSuccess: onListChanged,
+    onSuccess: () => {
+      setConfirming(false)   // some offers may stay new
+      onListChanged()
+    },
     onError: (err: unknown) => {
       setConfirming(false)
       const refused = (err as { response?: { status?: number } }).response?.status === 409
