@@ -233,6 +233,11 @@ def process_creation_time(pid: int) -> int | None:
         _k32.CloseHandle(h)
 
 
+def ticks_to_epoch(created: int) -> float:
+    """Epoch seconds of a Windows :func:`process_creation_time` (100 ns ticks since 1601)."""
+    return created / 1e7 - 11_644_473_600
+
+
 def process_alive(pid: int, created: int | None) -> bool:
     """True only if ``pid`` is running AND is the same process (same creation time)."""
     now = process_creation_time(pid)

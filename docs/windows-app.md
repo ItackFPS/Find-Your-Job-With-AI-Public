@@ -38,7 +38,8 @@ day's HelloWork offers (about 30 minutes, once a day). It starts no search: the 
 until you click "Lancer la recherche" (ADR 0038). A scan cut short by a shutdown continues at the
 next sign-in, and a search you start pauses the scan until it ends. Double-clicking
 `FindYourJob.cmd` opens the running app. **Quit** in the tray menu stops it until the next sign-in.
-After updating a source checkout, run `FindYourJob.cmd stop`, then start the app again.
+After updating a source checkout, open the app again and accept the restart it offers
+(see [Updating](#installing-updating-uninstalling)).
 
 ## What runs, and who manages it
 
@@ -53,7 +54,8 @@ starts is placed in a Windows *job object* with kill-on-close before its first
 instruction runs, so if the launcher crashes or its window is closed, its children —
 and anything they spawned — end with it. A backend that was already running (the
 startup tasks below, a terminal, another tool) is reused and shown as "external", and is
-never stopped. A second double-click while the app runs just opens the dashboard again.
+never stopped. A second double-click while the app runs just opens the dashboard again,
+unless the app was updated since it started: it then offers to restart.
 
 ## Commands
 
@@ -128,7 +130,11 @@ There is no installer: the app runs from its folder (which may contain spaces).
 
 - **Update:** stop the app, `git pull`, then `.venv\Scripts\python -m pip install -e .`
   if `pyproject.toml` changed and `cd frontend && npm ci` if `package-lock.json`
-  changed. The launcher rebuilds the dashboard by itself.
+  changed. The launcher rebuilds the dashboard by itself. If only `git pull` was needed, you
+  can leave the app running: closing its window does not quit it, so opening the app again
+  finds the previous version still running and offers to restart it. **No** opens the running
+  version. The question warns you when a search or a scan may be running, because a restart
+  interrupts it.
 - **Uninstall:** stop the app, remove the shortcut (`FindYourJob.cmd shortcut --remove`)
   and the 1.x startup task if it is still there (see above), then delete the folder. Back up `data/` and your
   `config/*.local.yaml` and `.env` first if you want to keep them. The embedding model
