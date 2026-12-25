@@ -292,12 +292,15 @@ _FRONTEND_INPUTS = ("src", "public", "index.html", "package.json", "package-lock
                     "vite.config.ts", "tsconfig.json", "tsconfig.app.json")
 
 
+_NOT_SOURCES = {"__tests__", "__pycache__"}
+
+
 def _newest_mtime(paths: Iterable[Path]) -> float:
     newest = 0.0
     for p in paths:
         if p.is_dir():
             for f in p.rglob("*"):
-                if f.is_file() and "__tests__" not in f.parts:
+                if f.is_file() and not _NOT_SOURCES & set(f.relative_to(p).parts):
                     newest = max(newest, f.stat().st_mtime)
         elif p.is_file():
             newest = max(newest, p.stat().st_mtime)
@@ -315,6 +318,13 @@ def frontend_state(root: Path) -> Frontend:
         node=shutil.which("node"),
         deps_installed=(fe / "node_modules" / "vite" / "bin" / "vite.js").is_file(),
     )
+
+
+def updated_since(root: Path, when: float) -> bool:
+    """True when the code the app runs (``src/`` and the dashboard's sources) has a file written
+    after ``when`` (epoch seconds): an app started then still runs the previous version."""
+    inputs = [root / "src", *(root / "frontend" / name for name in _FRONTEND_INPUTS)]
+    return _newest_mtime(inputs) > when
 
 
 REINSTALL_FIX = "Run the Find Your Job With AI installer again (your data is kept)"
@@ -347,7 +357,7 @@ def prerequisite_checks(root: Path) -> list[Check]:
         checks.append(Check("dashboard", Level.OK, "dashboard build is up to date"))
     elif fe.can_build:
         what = "out of date" if fe.built else "not built yet"
-        checks.append(Check("dashboard", Level.INFO, f"dashboard {what}; it will be built now"))
+        checks.append(Check("dashboard", Level.INFO, f"dashboard {what}; it is built when the app starts"))
     elif fe.built:
         checks.append(Check("dashboard", Level.WARN, "dashboard build is older than its sources",
                             "cd frontend && npm ci && npm run build"))

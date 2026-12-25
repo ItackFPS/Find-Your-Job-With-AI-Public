@@ -7,6 +7,7 @@ startup tasks, a terminal — is reused and reported as "external", never stoppe
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -20,7 +21,7 @@ from pathlib import Path
 
 from src.launcher import core
 from src.launcher.core import Backend, Level, Settings
-from src.launcher.window import open_app_window
+from src.launcher.window import open_app_window, window_event_name
 from src.launcher.winproc import (
     IS_WINDOWS,
     JobObject,
@@ -29,12 +30,15 @@ from src.launcher.winproc import (
     process_creation_time,
     STOP_EVENT_ENV,
     request_graceful_stop,
+    ticks_to_epoch,
 )
 
 MARK = {Level.OK: "[ok]", Level.INFO: "[..]", Level.WARN: "[!!]", Level.ERROR: "[XX]"}
 GRACEFUL_STOP_S = 20.0
 # a launch while the previous launcher is still stopping waits for it, then starts the app
 STOPPING_WAIT_S = GRACEFUL_STOP_S + 40.0
+# after a restart, how long the previous instance's window may take to notice and close (window.show)
+OLD_WINDOW_WAIT_S = 30.0
 STARTING_GRACE_S = 30.0  # how long a port that is open but silent may take to answer
 
 
@@ -179,6 +183,34 @@ def open_dashboard(url: str, window: str, out: Output) -> None:
     out(f"Dashboard: {url}")
 
 
+def may_be_busy(url: str) -> bool:
+    """True while a search or a HelloWork scan runs, or when the backend does not say."""
+    for path, key in (("/api/dashboard", "is_running"), ("/api/hellowork/status", "is_scanning")):
+        result = core.http_get(f"{url}{path}", timeout_s=15.0, max_bytes=1_000_000)
+        try:
+            if result is None or result[0] != 200 or json.loads(result[1])[key]:
+                return True
+        except (ValueError, KeyError, TypeError):
+            return True
+    return False
+
+
+def ask_restart(busy: bool) -> bool:
+    """A Windows Yes/No box: restart the running app to use the update? No if it cannot be shown."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    message = (f"{core.APP_TITLE} was updated, but the running app is still the previous version.\n\n"
+               "Restart it now to use the update?")
+    # Yes/No, question icon, foreground, topmost
+    flags = 0x4 | 0x20 | 0x10000 | 0x40000
+    if busy:
+        message += "\n\nA search or a scan may be running: restarting now would interrupt it."
+        flags |= 0x100  # No is the default button
+    return bool(ctypes.windll.user32.MessageBoxW(None, message, core.APP_TITLE, flags) == 6)  # IDYES
+
+
 class Launcher:
     def __init__(self, settings: Settings, out: Output, *, mode: str,
                  window: str, reload: bool = False, handle_signals: bool = True,
@@ -209,6 +241,7 @@ class Launcher:
         self.port: int | None = None
         self.instance: core.Instance | None = None  # the running instance a second launch found
         self._lock_written = False
+        self._replaces_instance = False  # this launch stopped a running instance to replace it
 
     @property
     def backend_url(self) -> str | None:
@@ -238,16 +271,52 @@ class Launcher:
                 return
         open_dashboard(self._dashboard_url(), self.window, self.out)
 
-    def _open_running_instance(self) -> int:
+    def _update_waiting(self, instance: core.Instance) -> bool:
+        """True when the running instance started before the last update. Never for a launch that
+        opens no window (at sign-in, nobody is there to answer) nor around dev mode."""
+        if self.window == "none" or self.mode == "dev" or instance.created is None:
+            return False
+        state = core.State.load(self.s.state_file)
+        if state is not None and state.mode == "dev":
+            return False
+        return core.updated_since(self.s.root, ticks_to_epoch(instance.created))
+
+    def _stop_to_restart(self, instance: core.Instance) -> bool:
+        """Ask ``instance`` to stop, like ``FindYourJob.cmd stop``. False when another launch
+        replaced it while the question was open: that one is up to date and is left running."""
+        if core.Instance.load(self.s.instance_file) != instance and self.event.exists() \
+                and not self.event.owner_stopping():
+            return False
+        self.out("Restarting the app to use the update ...")
+        self.event.signal_existing()
+        self._replaces_instance = True
+        return True
+
+    def _wait_for_old_window(self) -> None:
+        """The stopped instance's window closes by itself within seconds; until then, opening ours
+        would only bring that one forward."""
+        window = StopEvent(window_event_name(self.s.root))
+        deadline = time.monotonic() + OLD_WINDOW_WAIT_S
+        while window.exists() and time.monotonic() < deadline and not self.stop_requested:
+            time.sleep(0.5)
+
+    def _open_running_instance(self) -> int | None:
         """A second launch: open the running instance's window, once its backend has proved
-        (by returning the token from the lock file) that it is that instance."""
+        (by returning the token from the lock file) that it is that instance. After an update,
+        offer to restart it first; None when accepted: this launch then starts the app."""
         deadline = time.monotonic() + self.s.startup_timeout_s
         reason = ""
+        asked = False
         while not self.stop_requested:
             instance = core.Instance.load(self.s.instance_file)
             if instance is not None and process_alive(instance.pid, instance.created):
                 verdict = core.probe_backend(instance.port, token=instance.instance_token)
                 if verdict is Backend.OURS:
+                    if not asked and self._update_waiting(instance):
+                        asked = True
+                        if ask_restart(may_be_busy(instance.url)) and self._stop_to_restart(instance):
+                            return None
+                        continue  # the question may have stayed open for long: check again
                     self.instance = instance
                     self.out("The app is already running; opening the dashboard.")
                     # Opened right after the check, nothing in between. Checking again would not
@@ -293,7 +362,9 @@ class Launcher:
             return 2
         if not self.event.create():
             if not self.event.owner_stopping():
-                return self._open_running_instance()
+                code = self._open_running_instance()
+                if code is not None:
+                    return code
             # Stop, then Start at once: opening the dashboard now would show a backend about to exit
             out("The app is still stopping; starting it again once it has stopped ...")
             deadline = time.monotonic() + STOPPING_WAIT_S
@@ -328,6 +399,8 @@ class Launcher:
             return 1
         if self.mode == "dev" and not self._start_vite():
             return 1
+        if self._replaces_instance and self.window == "app":
+            self._wait_for_old_window()
         self.open_window()
         self.out("")
         for level, name, text in status_lines(self.s):

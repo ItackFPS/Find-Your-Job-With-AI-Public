@@ -552,6 +552,127 @@ def test_second_launch_reuses_the_running_instance(tmp_path, monkeypatch):
                       (first.state.components["backend"].port, first.token, False)]
 
 
+# -- an update installed while the app runs --------------------------------------------------
+
+
+def test_updated_since_looks_at_the_code_the_app_runs(tmp_path):
+    started = time.time() - 100
+
+    def write(name: str, age: float) -> None:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x", encoding="utf-8")
+        os.utime(path, (started - age, started - age))
+
+    write("src/api/app.py", 10)
+    write("frontend/src/App.tsx", 10)
+    assert not core.updated_since(tmp_path, started)
+    # written while the app runs, or not part of it
+    for name in ("src/api/__pycache__/app.cpython-312.pyc", "tests/test_app.py", "docs/guide.md",
+                 "frontend/src/__tests__/App.test.tsx", "frontend/dist/index.html", "data/jobs.db",
+                 "config/profile.local.yaml"):
+        write(name, -10)
+    assert not core.updated_since(tmp_path, started)
+    write("src/api/app.py", -10)
+    assert core.updated_since(tmp_path, started)
+    write("src/api/app.py", 10)
+    write("frontend/src/App.tsx", -10)
+    assert core.updated_since(tmp_path, started)
+
+
+def _update(root: Path) -> None:
+    """A source file newer than this process, which plays the running launcher."""
+    (root / "src").mkdir()
+    (root / "src" / "new.py").write_text("", encoding="utf-8")
+
+
+def _second_launch(tmp_path: Path, monkeypatch, *, answer: bool | None, window: str = "app",
+                   ) -> tuple[run.Launcher, run.Launcher, list[str], list[tuple[str, bool]], int]:
+    """Run a launcher, then a second one while it runs; ``answer``: to the offer (None: no offer
+    expected). Returns both, what the second one wrote, the windows opened and its exit code."""
+    first = _launcher(tmp_path, 0, monkeypatch)
+    second = _launcher(tmp_path, 0, monkeypatch, patch=False)
+    first.window = second.window = window
+    second.handle_signals = False                              # it runs in a thread here
+    lines: list[str] = []
+    second.out = lines.append  # type: ignore[assignment]
+    opened: list[tuple[str, bool]] = []
+    monkeypatch.setattr(run, "open_app_window",
+                        lambda root, port, token, out, job=None: opened.append((token, job is not None)))
+    monkeypatch.setattr(run, "ask_restart", lambda busy: pytest.fail("offered a restart")
+                        if answer is None else answer)
+    codes: list[int] = []
+
+    def launch() -> None:
+        _until_ready(second)
+        codes.append(second.run())
+
+    worker = _until_ready(first, launch)
+    assert first.run() == 0
+    worker.join(60)
+    assert len(codes) == 1
+    return first, second, lines, opened, codes[0]
+
+
+@windows_only
+def test_second_launch_after_an_update_restarts_the_app_when_accepted(tmp_path, monkeypatch):
+    _update(tmp_path)
+    first, second, lines, opened, code = _second_launch(tmp_path, monkeypatch, answer=True)
+    assert code == 0
+    assert any("Restarting" in line for line in lines)
+    assert "[ok] backend ready" in lines                       # its own backend, not the old one
+    assert opened == [(first.token, True), (second.token, True)]
+
+
+@windows_only
+def test_second_launch_after_an_update_opens_the_running_app_when_declined(tmp_path, monkeypatch):
+    _update(tmp_path)
+    first, _second, lines, opened, code = _second_launch(tmp_path, monkeypatch, answer=False)
+    assert code == 0
+    assert "[ok] backend ready" not in lines
+    assert opened == [(first.token, True), (first.token, False)]
+
+
+@windows_only
+def test_no_restart_is_offered_without_an_update_or_without_a_window(tmp_path, monkeypatch):
+    for name, window in (("same", "app"), ("sign-in", "none")):
+        root = tmp_path / name
+        root.mkdir()
+        if window == "none":                                   # the sign-in shortcut asks nothing
+            _update(root)
+        assert _second_launch(root, monkeypatch, answer=None, window=window)[-1] == 0
+
+
+@windows_only
+def test_no_restart_is_offered_while_dev_mode_runs(tmp_path, monkeypatch):
+    _update(tmp_path)
+    save = core.State.save
+    monkeypatch.setattr(core.State, "save", lambda self, path: (setattr(self, "mode", "dev"), save(self, path)))
+    assert _second_launch(tmp_path, monkeypatch, answer=None)[-1] == 0
+
+
+@pytest.mark.parametrize(("run_on", "scan_on", "busy"), [
+    (False, False, False), (True, False, True), (False, True, True), (None, False, True)])
+def test_a_running_search_or_scan_is_known_before_offering(server, run_on, scan_on, busy):
+    pages = {"/api/hellowork/status": (200, json.dumps({"is_scanning": scan_on}).encode())}
+    if run_on is not None:                                     # None: no answer, so it may be busy
+        pages["/api/dashboard"] = (200, json.dumps({"is_running": run_on}).encode())
+    assert run.may_be_busy(f"http://127.0.0.1:{server(pages).port}") is busy
+
+
+@windows_only
+def test_a_restart_waits_for_the_old_window_to_close(tmp_path, monkeypatch):
+    # opened too early, the new window would only focus the old one, which is about to close
+    old = StopEvent(run.window_event_name(tmp_path))
+    assert old.create()
+    launcher = _launcher(tmp_path, 0, monkeypatch)
+    threading.Timer(1.0, old.close).start()
+    begun = time.monotonic()
+    launcher._wait_for_old_window()
+    assert not StopEvent(run.window_event_name(tmp_path)).exists()
+    assert time.monotonic() - begun < 10
+
+
 def test_window_none_and_browser_open_no_app_window(tmp_path, monkeypatch):
     launcher = _launcher(tmp_path, 0, monkeypatch)
     launcher.port = 51234
